@@ -71,6 +71,14 @@ inline const std::string CALENDAR_TIME_RANGE = ";";
 inline const std::string TIME_WINDOW = ";";
 }  // namespace Delimiter
 
+namespace RandomParameter {
+/**
+ * @brief 默认随机种子
+ * @details 各模块未显式配置种子时统一使用该值
+ */
+constexpr int DEFAULT_RANDOM_SEED = 37;
+}  // namespace RandomParameter
+
 namespace DistMatrixParameter {
 /**
  * @brief maximum driving distance, unit: m

@@ -43,6 +43,11 @@ target_link_libraries(stra_construct_config_test PRIVATE
     yun_solver sol2::sol2 GTest::gtest_main)
 add_test(NAME stra_construct_config_test COMMAND stra_construct_config_test)
 
+add_executable(stra_alns_seed_config_test solver/stra_alns_seed_config_test.cpp)
+target_link_libraries(stra_alns_seed_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_alns_seed_config_test COMMAND stra_alns_seed_config_test)
+
 add_executable(bd_time_window_utils_test scenario/bd_time_window_utils_test.cpp)
 target_link_libraries(bd_time_window_utils_test PRIVATE yun_scenario GTest::gtest_main)
 add_test(NAME bd_time_window_utils_test COMMAND bd_time_window_utils_test)
@@ -66,6 +71,10 @@ add_test(NAME c_time_utils_test COMMAND c_time_utils_test)
 add_executable(pdm_node_test problem/pdm_node_test.cpp)
 target_link_libraries(pdm_node_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_node_test COMMAND pdm_node_test)
+
+add_executable(pdm_parameter_test problem/pdm_parameter_test.cpp)
+target_link_libraries(pdm_parameter_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_parameter_test COMMAND pdm_parameter_test)
 
 add_executable(pdm_time_window_cache_test problem/pdm_time_window_cache_test.cpp)
 target_link_libraries(pdm_time_window_cache_test PRIVATE yun_problem GTest::gtest_main)

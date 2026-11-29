@@ -380,6 +380,24 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
 }
 
+TEST(AlnsOperatorManagerTest, AlnsDefaultRandomSeedIsUsedForDefaultOperatorParameters) {
+  AlnsParameter parameter;
+  parameter.seed = 123;
+  const auto manager = create_alns_operator({}, {}, &parameter, nullptr, nullptr, nullptr);
+
+  const std::string text = manager->format_operators();
+  EXPECT_NE(text.find("ruin[0]=RuinRandomRemovalLoad params={select_load_random_seed=123"),
+            std::string::npos);
+  EXPECT_NE(text.find("ruin[1]=RuinRandomRemovalOrder params={select_order_random_seed=123"),
+            std::string::npos);
+  EXPECT_NE(text.find("ruin[2]=RuinWorstRemovalOrder params={select_order_random_seed=123"),
+            std::string::npos);
+  EXPECT_NE(text.find("ruin[3]=RuinShawRemovalOrder params={select_order_random_seed=123"),
+            std::string::npos);
+  EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=123"), std::string::npos);
+  EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
+}
+
 TEST(AlnsOperatorManagerTest, CreateAlnsOperatorFallsBackPerEmptyOperatorArray) {
   AlnsParameter parameter;
   const std::vector<AlnsRepairOperatorParam> repair_operator_params{

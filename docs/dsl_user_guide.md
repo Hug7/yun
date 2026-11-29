@@ -125,13 +125,17 @@ alns({
 | `initial_temperature` | double | `2.0e-2` | 初始**相对**温度 τ₀（无量纲）。接受概率为 `exp(-Δf / (τ·f0))`，`f0` 是初始解的总目标值，故该值不随算例目标值量级变化；建议 `1e-3 ~ 2e-1`，大于 `1` 会告警。`initial_temperature`必须大于 `min_temperature`否则抛异常。 |
 | `min_temperature` | double | `2.0e-5` | 最小相对温度 τ_end（无量纲），温度取到该值后不再下降。 |
 | `annealing_factor` | double | `0.0` | 冷却系数 α，需满足 `0 < α < 1`；置为 `<= 0` 时由 `α = (τ_end / τ₀) ^ (1 / max_iter)` 自动推导，保证最后一轮恰好降到 τ_end。 |
-| `default_random_seed` | int | `37` | 默认随机种子。 |
+| `seed` | int | `37` | 默认随机种子。未配置时若 `Parameter.yaml` 设置了 `global_seed`，则使用 `global_seed`。 |
 | `print_operator_statistics` | bool | `false` | 运行结束后是否打印 ruin×repair 二维算子统计。 |
 | `ruin_operator_params` | table | 无 | ruin 算子配置数组，详见下文。 |
 | `repair_operator_params` | table | 无 | repair 算子配置数组，详见下文。 |
 | `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；只有显式写 `enabled = true` 才开启，详见「alns 内嵌 local search」。 |
 
 终止条件：满足`max_iter`、`max_unimproved_iter`、`max_running_time_sec`三者之一即停止。
+
+`seed` 与各算子的 `*_random_seed` 均可在算子/全局参数中显式配置；未显式配置时，
+各算子的 `*_random_seed` 使用 `seed`，而 `seed` 在
+`Parameter.yaml` 设置了 `global_seed` 时使用 `global_seed`，否则使用默认值 `37`。
 
 #### ruin / repair 算子
 

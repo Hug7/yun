@@ -6,6 +6,7 @@
 #pragma once
 
 #include "algo_alns_repair_operator.h"
+#include "c_constant.h"
 #include "c_random_utils.h"
 
 /**
@@ -15,7 +16,7 @@ struct AlnsRepairGreedyParam {
   /**
    * @brief 随机种子
    */
-  int random_seed{37};
+  int random_seed{RandomParameter::DEFAULT_RANDOM_SEED};
   /**
    * @brief 选择 segment-load 组合方案的 top 比例
    */

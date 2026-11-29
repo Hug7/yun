@@ -59,7 +59,7 @@ AlnsSimulatedAnnealing::AlnsSimulatedAnnealing(const AlnsParameter* alns_paramet
                            : resolve_annealing_factor(alns_parameter->initial_temperature,
                                                       alns_parameter->min_temperature,
                                                       alns_parameter->max_iter)),
-      accept_random(std::make_unique<RandomUtils>(alns_parameter->default_random_seed)),
+      accept_random(std::make_unique<RandomUtils>(alns_parameter->seed)),
       obj_scale(init_sol != nullptr ? resolve_obj_scale(init_sol->total_obj_val()) : 1.0),
       logger(std::move(_logger)),
       relative_temperature(alns_parameter->initial_temperature) {

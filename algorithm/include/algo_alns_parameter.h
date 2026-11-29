@@ -7,6 +7,8 @@
 
 #include <cstdint>
 
+#include "c_constant.h"
+
 /**
  * @brief ALNS 算法的参数
  */
@@ -90,7 +92,7 @@ class AlnsParameter {
   /**
    * @brief 默认的随机种子
    */
-  int default_random_seed{37};
+  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
 
   AlnsParameter() = default;
 

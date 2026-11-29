@@ -19,6 +19,7 @@ constexpr char PARAMETER_FILE_NAME[] = "Parameter.yaml";  // 参数文件名
 constexpr char KEY_START_TIME[] = "start_time";
 constexpr char KEY_END_TIME[] = "end_time";
 constexpr char KEY_STRATEGY_FILE[] = "strategy_file";
+constexpr char KEY_GLOBAL_SEED[] = "global_seed";
 constexpr char KEY_PICK_DROP_PATTERN[] = "pick_drop_pattern";
 constexpr char KEY_LOAD_UNLOAD_POLICY[] = "load_unload_policy";
 constexpr char KEY_CARGO_ORDER_GROUP_RULE[] = "cargo_order_group_rule";
@@ -107,6 +108,18 @@ void Parameter::parse_strategy_file_name(const YamlNode& param_node) {
   }
 }
 
+void Parameter::parse_global_seed(const YamlNode& param_node) {
+  if (!param_node.contains_key(KEY_GLOBAL_SEED)) {
+    return;
+  }
+  const auto node = param_node.get_node(KEY_GLOBAL_SEED);
+  try {
+    this->global_seed = node.as<int>();
+  } catch (const YAML::Exception&) {
+    fail(KEY_GLOBAL_SEED, "数据类型不符合预期`int`", this->logger);
+  }
+}
+
 void Parameter::parse_pick_drop_pattern(const YamlNode& param_node) {
   if (param_node.contains_key(KEY_PICK_DROP_PATTERN)) {
     const auto name = param_node.parse_string(KEY_PICK_DROP_PATTERN);
@@ -182,6 +195,7 @@ Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
   // 解析参数
   parameter->parse_plan_datetime_range(param_node);
   parameter->parse_strategy_file_name(param_node);
+  parameter->parse_global_seed(param_node);
   parameter->parse_pick_drop_pattern(param_node);
   parameter->parse_load_unload_policy(param_node);
   parameter->parse_cargo_order_group_rule(param_node, scenario->label_manager->order_labelset);

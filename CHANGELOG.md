@@ -7,6 +7,8 @@
 
 ### Added
 
+- `Parameter.yaml` 新增 `global_seed` 全局随机种子：未配置时保持原有行为；配置后用于 ALNS 的
+  `seed`，算子未单独配置种子时统一使用 `seed`。
 - 在`AGENTS.md`中添加"代码注释"相关规范。 (#69)
 - 新增 "预校验剪枝原则" (`05_precheck_pruning.md`) adr。 (#67)
 - 新增 ruin 算子 `RuinShawRemovalOrder`（Shaw 相近移除）：以订单对的空间距离（订单关系图的提卸距离）
@@ -15,6 +17,7 @@
 
 ### Changed
 
+- ALNS 策略参数 `default_random_seed` 改名为 `seed`。
 - repair 改为一次性代价矩阵：行 = 待指派 segment、列 = 现有 load，每格只存 32 B 元数据，
   取消逐候选深拷贝车次与全表重扫；候选按行维护有序视图，同种子下提交序列与目标值逐位不变。 (#63)
 - 车型占满即刷新受影响格，车型释放时按 watched_vehicles 位图定点重评估。 (#63)

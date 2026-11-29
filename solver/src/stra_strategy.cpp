@@ -80,7 +80,8 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
     // 统计alns函数计时
     auto alns_func_timing = std::make_unique<FuncTiming>(StrategyKey::ALNS);
     // lua 参数一次性转换成结构化参数
-    const auto alns_config = parse_alns_strategy_config(cfg, workspace->context->logger);
+    const auto alns_config = parse_alns_strategy_config(cfg, workspace->context->logger,
+                                                        workspace->context->parameter->global_seed);
     // 获取执行器
     const auto parallel_executor = this->get_parallel_executor(alns_config.parameter->worker_count);
     // 创建alns算子

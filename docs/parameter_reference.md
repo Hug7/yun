@@ -31,6 +31,17 @@ end_time: "2026-10-14 23:59"
 strategy_file: Strategy
 ```
 
+### global_seed
+`global_seed`全局随机种子。缺省时 ALNS 的 `seed` 使用自身默认值，保持原有行为；
+配置后，策略中未显式设置 `seed` 时使用该值。
+
+ALNS 各 ruin / repair 算子未单独配置种子时统一使用 `seed`。
+demo如下所示:
+
+```yaml
+global_seed: 20261129
+```
+
 ### pick_drop_pattern
 `pick_drop_pattern`提卸规则，该参数控制一辆车单趟的提货站点数和卸货站点数。有四个备选值:
 * `SPMD`: 单提多卸

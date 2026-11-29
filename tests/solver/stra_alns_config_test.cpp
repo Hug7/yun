@@ -43,7 +43,7 @@ TEST_F(StraAlnsConfigTest, EmptyConfigKeepsGlobalDefaultsAndEmptyOperatorLists) 
   ASSERT_NE(config.parameter, nullptr);
   const AlnsParameter default_parameter;
   EXPECT_EQ(config.parameter->max_iter, default_parameter.max_iter);
-  EXPECT_EQ(config.parameter->default_random_seed, default_parameter.default_random_seed);
+  EXPECT_EQ(config.parameter->seed, default_parameter.seed);
   EXPECT_TRUE(config.ruin_operator_params.empty());
   EXPECT_TRUE(config.repair_operator_params.empty());
 }

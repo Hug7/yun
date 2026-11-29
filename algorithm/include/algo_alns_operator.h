@@ -136,7 +136,7 @@ class AlnsOperatorManager {
 
   explicit AlnsOperatorManager(const AlnsParameter* _alns_parameter)
       : parameter(_alns_parameter),
-        select_operator_random(new RandomUtils(_alns_parameter->default_random_seed)) {};
+        select_operator_random(new RandomUtils(_alns_parameter->seed)) {};
 
   ~AlnsOperatorManager();
 

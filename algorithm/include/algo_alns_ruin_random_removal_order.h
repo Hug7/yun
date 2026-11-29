@@ -6,6 +6,7 @@
 #pragma once
 
 #include "algo_alns_ruin.h"
+#include "c_constant.h"
 #include "c_random_utils.h"
 
 /**
@@ -15,7 +16,7 @@ struct AlnsRuinRandomRemovalOrderParam {
   /**
    * @brief 随机种子
    */
-  int select_order_random_seed{37};
+  int select_order_random_seed{RandomParameter::DEFAULT_RANDOM_SEED};
   /**
    * @brief 选择order数的最小比例
    */

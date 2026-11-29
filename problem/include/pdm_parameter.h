@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_set>
 
@@ -106,6 +107,11 @@ class Parameter {
    */
   std::string strategy_file_name{"Strategy.lua"};
   /**
+   * @brief 全局随机种子
+   * @details 未配置时为空, 各模块使用各自的默认种子; 配置后作为未显式设置种子的模块的默认值
+   */
+  std::optional<int> global_seed{std::nullopt};
+  /**
    * @brief 提货和卸货站点的模式
    */
   PickDropPatternType pick_drop_pattern{PickDropPatternType::SPMD};
@@ -142,6 +148,11 @@ class Parameter {
   void parse_plan_datetime_range(const YamlNode& param_node);
 
   void parse_strategy_file_name(const YamlNode& param_node);
+
+  /**
+   * @brief 解析全局随机种子
+   */
+  void parse_global_seed(const YamlNode& param_node);
 
   void parse_pick_drop_pattern(const YamlNode& param_node);
 
