@@ -78,6 +78,13 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
             select_order_time_weight = 0.3,
           },
         },
+        {
+          code = "RuinRelatedLoadRemoval",
+          params = {
+            select_order_extra_min_rate = 0.1,
+            select_order_spatial_weight = 0.6,
+          },
+        },
       },
     }
   )");
@@ -85,7 +92,7 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
 
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
-  ASSERT_EQ(config.ruin_operator_params.size(), 4U);
+  ASSERT_EQ(config.ruin_operator_params.size(), 5U);
 
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
   EXPECT_EQ(load_param.select_load_random_seed, 7);
@@ -112,6 +119,19 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
   EXPECT_DOUBLE_EQ(shaw_param.select_order_noise_exponent, 2.5);
   EXPECT_DOUBLE_EQ(shaw_param.select_order_spatial_weight, 0.7);
   EXPECT_DOUBLE_EQ(shaw_param.select_order_time_weight, 0.3);
+
+  const AlnsRuinRelatedLoadRemovalParam default_related_param{};
+  const auto& related_param =
+      std::get<AlnsRuinRelatedLoadRemovalParam>(config.ruin_operator_params[4]);
+  EXPECT_EQ(related_param.select_load_random_seed, default_related_param.select_load_random_seed);
+  EXPECT_DOUBLE_EQ(related_param.select_order_extra_min_rate, 0.1);
+  EXPECT_DOUBLE_EQ(related_param.select_order_extra_max_rate,
+                   default_related_param.select_order_extra_max_rate);
+  EXPECT_DOUBLE_EQ(related_param.select_order_noise_exponent,
+                   default_related_param.select_order_noise_exponent);
+  EXPECT_DOUBLE_EQ(related_param.select_order_spatial_weight, 0.6);
+  EXPECT_DOUBLE_EQ(related_param.select_order_time_weight,
+                   default_related_param.select_order_time_weight);
 }
 
 TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {

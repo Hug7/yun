@@ -5,39 +5,21 @@
 
 #pragma once
 
-#include <cstddef>
-#include <functional>
 #include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 #include "algo_alns_ruin.h"
+#include "algo_alns_ruin_related_order.h"
 #include "c_constant.h"
 #include "c_random_utils.h"
 
 class OrderRelationshipGraph;
 
 /**
- * @brief 订单对之间的原始相近度分量
- * @details first 为空间距离(不可拼车时为无穷大), second 为时间距离; 两者都是越小越相近
- */
-using ShawOrderDistanceFunc = std::function<std::pair<double, double>(int, int)>;
-
-/**
- * @brief 把一组原始值做 min-max 归一化到 `[0, 1]`
- * @details 非有限值(如不可拼车的无穷大)归一化为 `1.0`; 没有有限值或有限值全部相等时返回全 `0`
- * (无穷大值仍为 `1.0`)
- * @param values 原始值
- * @return 与 `values` 等长的归一化结果
- */
-std::vector<double> min_max_normalize(const std::vector<double>& values);
-
-/**
  * @brief 按 Shaw 相近度挑选要移除的订单
- * @details 先随机挑一个种子订单; 每轮把候选订单到「已选集合」的空间、时间最小距离分别在候选池内
- * 做 min-max 归一化, 按权重线性组合后升序排序, 再按 `pos = floor(|pool| * y^p)`, `y~U(0,1)` 取位;
- * 重复直到选满 `count` 或候选耗尽。空间/时间权重为 0 时对应项不参与排序。
+ * @details 先随机挑一个种子订单, 再用它的局部下标作为初始已选集合调用
+ * `select_related_removal_order_indices`。
  * @param order_count 候选订单数
  * @param order_distance (i, j) -> (空间距离, 时间距离), i/j 为 `[0, order_count)` 的局部下标
  * @param count 期望移除的订单数(含种子订单), 超过候选数时截断

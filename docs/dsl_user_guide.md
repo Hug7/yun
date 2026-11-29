@@ -159,7 +159,7 @@ alns({
 统计只用于观测，不参与权重计算。
 
 ruin 或 repair 算子数组为空时，`alns` 会使用默认算子（
-ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinShawRemovalOrder`，
+ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinShawRemovalOrder`、`RuinRelatedLoadRemoval`，
 repair 为 `RepairGreedy`、`RepairRegretK`，参数取各自默认值）。
 每次执行算法前，`alns` 都会打印实际使用的算子及其参数，便于确认默认兜底是否生效。
 
@@ -222,6 +222,24 @@ min-max 归一化后按权重线性组合：
 | `select_order_min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
 | `select_order_max_rate` | double | `0.3` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
 | `select_order_random_seed` | int | `37` | 选择订单的随机种子。 |
+| `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `select_order_spatial_weight` | double | `0.5` | 空间项权重，必须 `>= 0`。 |
+| `select_order_time_weight` | double | `0.5` | 时间项权重，必须 `>= 0`；与空间项权重不可同时为 `0`。 |
+
+**RuinRelatedLoadRemoval（ruin）** — 种子车次 + 相近订单移除。
+
+先随机选一条有订单的车次作为种子车次整条移除，再把种子车次的全部订单作为初始集合，按与
+`RuinShawRemovalOrder` 相同的空间/时间相近度从其它车次迭代扩展单个订单，直到移除订单数达到
+「种子车次订单数 + 扩展订单数」。扩展订单数取当前已分配订单数的
+`[select_order_extra_min_rate, select_order_extra_max_rate]` 比例（至少 1 单）。
+一次移除同时跨车次与订单两个层次：既保证种子车次被完整移除，也带走与它相近的订单，
+减少搜索反复回到相似解。某条车次的订单被选光时随部分移除机制整条删除。
+
+| `params` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `select_load_random_seed` | int | `37` | 抽种子车次、扩展订单数与扩展订单共用的随机种子。 |
+| `select_order_extra_min_rate` | double | `0.05` | 扩展订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `select_order_extra_max_rate` | double | `0.15` | 扩展订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_extra_min_rate`。 |
 | `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
 | `select_order_spatial_weight` | double | `0.5` | 空间项权重，必须 `>= 0`。 |
 | `select_order_time_weight` | double | `0.5` | 时间项权重，必须 `>= 0`；与空间项权重不可同时为 `0`。 |

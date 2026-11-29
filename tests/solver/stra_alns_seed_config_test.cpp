@@ -88,3 +88,47 @@ TEST_F(StraAlnsSeedConfigTest, ExplicitAlnsDefaultSeedFillsUnsetOperatorSeeds) {
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, 9);
 }
+
+TEST_F(StraAlnsSeedConfigTest, RelatedLoadRemovalParamIsParsedFromLua) {
+  this->lua.script(R"(
+    cfg = {
+      ruin_operator_params = {
+        {
+          code = "RuinRelatedLoadRemoval",
+          params = {
+            select_order_extra_min_rate = 0.1,
+            select_order_extra_max_rate = 0.2,
+            select_order_noise_exponent = 2.0,
+            select_order_spatial_weight = 0.6,
+            select_order_time_weight = 0.4,
+          },
+        },
+        { code = "RuinRelatedLoadRemoval" },
+      },
+    }
+  )");
+  const sol::table cfg = this->lua["cfg"];
+
+  const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger, 123);
+
+  ASSERT_EQ(config.ruin_operator_params.size(), 2U);
+  const auto& related_param =
+      std::get<AlnsRuinRelatedLoadRemovalParam>(config.ruin_operator_params[0]);
+  // 未配置的算子种子取 ALNS 默认随机种子
+  EXPECT_EQ(related_param.select_load_random_seed, 123);
+  EXPECT_DOUBLE_EQ(related_param.select_order_extra_min_rate, 0.1);
+  EXPECT_DOUBLE_EQ(related_param.select_order_extra_max_rate, 0.2);
+  EXPECT_DOUBLE_EQ(related_param.select_order_noise_exponent, 2.0);
+  EXPECT_DOUBLE_EQ(related_param.select_order_spatial_weight, 0.6);
+  EXPECT_DOUBLE_EQ(related_param.select_order_time_weight, 0.4);
+
+  // 未配置的字段保持结构体默认值
+  const AlnsRuinRelatedLoadRemovalParam default_param{};
+  const auto& bare_param =
+      std::get<AlnsRuinRelatedLoadRemovalParam>(config.ruin_operator_params[1]);
+  EXPECT_EQ(bare_param.select_load_random_seed, 123);
+  EXPECT_DOUBLE_EQ(bare_param.select_order_extra_min_rate,
+                   default_param.select_order_extra_min_rate);
+  EXPECT_DOUBLE_EQ(bare_param.select_order_extra_max_rate,
+                   default_param.select_order_extra_max_rate);
+}

@@ -17,6 +17,7 @@
 #include "algo_alns_ruin.h"
 #include "algo_alns_ruin_random_removal_load.h"
 #include "algo_alns_ruin_random_removal_order.h"
+#include "algo_alns_ruin_related_load_removal.h"
 #include "algo_alns_ruin_shaw_removal_order.h"
 #include "algo_alns_ruin_worst_removal_order.h"
 #include "algo_alns_sa.h"
@@ -179,7 +180,8 @@ class AlnsOperatorManager {
  */
 using AlnsRuinOperatorParam =
     std::variant<AlnsRuinRandomRemovalLoadParam, AlnsRuinRandomRemovalOrderParam,
-                 AlnsRuinWorstRemovalOrderParam, AlnsRuinShawRemovalOrderParam>;
+                 AlnsRuinWorstRemovalOrderParam, AlnsRuinShawRemovalOrderParam,
+                 AlnsRuinRelatedLoadRemovalParam>;
 
 /**
  * @brief alns repair 算子的结构化参数

@@ -104,6 +104,19 @@ class AlnsRuinShawRemovalOrderLuaField {
 };
 
 /**
+ * @brief ruin 算子`RuinRelatedLoadRemoval`的参数在 Lua 中的字段集合
+ */
+class AlnsRuinRelatedLoadRemovalLuaField {
+ public:
+  static constexpr const char* SELECT_LOAD_RANDOM_SEED = "select_load_random_seed";
+  static constexpr const char* SELECT_ORDER_EXTRA_MIN_RATE = "select_order_extra_min_rate";
+  static constexpr const char* SELECT_ORDER_EXTRA_MAX_RATE = "select_order_extra_max_rate";
+  static constexpr const char* SELECT_ORDER_NOISE_EXPONENT = "select_order_noise_exponent";
+  static constexpr const char* SELECT_ORDER_SPATIAL_WEIGHT = "select_order_spatial_weight";
+  static constexpr const char* SELECT_ORDER_TIME_WEIGHT = "select_order_time_weight";
+};
+
+/**
  * @brief repair 算子`RepairGreedy`的参数在 Lua 中的字段集合
  */
 class AlnsRepairGreedyLuaField {
@@ -411,6 +424,40 @@ AlnsRuinShawRemovalOrderParam parse_ruin_shaw_removal_order_param(const sol::tab
 }
 
 /**
+ * @brief 解析 ruin 算子`RuinRelatedLoadRemoval`的结构化参数
+ */
+AlnsRuinRelatedLoadRemovalParam parse_ruin_related_load_removal_param(const sol::table& params,
+                                                                      int default_seed) {
+  AlnsRuinRelatedLoadRemovalParam operator_param;
+  operator_param.select_load_random_seed = default_seed;
+  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_LOAD_RANDOM_SEED].valid()) {
+    operator_param.select_load_random_seed =
+        static_cast<int>(params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_LOAD_RANDOM_SEED]);
+  }
+  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MIN_RATE].valid()) {
+    operator_param.select_order_extra_min_rate = static_cast<double>(
+        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MIN_RATE]);
+  }
+  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MAX_RATE].valid()) {
+    operator_param.select_order_extra_max_rate = static_cast<double>(
+        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MAX_RATE]);
+  }
+  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_NOISE_EXPONENT].valid()) {
+    operator_param.select_order_noise_exponent = static_cast<double>(
+        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_NOISE_EXPONENT]);
+  }
+  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_SPATIAL_WEIGHT].valid()) {
+    operator_param.select_order_spatial_weight = static_cast<double>(
+        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_SPATIAL_WEIGHT]);
+  }
+  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_TIME_WEIGHT].valid()) {
+    operator_param.select_order_time_weight =
+        static_cast<double>(params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_TIME_WEIGHT]);
+  }
+  return operator_param;
+}
+
+/**
  * @brief 解析 repair 算子`RepairGreedy`的结构化参数
  */
 AlnsRepairGreedyParam parse_repair_greedy_param(const sol::table& params, int default_seed) {
@@ -449,6 +496,8 @@ AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const s
     return parse_ruin_worst_removal_order_param(params, default_seed);
   } else if (code == "RuinShawRemovalOrder") {
     return parse_ruin_shaw_removal_order_param(params, default_seed);
+  } else if (code == "RuinRelatedLoadRemoval") {
+    return parse_ruin_related_load_removal_param(params, default_seed);
   }
   throw std::invalid_argument("Invalid AlnsRuinOperatorCode = " + code);
 }
