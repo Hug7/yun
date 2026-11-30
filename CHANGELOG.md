@@ -1,14 +1,14 @@
 # 更新日志
 
 记录对外可见的变更；版本号格式与发布流程见
-[docs/versioning.md](docs/versioning.md)。
+[docs/engineering/versioning.md](docs/engineering/versioning.md)。
 
 ## [Unreleased]
 
 ### Added
 
 - `Parameter.yaml` 新增 `global_seed` 全局随机种子：未配置时保持原有行为；配置后用于 ALNS 的
-  `seed`，算子未单独配置种子时统一使用 `seed`。
+  `seed`，算子未单独配置种子时统一使用 `seed`。 (#71)
 - 在`AGENTS.md`中添加"代码注释"相关规范。 (#69)
 - 新增 "预校验剪枝原则" (`05_precheck_pruning.md`) adr。 (#67)
 - 新增 ruin 算子 `RuinShawRemovalOrder`（Shaw 相近移除）：以订单对的空间距离（订单关系图的提卸距离）
@@ -26,14 +26,14 @@
 
 ### Changed
 
-- ALNS 策略参数 `default_random_seed` 改名为 `seed`。
+- ALNS 策略参数 `default_random_seed` 改名为 `seed`。 (#71)
 - repair 改为一次性代价矩阵：行 = 待指派 segment、列 = 现有 load，每格只存 32 B 元数据，
   取消逐候选深拷贝车次与全表重扫；候选按行维护有序视图，同种子下提交序列与目标值逐位不变。 (#63)
 - 车型占满即刷新受影响格，车型释放时按 watched_vehicles 位图定点重评估。 (#63)
 - 硬约束预检不再按车辆占用剪枝：`VehicleCapacity` 只判定静态容量，占用交由候选评估与
   提交时的资源不变式处理。 (#63)
-
 - alns 当`repair`算子执行后判断 `temp solution`优于 best solution 时执行`local search`。 (#54)
+- 对`docs`文件夹下文件归类，归类新增文件项`architecture` `domain` `engineering` `guides` `reference`。
 
 ### Fixed
 
@@ -67,11 +67,11 @@
   互斥按组内两两不可同车判定，不做跨组传递合并；可拼按“不同生效组不可同车”判定，
   未列出的取值自动归入默认组。约束在构造时预计算每个取值的不可拼位图，判定时与车次
   标签位图求交；新增不可行原因 1011–1016。参数说明见
-  [docs/parameter_reference.md](docs/parameter_reference.md)。(#47)
+  [docs/reference/parameter_reference.md](docs/reference/parameter_reference.md)。(#47)
 - 新增常规硬约束 `LabelValueMaxCount`（标签值种类数上限），支持 `Order` 与 `Location` 标签；
   Location 可用 `side` 选择 `Pick` / `Drop` / `Both`，`Both`（默认）按提货侧与卸货侧合并去重统计。
   新增不可行原因 1017–1020；同时移除未使用的 1007，原 1008–1017 前移一位为 1007–1016，保持编码连续。
-  参数说明见 [docs/parameter_reference.md](docs/parameter_reference.md)。 (#48)
+  参数说明见 [docs/reference/parameter_reference.md](docs/reference/parameter_reference.md)。 (#48)
 
 ### Changed
 

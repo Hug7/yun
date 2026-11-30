@@ -164,7 +164,7 @@ git tag -a "v${VERSION}" -m "yun ${VERSION}"
 git push origin "v${VERSION}"
 ```
 
-`release` job 使用 `release` environment（可配置 Required reviewers 做人工审批）。版本升级与 CHANGELOG 的完整流程见 [versioning.md](versioning.md)。
+`release` job 使用 `release` environment（可配置 Required reviewers 做人工审批）。版本升级与 CHANGELOG 的完整流程见 [versioning.md](../engineering/versioning.md)。
 
 ## 6. 版本与 ABI
 
@@ -173,7 +173,7 @@ git push origin "v${VERSION}"
 - 不承诺跨 SDK 版本的二进制兼容；升级 minor 时消费方必须重新构建，并把 `find_package(yun ...)` 的请求版本改到新的 `major.minor`。
 - 不要覆盖已发布版本的 SDK 资产；C++ 变化时升版本重新发布。
 - 消费方（如 `yunpyopt`）应固定 `yun-sdk-version.txt`，并用 `SHA256SUMS` 校验下载。
-- 历史版本的变更记录见 [CHANGELOG.md](../CHANGELOG.md)。
+- 历史版本的变更记录见 [CHANGELOG.md](../../CHANGELOG.md)。
 
 ## 7. 已知限制
 

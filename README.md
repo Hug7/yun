@@ -34,7 +34,7 @@
 
 因此，`Scenario` 回答“有哪些事实”，`Problem` 回答“在这些事实上，按什么规则得到合格且更优的方案”。
 
-`Problem` 支持一定的可配置化，详情见 [parameter_reference.md](docs/parameter_reference.md)。e.g.
+`Problem` 支持一定的可配置化，详情见 [parameter_reference.md](docs/reference/parameter_reference.md)。e.g.
 
 ```yaml
 hard_constraints:
@@ -52,7 +52,7 @@ load_unload_policy: FILO
 ### DSL
 
 `DSL`(domain specific language) 是项目面向求解策略提供的 `Lua` 编排接口。策略文件默认为 `Strategy.lua`，
-入口为全局函数 `solve()` 详情见 [dsl_user_guide.md](docs/dsl_user_guide.md)。e.g.
+入口为全局函数 `solve()` 详情见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。e.g.
 
 ```lua
 function solve()
@@ -77,7 +77,7 @@ end
 
 ## 项目框架简介
 
-项目关键类的关联关系见 [framework.md](docs/framework.md)。
+项目关键类的关联关系见 [framework.md](docs/architecture/framework.md)。
 
 ### 1. 本地运行入口
 
@@ -105,7 +105,7 @@ ctest --test-dir build/ci --output-on-failure
 
 也兼容环境变量 `YUN_CASE_DIR`、`YUN_LOG_DIR`。运行目录 `root_dir` 至少需要包含完整的场景 CSV 以及 `Strategy.lua`；程序会把本次运行的新目录写到 `root_dir/output/` 下。
 
-平台与工具链最低版本见 [platform_support.md](docs/platform_support.md)。
+平台与工具链最低版本见 [platform_support.md](docs/engineering/platform_support.md)。
 
 ### 2. Solver 初始化
 
@@ -121,11 +121,11 @@ ctest --test-dir build/ci --output-on-failure
 
 **参考文件如下：**
 
-`scenario` 输入数据表结构: [scenario_schema_reference.md](docs/scenario_schema_reference.md)
+`scenario` 输入数据表结构: [scenario_schema_reference.md](docs/reference/scenario_schema_reference.md)
 
-`parameter`输入数据表结构: [parameter_reference.md](docs/parameter_reference.md)
+`parameter`输入数据表结构: [parameter_reference.md](docs/reference/parameter_reference.md)
 
-输出数据表结构: [visual_schema_reference.md](docs/visual_schema_reference.md)
+输出数据表结构: [visual_schema_reference.md](docs/reference/visual_schema_reference.md)
 
 ### 3. 主求解链路
 
@@ -140,10 +140,10 @@ ctest --test-dir build/ci --output-on-failure
     - `snapshot(target_dir)`：把当前 Workspace 快照写入本次输出目录下的子目录。
     - `construct_knn()` 或 `construct_knn(cfg)`：执行 K 近邻构造启发式；`cfg` 支持 `neighbor_count` 字段。
     - `alns()`：执行 alns 算法优化路由。
-    - `local_search()` 或 `local_search(cfg)`：对当前解做邻域搜索（同车/跨车的 relocate、or-opt、exchange，加 2-opt），只重排已指派订单；`cfg` 支持 `epsilon`、`improvement`（`"best"`/`"first"`）、`operators` 字段（全量搜索 + 订单 KNN 图与里程增量剪枝，无预算/候选上限），见 [dsl_user_guide.md](docs/dsl_user_guide.md)。
+    - `local_search()` 或 `local_search(cfg)`：对当前解做邻域搜索（同车/跨车的 relocate、or-opt、exchange，加 2-opt），只重排已指派订单；`cfg` 支持 `epsilon`、`improvement`（`"best"`/`"first"`）、`operators` 字段（全量搜索 + 订单 KNN 图与里程增量剪枝，无预算/候选上限），见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。
 6. **导出最终结果**：Lua 脚本正常结束后，读取 Workspace 的 `loads_view()` 和 `unassigned_orders_view()`，转换为可视化对象并写入 JSON。
 
-使用手册见: [dsl_user_guide.md](docs/dsl_user_guide.md)
+使用手册见: [dsl_user_guide.md](docs/guides/dsl_user_guide.md)
 
 ### 4. 输出与退出
 
@@ -215,7 +215,7 @@ find_package(yun CONFIG REQUIRED)   # 将 CMAKE_PREFIX_PATH 指向解压后的 S
 target_link_libraries(your_target PRIVATE yun::sdk)
 ```
 
-Linux 消费方需使用 GCC 13.2+，且运行时 libstdc++ 需匹配 GCC 14；Windows 消费方仅支持 clang-cl（不支持 MSVC）。完整说明见 [sdk_guide.md](docs/sdk_guide.md)。
+Linux 消费方需使用 GCC 13.2+，且运行时 libstdc++ 需匹配 GCC 14；Windows 消费方仅支持 clang-cl（不支持 MSVC）。完整说明见 [sdk_guide.md](docs/guides/sdk_guide.md)。
 
 `.github/workflows/sdk-release.yml` 在 tag `v*` 或手动 `workflow_dispatch` 时构建四个平台产物，并生成合并的 `SHA256SUMS`。`yunpyopt` 通过 `yun-sdk-version.txt` 固定版本，并用 `scripts/fetch_sdk.py` 下载/校验；SDK 的端到端消费验证由 `yunpyopt` 负责。
 
@@ -230,9 +230,9 @@ Linux 消费方需使用 GCC 13.2+，且运行时 libstdc++ 需匹配 GCC 14；W
 
 开发前请先阅读:
 
-- [质量门禁](docs/quality_gates.md)；
-- 版本号来源与发布流程见 [版本管理](docs/versioning.md)；
-- 文档/配置的入库规则见[仓库约定](docs/repository_conventions.md)；
+- [质量门禁](docs/engineering/quality_gates.md)；
+- 版本号来源与发布流程见 [版本管理](docs/engineering/versioning.md)；
+- 文档/配置的入库规则见[仓库约定](docs/engineering/repository_conventions.md)；
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)；
 
 ### 7. Continuing

@@ -346,7 +346,7 @@ def main() -> None:
     if args.version is not None and args.version != version:
         raise SystemExit(
             f"--version {args.version} 与 VERSION {version} 不一致；"
-            "请修改根目录 VERSION（见 docs/versioning.md）"
+            "请修改根目录 VERSION（见 docs/engineering/versioning.md）"
         )
 
     cmake = _require_tool("cmake", "brew install cmake / apt install cmake")

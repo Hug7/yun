@@ -70,4 +70,4 @@ flowchart LR
 新增算子参数时：在算子头文件定义 `*Param`，加入 `AlnsRuinOperatorParam` /
 `AlnsRepairOperatorParam` variant，并在 `solver/src/stra_alns_config.cpp` 补上对应的
 Lua 字段名与解析分支。Lua 配置面（键名、算子 code、默认值）以
-[dsl_user_guide.md](dsl_user_guide.md) 为准。
+[dsl_user_guide.md](../guides/dsl_user_guide.md) 为准。
