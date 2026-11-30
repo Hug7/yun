@@ -243,33 +243,9 @@ TEST_F(StraAlnsConfigTest, MissingLocalSearchConfigLeavesLocalSearchDisabled) {
   EXPECT_FALSE(config.local_search.has_value());
 }
 
-TEST_F(StraAlnsConfigTest, DisabledLocalSearchConfigEqualsMissing) {
+TEST_F(StraAlnsConfigTest, EmptyLocalSearchTableEnablesWithDefaults) {
   this->lua.script(R"(
-    cfg = { local_search = { enabled = false } }
-  )");
-  const sol::table disabled_cfg = this->lua["cfg"];
-  const AlnsStrategyConfig disabled_config = parse_alns_strategy_config(disabled_cfg, this->logger);
-  EXPECT_FALSE(disabled_config.local_search.has_value());
-
-  const sol::table missing_cfg = this->lua.create_table();
-  const AlnsStrategyConfig missing_config = parse_alns_strategy_config(missing_cfg, this->logger);
-  EXPECT_FALSE(missing_config.local_search.has_value());
-}
-
-TEST_F(StraAlnsConfigTest, LocalSearchWithoutEnabledFlagDefaultsToOff) {
-  this->lua.script(R"(
-    cfg = { local_search = { epsilon = 1e-6 } }
-  )");
-  const sol::table cfg = this->lua["cfg"];
-
-  const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
-
-  EXPECT_FALSE(config.local_search.has_value());
-}
-
-TEST_F(StraAlnsConfigTest, EnabledLocalSearchUsesDefaultParameter) {
-  this->lua.script(R"(
-    cfg = { local_search = { enabled = true } }
+    cfg = { local_search = {} }
   )");
   const sol::table cfg = this->lua["cfg"];
 
@@ -282,11 +258,10 @@ TEST_F(StraAlnsConfigTest, EnabledLocalSearchUsesDefaultParameter) {
   EXPECT_TRUE(config.local_search->operators.empty());
 }
 
-TEST_F(StraAlnsConfigTest, EnabledLocalSearchOverridesParameter) {
+TEST_F(StraAlnsConfigTest, LocalSearchSubtableIsPassedThrough) {
   this->lua.script(R"(
     cfg = {
       local_search = {
-        enabled = true,
         epsilon = 1e-6,
         improvement = "first",
         operators = { { code = "LsTwoOpt", params = { min_span_len = 3 } } },
@@ -302,18 +277,26 @@ TEST_F(StraAlnsConfigTest, EnabledLocalSearchOverridesParameter) {
   EXPECT_EQ(config.local_search->parameter.improvement, LsImprovement::First);
   ASSERT_EQ(config.local_search->operators.size(), 1U);
   ASSERT_TRUE(std::holds_alternative<LsTwoOptParam>(config.local_search->operators[0]));
-  const auto& two_opt = std::get<LsTwoOptParam>(config.local_search->operators[0]);
-  EXPECT_EQ(two_opt.min_span_len, 3);
+  EXPECT_EQ(std::get<LsTwoOptParam>(config.local_search->operators[0]).min_span_len, 3);
 }
 
 TEST_F(StraAlnsConfigTest, InvalidLocalSearchConfigIsDisabledWithoutThrowing) {
+  // 内层解析失败只禁用, 不影响 alns 本身
   this->lua.script(R"(
-    cfg = { local_search = { enabled = true, operators = { { code = "LsNotExist" } } } }
+    cfg = { local_search = { operators = { { code = "LsNotExist" } } } }
   )");
-  const sol::table cfg = this->lua["cfg"];
-
+  const sol::table unknown_code_cfg = this->lua["cfg"];
   EXPECT_NO_THROW({
-    const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
+    const AlnsStrategyConfig config = parse_alns_strategy_config(unknown_code_cfg, this->logger);
+    EXPECT_FALSE(config.local_search.has_value());
+  });
+
+  this->lua.script(R"(
+    cfg = { local_search = 1 }
+  )");
+  const sol::table non_table_cfg = this->lua["cfg"];
+  EXPECT_NO_THROW({
+    const AlnsStrategyConfig config = parse_alns_strategy_config(non_table_cfg, this->logger);
     EXPECT_FALSE(config.local_search.has_value());
   });
 }
