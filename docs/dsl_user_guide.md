@@ -159,7 +159,7 @@ alns({
 统计只用于观测，不参与权重计算。
 
 ruin 或 repair 算子数组为空时，`alns` 会使用默认算子（
-ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinShawRemovalOrder`、`RuinRelatedLoadRemoval`，
+ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinShawRemovalOrder`、`RuinRelatedLoadRemoval`、`RuinRandomSegmentRemoval`，
 repair 为 `RepairGreedy`、`RepairRegretK`，参数取各自默认值）。
 每次执行算法前，`alns` 都会打印实际使用的算子及其参数，便于确认默认兜底是否生效。
 
@@ -243,6 +243,22 @@ min-max 归一化后按权重线性组合：
 | `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
 | `select_order_spatial_weight` | double | `0.5` | 空间项权重，必须 `>= 0`。 |
 | `select_order_time_weight` | double | `0.5` | 时间项权重，必须 `>= 0`；与空间项权重不可同时为 `0`。 |
+
+**RuinRandomSegmentRemoval（ruin）** — 随机连续片段移除。
+
+按随机顺序逐条遍历车次，每条车次至多破坏一次：比较该车次的提货 node 数与卸货 node 数，取 node 数多的一侧，
+在该侧连续 node 中随机取起点 `[0, n-1]` 与长度 `[1, n-start]`，把片段内 node 上的订单整段移入待指派订单池。
+片段跨过目标移除量时仍整段移除，该车次处理完即停。
+
+SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提货侧与卸货侧 node 数相等时取卸货侧，
+该场景下片段即整条车次。
+
+| `params` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `select_order_min_rate` | double | `0.1` | 目标移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `select_order_max_rate` | double | `0.3` | 目标移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
+| `max_ruin_load_count` | int | `5` | 本次最多破坏的车次数，必须 `>= 1`；达到上限即停。 |
+| `segment_random_seed` | int | `37` | 抽取车次顺序、片段起点与长度的随机种子。 |
 
 **RepairGreedy（repair）** — 贪心修复。
 

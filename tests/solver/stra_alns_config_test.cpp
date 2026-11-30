@@ -85,6 +85,13 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
             select_order_spatial_weight = 0.6,
           },
         },
+        {
+          code = "RuinRandomSegmentRemoval",
+          params = {
+            select_order_min_rate = 0.15,
+            max_ruin_load_count = 4,
+          },
+        },
       },
     }
   )");
@@ -92,7 +99,7 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
 
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
-  ASSERT_EQ(config.ruin_operator_params.size(), 5U);
+  ASSERT_EQ(config.ruin_operator_params.size(), 6U);
 
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
   EXPECT_EQ(load_param.select_load_random_seed, 7);
@@ -132,6 +139,15 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
   EXPECT_DOUBLE_EQ(related_param.select_order_spatial_weight, 0.6);
   EXPECT_DOUBLE_EQ(related_param.select_order_time_weight,
                    default_related_param.select_order_time_weight);
+
+  const AlnsRuinRandomSegmentRemovalParam default_segment_param{};
+  const auto& segment_param =
+      std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[5]);
+  EXPECT_EQ(segment_param.segment_random_seed, default_segment_param.segment_random_seed);
+  EXPECT_DOUBLE_EQ(segment_param.select_order_min_rate, 0.15);
+  EXPECT_DOUBLE_EQ(segment_param.select_order_max_rate,
+                   default_segment_param.select_order_max_rate);
+  EXPECT_EQ(segment_param.max_ruin_load_count, 4);
 }
 
 TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {

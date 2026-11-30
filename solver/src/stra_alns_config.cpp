@@ -117,6 +117,17 @@ class AlnsRuinRelatedLoadRemovalLuaField {
 };
 
 /**
+ * @brief ruin 算子`RuinRandomSegmentRemoval`的参数在 Lua 中的字段集合
+ */
+class AlnsRuinRandomSegmentRemovalLuaField {
+ public:
+  static constexpr const char* SEGMENT_RANDOM_SEED = "segment_random_seed";
+  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
+  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
+  static constexpr const char* MAX_RUIN_LOAD_COUNT = "max_ruin_load_count";
+};
+
+/**
  * @brief repair 算子`RepairGreedy`的参数在 Lua 中的字段集合
  */
 class AlnsRepairGreedyLuaField {
@@ -458,6 +469,32 @@ AlnsRuinRelatedLoadRemovalParam parse_ruin_related_load_removal_param(const sol:
 }
 
 /**
+ * @brief 解析 ruin 算子`RuinRandomSegmentRemoval`的结构化参数
+ */
+AlnsRuinRandomSegmentRemovalParam parse_ruin_random_segment_removal_param(const sol::table& params,
+                                                                          int default_seed) {
+  AlnsRuinRandomSegmentRemovalParam operator_param;
+  operator_param.segment_random_seed = default_seed;
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::SEGMENT_RANDOM_SEED].valid()) {
+    operator_param.segment_random_seed =
+        static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::SEGMENT_RANDOM_SEED]);
+  }
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MIN_RATE].valid()) {
+    operator_param.select_order_min_rate =
+        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MIN_RATE]);
+  }
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MAX_RATE].valid()) {
+    operator_param.select_order_max_rate =
+        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MAX_RATE]);
+  }
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RUIN_LOAD_COUNT].valid()) {
+    operator_param.max_ruin_load_count =
+        static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RUIN_LOAD_COUNT]);
+  }
+  return operator_param;
+}
+
+/**
  * @brief 解析 repair 算子`RepairGreedy`的结构化参数
  */
 AlnsRepairGreedyParam parse_repair_greedy_param(const sol::table& params, int default_seed) {
@@ -498,6 +535,8 @@ AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const s
     return parse_ruin_shaw_removal_order_param(params, default_seed);
   } else if (code == "RuinRelatedLoadRemoval") {
     return parse_ruin_related_load_removal_param(params, default_seed);
+  } else if (code == "RuinRandomSegmentRemoval") {
+    return parse_ruin_random_segment_removal_param(params, default_seed);
   }
   throw std::invalid_argument("Invalid AlnsRuinOperatorCode = " + code);
 }

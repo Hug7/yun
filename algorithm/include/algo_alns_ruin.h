@@ -21,6 +21,7 @@ enum class AlnsRuinOperatorCode {
   RuinWorstRemovalOrder,
   RuinShawRemovalOrder,
   RuinRelatedLoadRemoval,
+  RuinRandomSegmentRemoval,
 };
 
 class AlnsRuinLoadActivity {

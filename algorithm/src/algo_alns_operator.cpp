@@ -274,12 +274,15 @@ std::vector<AlnsRuinOperatorParam> default_ruin_operator_params(int default_seed
   AlnsRuinWorstRemovalOrderParam worst_param;
   AlnsRuinShawRemovalOrderParam shaw_param;
   AlnsRuinRelatedLoadRemovalParam related_load_param;
+  AlnsRuinRandomSegmentRemovalParam random_segment_param;
   load_param.select_load_random_seed = default_seed;
   order_param.select_order_random_seed = default_seed;
   worst_param.select_order_random_seed = default_seed;
   shaw_param.select_order_random_seed = default_seed;
   related_load_param.select_load_random_seed = default_seed;
-  return {load_param, order_param, worst_param, shaw_param, related_load_param};
+  random_segment_param.segment_random_seed = default_seed;
+  return {load_param, order_param,        worst_param,
+          shaw_param, related_load_param, random_segment_param};
 }
 
 /**
@@ -316,6 +319,9 @@ void create_ruin_operator(AlnsOperatorManager* alns_operator_manager,
         } else if constexpr (std::is_same_v<Param, AlnsRuinRelatedLoadRemovalParam>) {
           alns_operator_manager->add_ruin_operator(
               new AlnsRuinRelatedLoadRemoval(context, order_relationship_graph, param));
+        } else if constexpr (std::is_same_v<Param, AlnsRuinRandomSegmentRemovalParam>) {
+          alns_operator_manager->add_ruin_operator(
+              new AlnsRuinRandomSegmentRemoval(context, param));
         } else {
           alns_operator_manager->add_ruin_operator(
               new AlnsRuinShawRemovalOrder(context, order_relationship_graph, param));

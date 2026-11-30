@@ -343,21 +343,22 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
   AlnsParameter parameter;
   const auto manager = create_alns_operator({}, {}, &parameter, nullptr, nullptr, nullptr);
 
-  ASSERT_EQ(manager->ruin_operator_count, 5);
+  ASSERT_EQ(manager->ruin_operator_count, 6);
   ASSERT_EQ(manager->repair_operator_count, 2);
-  ASSERT_EQ(manager->ruin_operators.size(), 5);
+  ASSERT_EQ(manager->ruin_operators.size(), 6);
   ASSERT_EQ(manager->repair_operators.size(), 2);
   EXPECT_EQ(manager->ruin_operators[0]->code, "RuinRandomRemovalLoad");
   EXPECT_EQ(manager->ruin_operators[1]->code, "RuinRandomRemovalOrder");
   EXPECT_EQ(manager->ruin_operators[2]->code, "RuinWorstRemovalOrder");
   EXPECT_EQ(manager->ruin_operators[3]->code, "RuinShawRemovalOrder");
   EXPECT_EQ(manager->ruin_operators[4]->code, "RuinRelatedLoadRemoval");
+  EXPECT_EQ(manager->ruin_operators[5]->code, "RuinRandomSegmentRemoval");
   EXPECT_EQ(manager->repair_operators[0]->code, "RepairGreedy");
   EXPECT_EQ(manager->repair_operators[1]->code, "RepairRegretK");
   // 权重与统计矩阵按默认算子数量初始化
-  EXPECT_EQ(manager->ruin_operator_weights.size(), 5);
+  EXPECT_EQ(manager->ruin_operator_weights.size(), 6);
   EXPECT_EQ(manager->repair_operator_weights.size(), 2);
-  EXPECT_EQ(manager->operator_combination_stats.size(), 5);
+  EXPECT_EQ(manager->operator_combination_stats.size(), 6);
   EXPECT_EQ(manager->operator_combination_stats.front().size(), 2);
   // 默认算子使用算子自身的默认参数
   const std::string text = manager->format_operators();
@@ -381,6 +382,10 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
                       "select_order_noise_exponent=3, select_order_spatial_weight=0.5, "
                       "select_order_time_weight=0.5}"),
             std::string::npos);
+  EXPECT_NE(text.find("ruin[5]=RuinRandomSegmentRemoval params={segment_random_seed=37, "
+                      "select_order_min_rate=0.1, select_order_max_rate=0.3, "
+                      "max_ruin_load_count=5}"),
+            std::string::npos);
   EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=37, top_rate=0.2}"),
             std::string::npos);
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
@@ -402,6 +407,8 @@ TEST(AlnsOperatorManagerTest, AlnsDefaultRandomSeedIsUsedForDefaultOperatorParam
             std::string::npos);
   EXPECT_NE(text.find("ruin[4]=RuinRelatedLoadRemoval params={select_load_random_seed=123"),
             std::string::npos);
+  EXPECT_NE(text.find("ruin[5]=RuinRandomSegmentRemoval params={segment_random_seed=123"),
+            std::string::npos);
   EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=123"), std::string::npos);
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
 }
@@ -415,8 +422,8 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorFallsBackPerEmptyOperatorArray) 
       create_alns_operator({}, repair_operator_params, &parameter, nullptr, nullptr, nullptr);
 
   // 只有空的 ruin 数组回退到默认算子, 用户自定义的 repair 保留
-  EXPECT_EQ(manager->ruin_operator_count, 5);
-  EXPECT_EQ(manager->ruin_operator_weights.size(), 5);
+  EXPECT_EQ(manager->ruin_operator_count, 6);
+  EXPECT_EQ(manager->ruin_operator_weights.size(), 6);
   EXPECT_EQ(manager->ruin_operators[2]->code, "RuinWorstRemovalOrder");
   EXPECT_EQ(manager->ruin_operators[3]->code, "RuinShawRemovalOrder");
   ASSERT_EQ(manager->repair_operator_count, 1);
