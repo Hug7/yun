@@ -129,7 +129,7 @@ alns({
 | `print_operator_statistics` | bool | `false` | 运行结束后是否打印 ruin×repair 二维算子统计。 |
 | `ruin_operator_params` | table | 无 | ruin 算子配置数组，详见下文。 |
 | `repair_operator_params` | table | 无 | repair 算子配置数组，详见下文。 |
-| `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；只有显式写 `enabled = true` 才开启，详见「alns 内嵌 local search」。 |
+| `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；写出该子表即开启，详见「alns 内嵌 local search」。 |
 
 终止条件：满足`max_iter`、`max_unimproved_iter`、`max_running_time_sec`三者之一即停止。
 
@@ -293,7 +293,7 @@ SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提�
 `alns` 支持在内层子迭代中可选地执行一次邻域搜索，用于在 repair 之后、SA 判定之前对候选解做局部改进。
 默认关闭：`alns({})` 不会执行邻域搜索，行为与未引入该功能时一致。
 
-其中，`local_search` 键缺失视为关闭。
+其中，`local_search` 键缺失视为关闭，键存在即开启。
 
 ```lua
 alns({
