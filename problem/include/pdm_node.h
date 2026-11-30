@@ -19,6 +19,27 @@
 #include "pdm_predefine.h"
 
 /**
+ * @brief 节点可行服务开始时间的包络
+ * @details 覆盖节点时间窗口集合内所有可行开始时间。多段窗口之间的空隙也落在包络内, 因此包络是真实
+ * 可行区间的超集: 用它比较判出的不可行一定不可行。
+ */
+struct TimeWindowEnvelope {
+  /**
+   * @brief 包络下界: 窗口集合内最早的可行开始时间
+   */
+  std::int64_t early{0};
+  /**
+   * @brief 包络上界: 窗口集合内最晚的可行开始时间
+   */
+  std::int64_t late{0};
+  /**
+   * @brief 窗口集合是否非空
+   * @details false 表示节点上已没有任何可行开始时间
+   */
+  bool feasible{false};
+};
+
+/**
  * @brief node
  */
 class Node {

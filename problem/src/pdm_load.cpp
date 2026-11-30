@@ -5,6 +5,7 @@
 
 #include "pdm_load.h"
 
+#include <algorithm>
 #include <ranges>
 
 #include "bdm_time_window_plan.h"
@@ -216,6 +217,21 @@ void Load::update_time_window() const {
     pre_node = head_node;
     head_node = head_node->next.get();
   }
+}
+
+TimeWindowEnvelope Load::node_time_window_envelope(const Node* node) const {
+  auto* tw_cache = this->context->cache->node_time_window;
+  // 与 update_time_window 读同一份窗口: 缓存键只由窗口内容决定, 结果与车型无关
+  const std::vector<TimeWindow>& time_windows =
+      tw_cache->lookup(this->get_node_tw_store_buffer(), node);
+  TimeWindowEnvelope envelope;
+  if (time_windows.empty()) {
+    return envelope;
+  }
+  envelope.early = time_windows.front().early;
+  envelope.late = time_windows.back().late;
+  envelope.feasible = true;
+  return envelope;
 }
 
 void Load::remove_activities(const std::vector<Activity*>& activities) const {

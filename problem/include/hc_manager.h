@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <span>
 #include <vector>
 
 #include "hc_constraint.h"
@@ -56,6 +57,15 @@ class HardConstraintManager {
    */
   [[nodiscard]] HcPrecheckVerdict precheck(Load* load, const Segment* segment,
                                            const VehicleResource& vehicle_resource) const;
+
+  /**
+   * @brief 预检插入位置
+   * @details 与 precheck 同一套开关与短路语义, 供已落到 load 上的槽位判定使用。
+   * @param load 插入后的车次工作副本
+   * @param changed_nodes 插入动作影响到的节点, 已去重
+   */
+  [[nodiscard]] HcPrecheckVerdict precheck_slot(const Load* load,
+                                                std::span<const Node* const> changed_nodes) const;
 };
 
 namespace HardConstrParser {

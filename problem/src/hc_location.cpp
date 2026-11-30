@@ -5,11 +5,14 @@
 
 #include "hc_location.h"
 
+#include <algorithm>
+#include <span>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "bdm_available_vehicle.h"
+#include "bdm_dist_matrix.h"
 #include "pdm_load.h"
 #include "pdm_segment.h"
 
@@ -174,4 +177,62 @@ HardConstrScore::UPtr HcTimeWindow::eval(Load* load) {
   }
 
   return std::make_unique<HardConstrScore>(this->code);
+}
+
+namespace {
+
+/**
+ * @brief 两个节点之间的最短行驶时间
+ * @details 取传入矩阵上的最小值, 保证对任一车型都成立; 矩阵集合由场景车型决定, 与占用无关
+ * @return -1 表示没有可用的距离矩阵
+ */
+std::int64_t min_travel_time(const std::span<const DistMatrix* const> dist_matrices,
+                             const int orig_ind, const int dest_ind) {
+  std::int64_t min_time = -1;
+  for (const DistMatrix* dist_matrix : dist_matrices) {
+    const std::int64_t cur_time = dist_matrix->get_time(orig_ind, dest_ind);
+    min_time = min_time < 0 ? cur_time : std::min(min_time, cur_time);
+  }
+  return min_time;
+}
+
+}  // namespace
+
+HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) const {
+  for (const Node* node : input.changed_nodes) {
+    const TimeWindowEnvelope cur = input.load->node_time_window_envelope(node);
+    // 节点上各订单的时间窗交集为空: 全链推导必然得到空 ptws
+    if (!cur.feasible) {
+      return HcPrecheckVerdict::kInfeasible;
+    }
+    // 本节点最早可开始的时刻: 自身窗口下界, 以及从前驱赶过来所能达到的下界
+    std::int64_t early = cur.early;
+    if (node->prev != nullptr) {
+      const TimeWindowEnvelope prev = input.load->node_time_window_envelope(node->prev);
+      const std::int64_t travel_time =
+          min_travel_time(this->dist_matrices, node->prev->loc->ind, node->loc->ind);
+      const std::int64_t arrival =
+          travel_time < 0 ? prev.early : prev.early + node->prev->get_work_time() + travel_time;
+      // 前驱最早出发也赶不上本节点的最晚开始: 服务时间无法不递减
+      if (prev.feasible && arrival > cur.late) {
+        return HcPrecheckVerdict::kInfeasible;
+      }
+      if (prev.feasible && travel_time >= 0) {
+        early = std::max(early, arrival);
+      }
+    }
+    if (node->next != nullptr) {
+      const TimeWindowEnvelope next = input.load->node_time_window_envelope(node->next.get());
+      const std::int64_t travel_time =
+          min_travel_time(this->dist_matrices, node->loc->ind, node->next->loc->ind);
+      const std::int64_t arrival =
+          travel_time < 0 ? early : early + node->get_work_time() + travel_time;
+      // 本节点最早开始也赶不上后继的最晚开始: 后继必然超时
+      if (next.feasible && arrival > next.late) {
+        return HcPrecheckVerdict::kInfeasible;
+      }
+    }
+  }
+  // 上述比较只是可行性的必要条件, 未否证不代表可行
+  return HcPrecheckVerdict::kUnknown;
 }

@@ -26,6 +26,22 @@ namespace {
  */
 constexpr double INSERT_FEASIBLE_STOP_RATIO = 0.2;
 
+/**
+ * @brief 收集插入动作影响到的节点
+ * @details owner_node 由插入函数维护, 覆盖新建节点与并入既有节点的情形; 同一节点只保留一次
+ */
+void collect_changed_nodes(const std::vector<Activity*>& inserted,
+                           std::vector<const Node*>& changed_nodes) {
+  changed_nodes.clear();
+  changed_nodes.reserve(inserted.size());
+  for (const Activity* activity : inserted) {
+    const Node* node = activity->owner_node;
+    if (std::ranges::find(changed_nodes, node) == changed_nodes.end()) {
+      changed_nodes.push_back(node);
+    }
+  }
+}
+
 }  // namespace
 
 // ====== implement of LoadEditor ======
@@ -178,13 +194,21 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
   int best_slot_ind = -1;
   int feasible_count = 0;
   std::uint64_t watched = 0;
-
+  // 逐槽复用的受影响节点缓冲, 避免每轮重新分配
+  std::vector<const Node*> changed_nodes;
   for (const int slot_ind : slot_order) {
     // 车型每轮重置: 否则上一轮选出的车型会泄漏到本轮, 结果依赖枚举顺序
     load->reset_route_profile();
     const std::vector<Activity*> inserted =
         problem->pd_pattern->insert_segment_at(load.get(), segment, slots[slot_ind]);
     if (inserted.empty()) {
+      continue;
+    }
+    // 槽位预检: 判为不可行时该槽位在任一车型下都排不进去, 直接回滚
+    collect_changed_nodes(inserted, changed_nodes);
+    if (problem->hc_manager->precheck_slot(load.get(), changed_nodes) ==
+        HcPrecheckVerdict::kInfeasible) {
+      load->remove_activities(inserted);
       continue;
     }
     problem->eval_load(load.get());
