@@ -86,6 +86,8 @@ cargo order同样按顺序合并。
 全部标签分组处理完后，剩下的基础分组不再做标签过滤，再拼装一轮；仍然单着的基础分组各自成一个
 order。同一个label value可以出现在多个分组中。组数由贪心拼装得到，不保证最少。
 
+完整的合并规则、`Order` 属性口径与逐轮推演示例见 `docs/domain/cargo_order_merge.md`。
+
 demo如下所示:
 
 ```yaml
