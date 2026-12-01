@@ -26,6 +26,12 @@
 
 ### Changed
 
+- 订单构造按 `label value` 分组改为逐轮拼装：同一提卸站点的 cargo order 先按 `label value` 取值集合
+  分桶、桶内按顺序贪心合并成可配送的基础分组（加入后没有车辆能配送就封存当前组另起一组，单条 cargo
+  order 自身不可配送时保留为单独一组），再按 `label_value_group` 列表顺序逐轮把命中的基础分组拼装成
+  order，拼不上的基础分组流向下一轮，最后剩下的不再做标签过滤再拼一轮；同一个 `label value` 可以
+  出现在多个分组中，未配置规则时整个桶按顺序合并。同时修正分组缺陷：不同提卸站点不再进入同一个
+  order、没有 `label value` 的订单不再被重复归组、子集判定改用升序索引。
 - ALNS 策略参数 `default_random_seed` 改名为 `seed`。 (#71)
 - repair 改为一次性代价矩阵：行 = 待指派 segment、列 = 现有 load，每格只存 32 B 元数据，
   取消逐候选深拷贝车次与全表重扫；候选按行维护有序视图，同种子下提交序列与目标值逐位不变。 (#63)
@@ -34,8 +40,6 @@
   提交时的资源不变式处理。 (#63)
 - alns 当`repair`算子执行后判断 `temp solution`优于 best solution 时执行`local search`。 (#54)
 - 对`docs`文件夹下文件归类，归类新增文件项`architecture` `domain` `engineering` `guides` `reference`。
-
-### Fixed
 
 ## [0.4.0] - 2026-11-23
 

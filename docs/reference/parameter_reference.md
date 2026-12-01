@@ -68,17 +68,30 @@ load_unload_policy: FILO
 ```
 
 ### cargo_order_group_rule
-`cargo_order_group_rule`订单的分组规则。缺省时则代表相同提货地、卸货地不做分组直接合并。
+`cargo_order_group_rule`订单的分组规则。缺省时则代表相同提货地、卸货地的cargo order不做label分组，
+直接合并。
 有两个参数：
 * `label_code`: 订单label的编码，不可为空且不能使用不存在的label code;
-* `label_value_group`: `label_code`对应`label_value`的组合, 不可为空且不能使用不存在的label code;
+* `label_value_group`: `label_code`对应`label_value`的分组列表, 不可为空且不能使用不存在的
+  label value code;
+
+同一个提货地、卸货地的cargo order先按该label上的取值集合分桶：取值集合完全相同的cargo order
+按顺序贪心合并，合并后必须能被某辆车配送，合并出的每一组是一个基础分组；没有label value的
+cargo order同样按顺序合并。
+
+接着按`label_value_group`的列表顺序逐轮拼装：每一轮只处理取值集合非空、且是当前分组子集的基础
+分组，按顺序取一个基础分组作起点，向后并入任何能让合并结果保持可配送的基础分组；拼出至少两个
+基础分组时产出一个order，只拼成自己的基础分组留在池子里流向下一轮。
+
+全部标签分组处理完后，剩下的基础分组不再做标签过滤，再拼装一轮；仍然单着的基础分组各自成一个
+order。同一个label value可以出现在多个分组中。组数由贪心拼装得到，不保证最少。
 
 demo如下所示:
 
 ```yaml
 cargo_order_group_rule:
   label_code: commodity
-  label_value_group: [[A, B], [C, D]]
+  label_value_group: [[A, B], [B, C]]
 ```
 
 ### hard_constraints

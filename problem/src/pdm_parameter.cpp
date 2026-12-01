@@ -5,10 +5,11 @@
 
 #include "pdm_parameter.h"
 
+#include <algorithm>
 #include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <stdexcept>
-#include <unordered_set>
+#include <utility>
 
 #include "bdm_time_window.h"
 #include "c_time_utils.h"
@@ -63,26 +64,23 @@ void CargoOrderGroupRule::set_rule(
   if (label_value_groups.empty()) {
     return;
   }
-  // 校验 label value 是否存在
-  std::unordered_set<std::string> label_value_set;  // 标签值的集合
+  // 校验 label value 是否存在，并收集分组内 label value 的索引
   for (const auto& label_value_codes : label_value_groups) {
-    std::unordered_set<int> label_value_indices;
+    std::vector<int> label_value_indices;
+    label_value_indices.reserve(label_value_codes.size());
     for (const auto& label_value_code : label_value_codes) {
-      // 校验是否存在重复的标签值
-      if (label_value_set.contains(label_value_code)) {
-        throw std::runtime_error(std::format(
-            "CargoOrderGroupRule: label value code {} is repetitive", label_value_code));
-      }
-      label_value_set.insert(label_value_code);
-      LabelValue* label_value = this->label->get_label_value(label_value_code);
+      const LabelValue* label_value = this->label->get_label_value(label_value_code);
       if (label_value == nullptr) {
         throw std::runtime_error(
             std::format("CargoOrderGroupRule: label code {} not contains label value code {}",
                         label_code, label_value_code));
       }
-      label_value_indices.insert(label_value->ind);
+      label_value_indices.push_back(label_value->ind);
     }
-    this->label_value_ind_groups.push_back(label_value_indices);
+    std::ranges::sort(label_value_indices);
+    label_value_indices.erase(std::ranges::unique(label_value_indices).begin(),
+                              label_value_indices.end());
+    this->label_value_ind_groups.push_back(std::move(label_value_indices));
   }
 }
 
