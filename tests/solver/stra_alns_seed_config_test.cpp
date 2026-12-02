@@ -171,3 +171,31 @@ TEST_F(StraAlnsSeedConfigTest, RandomSegmentRemovalParamIsParsedFromLua) {
   EXPECT_DOUBLE_EQ(bare_param.select_order_max_rate, default_param.select_order_max_rate);
   EXPECT_EQ(bare_param.max_ruin_load_count, default_param.max_ruin_load_count);
 }
+
+TEST_F(StraAlnsSeedConfigTest, NoiseGreedyWithoutSeedUsesAlnsDefaultSeed) {
+  this->lua.script(R"(
+    cfg = {
+      repair_operator_params = {
+        { code = "RepairNoiseGreedy" },
+        { code = "RepairNoiseGreedy", params = { random_seed = 7, noise_strength = 0.4 } },
+      },
+    }
+  )");
+  const sol::table cfg = this->lua["cfg"];
+
+  const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger, 123);
+
+  ASSERT_EQ(config.repair_operator_params.size(), 2U);
+  const auto& unset_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[0]);
+  // 未配置的算子种子取 ALNS 默认随机种子
+  EXPECT_EQ(unset_param.random_seed, 123);
+  EXPECT_DOUBLE_EQ(unset_param.noise_strength, 0.1);
+  EXPECT_DOUBLE_EQ(unset_param.min_noise_scale, 1.0);
+
+  // 显式配置的种子优先, 未配置的字段保持结构体默认值
+  const auto& explicit_param =
+      std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[1]);
+  EXPECT_EQ(explicit_param.random_seed, 7);
+  EXPECT_DOUBLE_EQ(explicit_param.noise_strength, 0.4);
+  EXPECT_DOUBLE_EQ(explicit_param.min_noise_scale, 1.0);
+}

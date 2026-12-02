@@ -160,7 +160,7 @@ alns({
 
 ruin 或 repair 算子数组为空时，`alns` 会使用默认算子（
 ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinShawRemovalOrder`、`RuinRelatedLoadRemoval`、`RuinRandomSegmentRemoval`，
-repair 为 `RepairGreedy`、`RepairRegretK`，参数取各自默认值）。
+repair 为 `RepairGreedy`、`RepairRegretK`、`RepairNoiseGreedy`，参数取各自默认值）。
 每次执行算法前，`alns` 都会打印实际使用的算子及其参数，便于确认默认兜底是否生效。
 
 数组中每个元素为`table`，必含字段`code`（算子编码字符串），可选字段`params`（`table`，算子私有参数，缺省时用算子内部默认值）。
@@ -280,6 +280,18 @@ SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提�
 3. 有至少 K 个可行方案：计算标准 Regret-K `Σ_{i=2..K}(c_i - c_1)`。
 
 其中 `n` 为该 segment 的可行方案数，`c_1 ≤ ... ≤ c_n` 为按 `delta` 升序排列的候选方案。同层内选择 regret 最大的 segment，并落实其最优插入方案；当所有未指派 segment 都没有可行方案时，新建车次兜底。
+
+**RepairNoiseGreedy（repair）** — 相对噪声贪心修复。
+
+| `params` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `random_seed` | int | `37` | 抽取噪声值的随机种子。 |
+| `noise_strength` | double | `0.1` | 噪声强度，取值 `(0, 1]`；每个可行插入位置抽取 `[-noise_strength, noise_strength]` 内的噪声值。 |
+| `min_noise_scale` | double | `1.0` | 噪声幅度的绝对下限，与插入代价增量同量纲；`delta` 接近 0 时由它决定噪声幅度。 |
+
+每轮按 `噪声成本 = 代价增量 + 噪声值 × max(|代价增量|, min_noise_scale)` 为全部可行插入位置计算噪声成本，
+落实噪声成本最小者；噪声值每轮重新抽取，因此同样的修复矩阵在不同轮次（以及不同种子）下可能选择不同的插入顺序。
+当没有任何可行插入位置时，新建车次兜底。
 
 #### 错误处理
 

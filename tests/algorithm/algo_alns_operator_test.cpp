@@ -344,9 +344,9 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
   const auto manager = create_alns_operator({}, {}, &parameter, nullptr, nullptr, nullptr);
 
   ASSERT_EQ(manager->ruin_operator_count, 6);
-  ASSERT_EQ(manager->repair_operator_count, 2);
+  ASSERT_EQ(manager->repair_operator_count, 3);
   ASSERT_EQ(manager->ruin_operators.size(), 6);
-  ASSERT_EQ(manager->repair_operators.size(), 2);
+  ASSERT_EQ(manager->repair_operators.size(), 3);
   EXPECT_EQ(manager->ruin_operators[0]->code, "RuinRandomRemovalLoad");
   EXPECT_EQ(manager->ruin_operators[1]->code, "RuinRandomRemovalOrder");
   EXPECT_EQ(manager->ruin_operators[2]->code, "RuinWorstRemovalOrder");
@@ -355,11 +355,12 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
   EXPECT_EQ(manager->ruin_operators[5]->code, "RuinRandomSegmentRemoval");
   EXPECT_EQ(manager->repair_operators[0]->code, "RepairGreedy");
   EXPECT_EQ(manager->repair_operators[1]->code, "RepairRegretK");
+  EXPECT_EQ(manager->repair_operators[2]->code, "RepairNoiseGreedy");
   // 权重与统计矩阵按默认算子数量初始化
   EXPECT_EQ(manager->ruin_operator_weights.size(), 6);
-  EXPECT_EQ(manager->repair_operator_weights.size(), 2);
+  EXPECT_EQ(manager->repair_operator_weights.size(), 3);
   EXPECT_EQ(manager->operator_combination_stats.size(), 6);
-  EXPECT_EQ(manager->operator_combination_stats.front().size(), 2);
+  EXPECT_EQ(manager->operator_combination_stats.front().size(), 3);
   // 默认算子使用算子自身的默认参数
   const std::string text = manager->format_operators();
   EXPECT_NE(text.find("ruin[0]=RuinRandomRemovalLoad params={select_load_random_seed=37, "
@@ -389,6 +390,9 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
   EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=37, top_rate=0.2}"),
             std::string::npos);
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
+  EXPECT_NE(text.find("repair[2]=RepairNoiseGreedy params={random_seed=37, noise_strength=0.1, "
+                      "min_noise_scale=1}"),
+            std::string::npos);
 }
 
 TEST(AlnsOperatorManagerTest, AlnsDefaultRandomSeedIsUsedForDefaultOperatorParameters) {
@@ -411,6 +415,28 @@ TEST(AlnsOperatorManagerTest, AlnsDefaultRandomSeedIsUsedForDefaultOperatorParam
             std::string::npos);
   EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=123"), std::string::npos);
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
+  EXPECT_NE(text.find("repair[2]=RepairNoiseGreedy params={random_seed=123"), std::string::npos);
+}
+
+TEST(AlnsOperatorManagerTest, CreateAlnsOperatorRejectsInvalidNoiseGreedyParams) {
+  AlnsParameter parameter;
+  const std::vector<AlnsRepairOperatorParam> zero_strength{
+      AlnsRepairNoiseGreedyParam{.random_seed = 37, .noise_strength = 0.0, .min_noise_scale = 1.0},
+  };
+  EXPECT_THROW(create_alns_operator({}, zero_strength, &parameter, nullptr, nullptr, nullptr),
+               std::invalid_argument);
+
+  const std::vector<AlnsRepairOperatorParam> too_strong{
+      AlnsRepairNoiseGreedyParam{.random_seed = 37, .noise_strength = 1.5, .min_noise_scale = 1.0},
+  };
+  EXPECT_THROW(create_alns_operator({}, too_strong, &parameter, nullptr, nullptr, nullptr),
+               std::invalid_argument);
+
+  const std::vector<AlnsRepairOperatorParam> negative_scale{
+      AlnsRepairNoiseGreedyParam{.random_seed = 37, .noise_strength = 0.1, .min_noise_scale = -1.0},
+  };
+  EXPECT_THROW(create_alns_operator({}, negative_scale, &parameter, nullptr, nullptr, nullptr),
+               std::invalid_argument);
 }
 
 TEST(AlnsOperatorManagerTest, CreateAlnsOperatorFallsBackPerEmptyOperatorArray) {

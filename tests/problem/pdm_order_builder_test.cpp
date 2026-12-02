@@ -338,4 +338,31 @@ TEST_F(PdmOrderBuilderTest, SetRuleKeepsEmptyGroupList) {
   EXPECT_TRUE(rule.label_value_ind_groups.empty());
 }
 
+// 与 docs/domain/cargo_order_merge.md 第 5 节的示例一致：常温=ambient、冷藏=cold、
+// 冷冻=fragile、危化=dangerous
+TEST_F(PdmOrderBuilderTest, DocExampleMergesElevenCargoOrdersIntoSix) {
+  auto rule = this->MakeRule({{"ambient", "cold"}, {"cold", "fragile"}});
+  auto* co0 = this->MakeCargoOrder("CO0", {"ambient"}, 150);
+  auto* co1 = this->MakeCargoOrder("CO1", {"cold"}, 150);
+  auto* co2 = this->MakeCargoOrder("CO2", {"ambient"}, 250);
+  auto* co3 = this->MakeCargoOrder("CO3", {"fragile"}, 300);
+  auto* co4 = this->MakeCargoOrder("CO4", {"cold", "fragile"}, 100);
+  auto* co5 = this->MakeCargoOrder("CO5", {"dangerous"}, 100);
+  auto* co6 = this->MakeCargoOrder("CO6", {}, 120);
+  auto* co7 = this->MakeCargoOrder("CO7", {}, 120);
+  auto* co8 = this->MakeCargoOrder("CO8", {"cold", "ambient"}, 200);
+  auto* co9 = this->MakeCargoOrder("CO9", {"fragile"}, 300);
+  auto* co10 = this->MakeCargoOrder("CO10", {"dangerous"}, 500);
+
+  const auto groups = Group({co0, co1, co2, co3, co4, co5, co6, co7, co8, co9, co10}, rule, 400);
+
+  ASSERT_EQ(groups.size(), 6);
+  EXPECT_EQ(groups[0], std::vector<CargoOrder*>({co1, co8}));
+  EXPECT_EQ(groups[1], std::vector<CargoOrder*>({co3, co4}));
+  EXPECT_EQ(groups[2], std::vector<CargoOrder*>({co9, co5}));
+  EXPECT_EQ(groups[3], std::vector<CargoOrder*>({co0, co2}));
+  EXPECT_EQ(groups[4], std::vector<CargoOrder*>({co10}));
+  EXPECT_EQ(groups[5], std::vector<CargoOrder*>({co6, co7}));
+}
+
 }  // namespace

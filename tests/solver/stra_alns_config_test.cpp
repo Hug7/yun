@@ -156,6 +156,7 @@ TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
       repair_operator_params = {
         { code = "RepairGreedy", params = { random_seed = 11, top_rate = 0.5 } },
         { code = "RepairRegretK", params = { regret_k = 4 } },
+        { code = "RepairNoiseGreedy", params = { random_seed = 5, noise_strength = 0.3, min_noise_scale = 2.0 } },
       },
     }
   )");
@@ -163,20 +164,25 @@ TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
 
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
-  ASSERT_EQ(config.repair_operator_params.size(), 2U);
+  ASSERT_EQ(config.repair_operator_params.size(), 3U);
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, 11);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, 0.5);
 
   const auto& regret_param = std::get<AlnsRepairRegretKParam>(config.repair_operator_params[1]);
   EXPECT_EQ(regret_param.regret_k, 4);
+
+  const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[2]);
+  EXPECT_EQ(noise_param.random_seed, 5);
+  EXPECT_DOUBLE_EQ(noise_param.noise_strength, 0.3);
+  EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, 2.0);
 }
 
 TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
   this->lua.script(R"(
     cfg = {
       ruin_operator_params = { { code = "RuinRandomRemovalLoad" } },
-      repair_operator_params = { { code = "RepairGreedy" } },
+      repair_operator_params = { { code = "RepairGreedy" }, { code = "RepairNoiseGreedy" } },
     }
   )");
   const sol::table cfg = this->lua["cfg"];
@@ -184,7 +190,7 @@ TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
   ASSERT_EQ(config.ruin_operator_params.size(), 1U);
-  ASSERT_EQ(config.repair_operator_params.size(), 1U);
+  ASSERT_EQ(config.repair_operator_params.size(), 2U);
 
   const AlnsRuinRandomRemovalLoadParam default_load_param{};
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
@@ -196,6 +202,12 @@ TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, default_greedy_param.random_seed);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, default_greedy_param.top_rate);
+
+  const AlnsRepairNoiseGreedyParam default_noise_param{};
+  const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[1]);
+  EXPECT_EQ(noise_param.random_seed, default_noise_param.random_seed);
+  EXPECT_DOUBLE_EQ(noise_param.noise_strength, default_noise_param.noise_strength);
+  EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, default_noise_param.min_noise_scale);
 }
 
 TEST_F(StraAlnsConfigTest, MissingOperatorCodeThrows) {

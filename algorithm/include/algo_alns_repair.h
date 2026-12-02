@@ -250,6 +250,12 @@ class RepairMatrix {
   [[nodiscard]] std::vector<RepairCellView> unfold_matrix_top_k(int k) const;
 
   /**
+   * @brief 取全表全部可行候选(不排序)
+   * @return 按 (segment_ind, load_ind) 升序生成的全部可行候选
+   */
+  [[nodiscard]] std::vector<RepairCellView> unfold_matrix_all() const;
+
+  /**
    * @brief 取指定 segment 行的 top-k 可行候选
    * @return 全序升序(front() 最优); 行不存在或不可行候选不足时返回实际数量
    */

@@ -144,6 +144,16 @@ class AlnsRepairRegretKLuaField {
   static constexpr const char* REGRET_K = "regret_k";
 };
 
+/**
+ * @brief repair 算子`RepairNoiseGreedy`的参数在 Lua 中的字段集合
+ */
+class AlnsRepairNoiseGreedyLuaField {
+ public:
+  static constexpr const char* RANDOM_SEED = "random_seed";
+  static constexpr const char* NOISE_STRENGTH = "noise_strength";
+  static constexpr const char* MIN_NOISE_SCALE = "min_noise_scale";
+};
+
 // ====== implement of parse_alns_parameter ======
 std::unique_ptr<AlnsParameter> parse_alns_parameter(const sol::table& cfg,
                                                     const std::shared_ptr<spdlog::logger>& logger,
@@ -521,6 +531,28 @@ AlnsRepairRegretKParam parse_repair_regret_k_param(const sol::table& params) {
 }
 
 /**
+ * @brief 解析 repair 算子`RepairNoiseGreedy`的结构化参数
+ */
+AlnsRepairNoiseGreedyParam parse_repair_noise_greedy_param(const sol::table& params,
+                                                           int default_seed) {
+  AlnsRepairNoiseGreedyParam operator_param;
+  operator_param.random_seed = default_seed;
+  if (params[AlnsRepairNoiseGreedyLuaField::RANDOM_SEED].valid()) {
+    operator_param.random_seed =
+        static_cast<int>(params[AlnsRepairNoiseGreedyLuaField::RANDOM_SEED]);
+  }
+  if (params[AlnsRepairNoiseGreedyLuaField::NOISE_STRENGTH].valid()) {
+    operator_param.noise_strength =
+        static_cast<double>(params[AlnsRepairNoiseGreedyLuaField::NOISE_STRENGTH]);
+  }
+  if (params[AlnsRepairNoiseGreedyLuaField::MIN_NOISE_SCALE].valid()) {
+    operator_param.min_noise_scale =
+        static_cast<double>(params[AlnsRepairNoiseGreedyLuaField::MIN_NOISE_SCALE]);
+  }
+  return operator_param;
+}
+
+/**
  * @brief 按 code 分发 ruin 算子的结构化参数
  */
 AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const sol::table& params,
@@ -550,6 +582,8 @@ AlnsRepairOperatorParam parse_repair_operator_param(const std::string& code,
     return parse_repair_greedy_param(params, default_seed);
   } else if (code == "RepairRegretK") {
     return parse_repair_regret_k_param(params);
+  } else if (code == "RepairNoiseGreedy") {
+    return parse_repair_noise_greedy_param(params, default_seed);
   }
   throw std::invalid_argument("Invalid AlnsRepairOperatorCode = " + code);
 }

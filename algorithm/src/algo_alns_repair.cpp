@@ -312,6 +312,15 @@ std::vector<RepairCellView> RepairMatrix::unfold_matrix_top_k(const int k) const
   return RepairRank::select_top_k(std::move(candidates), k);
 }
 
+std::vector<RepairCellView> RepairMatrix::unfold_matrix_all() const {
+  std::vector<RepairCellView> candidates;
+  candidates.reserve(static_cast<std::size_t>(this->feasible_count_));
+  for (int s = 0; s < static_cast<int>(this->rows.size()); ++s) {
+    this->collect_row_views(s, candidates);
+  }
+  return candidates;
+}
+
 std::vector<RepairCellView> RepairMatrix::unfold_segment_top_k(const int segment_ind,
                                                                const int k) const {
   std::vector<RepairCellView> candidates;

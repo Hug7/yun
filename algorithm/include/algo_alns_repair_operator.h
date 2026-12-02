@@ -20,6 +20,7 @@ class SolverContext;
 enum class AlnsRepairOperatorCode {
   RepairGreedy,
   RepairRegretK,
+  RepairNoiseGreedy,
 };
 
 /**

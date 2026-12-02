@@ -13,6 +13,7 @@
 #include "algo_alns_parameter.h"
 #include "algo_alns_repair.h"
 #include "algo_alns_repair_greedy.h"
+#include "algo_alns_repair_noise_greedy.h"
 #include "algo_alns_repair_regret_k.h"
 #include "algo_alns_ruin.h"
 #include "algo_alns_ruin_random_removal_load.h"
@@ -187,7 +188,8 @@ using AlnsRuinOperatorParam =
 /**
  * @brief alns repair 算子的结构化参数
  */
-using AlnsRepairOperatorParam = std::variant<AlnsRepairGreedyParam, AlnsRepairRegretKParam>;
+using AlnsRepairOperatorParam =
+    std::variant<AlnsRepairGreedyParam, AlnsRepairRegretKParam, AlnsRepairNoiseGreedyParam>;
 
 /**
  * @brief 创建alns算子(自定义)

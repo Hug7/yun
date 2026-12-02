@@ -15,6 +15,7 @@
 
 #include "algo_alns_repair_fixture.h"
 #include "algo_alns_repair_greedy.h"
+#include "algo_alns_repair_noise_greedy.h"
 #include "algo_alns_repair_regret_k.h"
 #include "algo_parallel_executor.h"
 #include "algo_segment_builder.h"
@@ -80,6 +81,15 @@ RepairRun run_regret_k(const AlnsRepairFixture& fixture) {
   });
 }
 
+RepairRun run_noise_greedy(const AlnsRepairFixture& fixture, const int seed = 37,
+                           const double noise_strength = 0.1, const double min_noise_scale = 1.0) {
+  return run_repair(fixture, [&](RepairMatrix* matrix, ParallelExecutor* executor) {
+    AlnsRepairNoiseGreedy op(nullptr, executor,
+                             AlnsRepairNoiseGreedyParam{seed, noise_strength, min_noise_scale});
+    op.execute(matrix);
+  });
+}
+
 /**
  * @brief 断言提交序列与黄金值逐项相等
  */
@@ -136,6 +146,97 @@ TEST(AlgoAlnsRepairMatrixTest, RegretKMatchesPreP0Golden) {
   const RepairRun run = run_regret_k(fixture);
   // 黄金值(pre-P0 基线记录): 与 greedy 相同的提交序列与最终目标值
   expect_run_eq(run, {{0, 0}, {1, 0}, {2, 0}}, 266.0, 2U);
+}
+
+/**
+ * @brief 噪声贪心的提交序列黄金值: 相对噪声把第 2、3 个 segment 引到 load 1
+ */
+TEST(AlgoAlnsRepairMatrixTest, NoiseGreedyMatchesRecordedGolden) {
+  AlnsRepairFixture fixture;
+  const RepairRun run = run_noise_greedy(fixture, 2, 0.1, 1.0);
+  expect_run_eq(run, {{0, 0}, {1, 1}, {2, 1}}, 266.0, 2U);
+}
+
+/**
+ * @brief 同一 seed 下重复运行必须给出完全相同的提交序列与目标值
+ */
+TEST(AlgoAlnsRepairMatrixTest, NoiseGreedySameSeedIsDeterministic) {
+  AlnsRepairFixture fixture;
+  const RepairRun first = run_noise_greedy(fixture, 7, 0.5);
+  const RepairRun second = run_noise_greedy(fixture, 7, 0.5);
+  expect_view_seq_eq(second.commits, first.commits);
+  EXPECT_EQ(second.obj_val, first.obj_val);
+  EXPECT_EQ(second.load_count, first.load_count);
+
+  // 每个 (segment, load) 组合只提交一次
+  std::vector<std::pair<int, int>> pairs;
+  pairs.reserve(first.commits.size());
+  for (const auto& view : first.commits) {
+    pairs.emplace_back(view.segment_ind, view.load_ind);
+  }
+  std::sort(pairs.begin(), pairs.end());
+  EXPECT_EQ(std::unique(pairs.begin(), pairs.end()), pairs.end());
+}
+
+/**
+ * @brief 噪声会改变选择: 至少存在一个种子, 提交序列与确定性贪心不同
+ */
+TEST(AlgoAlnsRepairMatrixTest, NoiseGreedyChangesSelectionAcrossSeeds) {
+  AlnsRepairFixture fixture;
+  const CommitSeq greedy = run_greedy(fixture).commits;
+
+  bool differs = false;
+  for (const int seed : {1, 2, 7, 11}) {
+    AlnsRepairFixture seed_fixture;
+    const CommitSeq noisy = run_noise_greedy(seed_fixture, seed, 0.1).commits;
+    ASSERT_EQ(noisy.size(), greedy.size());
+    for (std::size_t i = 0; i < greedy.size(); ++i) {
+      if (noisy[i].segment_ind != greedy[i].segment_ind ||
+          noisy[i].load_ind != greedy[i].load_ind) {
+        differs = true;
+        break;
+      }
+    }
+    if (differs) {
+      break;
+    }
+  }
+  EXPECT_TRUE(differs);
+}
+
+/**
+ * @brief unfold_matrix_all 返回全表每个可行格, 顺序按 (segment_ind, load_ind) 升序
+ */
+TEST(AlgoAlnsRepairMatrixTest, UnfoldMatrixAllReturnsEveryFeasibleCell) {
+  AlnsRepairFixture fixture;
+  std::unique_ptr<Solution> sol = fixture.make_solution();
+  SegmentBuilder segment_builder;
+  std::vector<Segment> segments = segment_builder.call(sol.get());
+  ParallelExecutor executor(1);
+  RepairMatrix matrix(&executor, fixture.load_editor(), fixture.load_context(), sol.get(),
+                      std::move(segments));
+  matrix.init();
+
+  const std::vector<RepairCellView> all = matrix.unfold_matrix_all();
+  ASSERT_EQ(static_cast<int>(all.size()), matrix.unfold_matrix_cell_count());
+  std::size_t ind = 0;
+  for (std::size_t s = 0; s < matrix.rows.size(); ++s) {
+    const RepairRow& row = matrix.rows[s];
+    if (!row.active) {
+      continue;
+    }
+    for (std::size_t l = 0; l < row.cells.size(); ++l) {
+      if (!row.cells[l].is_feasible) {
+        continue;
+      }
+      ASSERT_LT(ind, all.size());
+      EXPECT_EQ(all[ind].delta, row.cells[l].delta);
+      EXPECT_EQ(all[ind].segment_ind, static_cast<int>(s));
+      EXPECT_EQ(all[ind].load_ind, static_cast<int>(l));
+      ++ind;
+    }
+  }
+  EXPECT_EQ(ind, all.size());
 }
 
 /**

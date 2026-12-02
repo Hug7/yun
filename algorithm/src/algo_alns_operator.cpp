@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "algo_alns_repair_greedy.h"
+#include "algo_alns_repair_noise_greedy.h"
 #include "algo_alns_repair_regret_k.h"
 #include "algo_alns_ruin_random_removal_load.h"
 #include "algo_alns_ruin_random_removal_order.h"
@@ -293,8 +294,10 @@ std::vector<AlnsRuinOperatorParam> default_ruin_operator_params(int default_seed
 std::vector<AlnsRepairOperatorParam> default_repair_operator_params(int default_seed) {
   AlnsRepairGreedyParam greedy_param;
   AlnsRepairRegretKParam regret_k_param;
+  AlnsRepairNoiseGreedyParam noise_greedy_param;
   greedy_param.random_seed = default_seed;
-  return {greedy_param, regret_k_param};
+  noise_greedy_param.random_seed = default_seed;
+  return {greedy_param, regret_k_param, noise_greedy_param};
 }
 
 /**
@@ -345,11 +348,14 @@ void create_repair_operator(AlnsOperatorManager* alns_operator_manager,
         if constexpr (std::is_same_v<Param, AlnsRepairGreedyParam>) {
           alns_operator_manager->add_repair_operator(
               new AlnsRepairGreedy(context, parallel_executor, param));
-        } else {
-          static_assert(std::is_same_v<Param, AlnsRepairRegretKParam>,
-                        "unhandled AlnsRepairOperatorParam alternative");
+        } else if constexpr (std::is_same_v<Param, AlnsRepairRegretKParam>) {
           alns_operator_manager->add_repair_operator(
               new AlnsRepairRegretK(context, parallel_executor, param));
+        } else if constexpr (std::is_same_v<Param, AlnsRepairNoiseGreedyParam>) {
+          alns_operator_manager->add_repair_operator(
+              new AlnsRepairNoiseGreedy(context, parallel_executor, param));
+        } else {
+          throw std::invalid_argument("invalid AlnsRepairOperatorParam");
         }
       },
       operator_param);

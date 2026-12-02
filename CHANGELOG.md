@@ -7,6 +7,9 @@
 
 ### Added
 
+- 新增 repair 算子 `RepairNoiseGreedy`（相对噪声贪心修复）：对 repair matrix 的全部可行插入位置
+  施加与自身代价成比例的随机噪声（`噪声成本 = 代价增量 + 噪声值 × max(|代价增量|, min_noise_scale)`），
+  每轮落实噪声成本最小者，使重复 repair 不再总是得到相同的插入顺序。该算子加入默认 repair 算子列表。 (#75)
 - `Parameter.yaml` 新增 `global_seed` 全局随机种子：未配置时保持原有行为；配置后用于 ALNS 的
   `seed`，算子未单独配置种子时统一使用 `seed`。 (#71)
 - 在`AGENTS.md`中添加"代码注释"相关规范。 (#69)
