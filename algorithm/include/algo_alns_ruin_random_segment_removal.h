@@ -6,6 +6,7 @@
 #pragma once
 
 #include "algo_alns_ruin.h"
+#include "algo_alns_ruin_shaw_removal.h"
 #include "c_constant.h"
 #include "c_random_utils.h"
 
@@ -39,19 +40,23 @@ struct AlnsRuinRandomSegmentRemovalParam {
   /**
    * @brief 随机种子
    */
-  int segment_random_seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
   /**
    * @brief 目标移除订单数的最小比例
    */
-  double select_order_min_rate{0.1};
+  double min_rate{0.1};
   /**
    * @brief 目标移除订单数的最大比例
    */
-  double select_order_max_rate{0.3};
+  double max_rate{0.3};
   /**
    * @brief 本次最多破坏的车次数
    */
   int max_ruin_load_count{5};
+  /**
+   * @brief Shaw 补选参数
+   */
+  AlnsRuinShawRemovalParam shaw;
 };
 
 /**
@@ -69,8 +74,8 @@ class AlnsRuinRandomSegmentRemoval : public AlnsRuinOperator {
    * @brief 随机数
    */
   RandomUtils::UPtr segment_random;
-
   explicit AlnsRuinRandomSegmentRemoval(const SolverContext* _context,
+                                        const OrderRelationshipGraph* _order_relationship_graph,
                                         const AlnsRuinRandomSegmentRemovalParam& _parameter);
 
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> execute(Solution* sol) override;

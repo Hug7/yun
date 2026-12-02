@@ -90,8 +90,8 @@ alns({
   max_unimproved_iter = 200,
   worker_count = 4,
   ruin_operator_params = {
-    { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.1, select_load_max_rate = 0.3 } },
-    { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.4, select_load_max_rate = 0.6 } },
+    { code = "RuinRandomRemovalLoad", params = { min_rate = 0.1, max_rate = 0.3 } },
+    { code = "RuinRandomRemovalLoad", params = { min_rate = 0.4, max_rate = 0.6 } },
   },
   repair_operator_params = {
     { code = "RepairGreedy", params = { top_rate = 0.2 } },
@@ -133,9 +133,9 @@ alns({
 
 终止条件：满足`max_iter`、`max_unimproved_iter`、`max_running_time_sec`三者之一即停止。
 
-`seed` 与各算子的 `*_random_seed` 均可在算子/全局参数中显式配置；未显式配置时，
-各算子的 `*_random_seed` 使用 `seed`，而 `seed` 在
-`Parameter.yaml` 设置了 `global_seed` 时使用 `global_seed`，否则使用默认值 `37`。
+`seed` 可在全局参数中显式配置；各 ruin 算子的 `seed` 与 repair 算子的 `random_seed`
+未显式配置时使用它，而全局 `seed` 在 `Parameter.yaml` 设置了 `global_seed` 时使用
+`global_seed`，否则使用默认值 `37`。
 
 #### ruin / repair 算子
 
@@ -159,7 +159,7 @@ alns({
 统计只用于观测，不参与权重计算。
 
 ruin 或 repair 算子数组为空时，`alns` 会使用默认算子（
-ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinShawRemovalOrder`、`RuinRelatedLoadRemoval`、`RuinRandomSegmentRemoval`，
+ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinRandomSegmentRemoval`，
 repair 为 `RepairGreedy`、`RepairRegretK`、`RepairNoiseGreedy`，参数取各自默认值）。
 每次执行算法前，`alns` 都会打印实际使用的算子及其参数，便于确认默认兜底是否生效。
 
@@ -168,28 +168,47 @@ repair 为 `RepairGreedy`、`RepairRegretK`、`RepairNoiseGreedy`，参数取各
 
 ```lua
 ruin_operator_params = {
-  { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.1, select_load_max_rate = 0.3 } },
+  { code = "RuinRandomRemovalLoad", params = { min_rate = 0.1, max_rate = 0.3 } },
   { code = "RuinRandomRemovalLoad" },  -- params 缺省，使用算子默认值
 }
 ```
 
 #### 支持的算子
 
-**RuinRandomRemovalLoad（ruin）** — 随机移除整车。
+**RuinRandomRemovalLoad（ruin）** — 随机移除整车，可附带 Shaw 补选。
+
+`shaw_max_rate > 0` 时，被整车移除的车次上的全部订单作为种子，再按空间/时间加权的
+Shaw 相近度从其余车次补选订单，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。补选订单逐单移除，
+不会落到已被整车移除的车次上。
 
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_load_min_rate` | double | `0.1` | 被移除车次数占当前车次数的最小比例，区间 `[0, 1]`。 |
-| `select_load_max_rate` | double | `0.4` | 被移除车次数的最大比例，区间 `[0, 1]`；必须 `>= select_load_min_rate`。 |
-| `select_load_random_seed` | int | `37` | 选择车次的随机种子。 |
+| `min_rate` | double | `0.1` | 被移除车次数占当前车次数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.4` | 被移除车次数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `seed` | int | `37` | 选择车次的随机种子。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RuinRandomRemovalOrder（ruin）** — 随机移除订单。
 
+`shaw_max_rate > 0` 时，算子自身随机选出的订单作为种子，再按空间/时间加权的 Shaw 相近度
+从其余订单补选，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。
+
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_order_min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_max_rate` | double | `0.4` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
-| `select_order_random_seed` | int | `37` | 选择订单的随机种子。 |
+| `min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.4` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `seed` | int | `37` | 选择订单的随机种子。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RuinWorstRemovalOrder（ruin）** — 移除最差订单。
 
@@ -198,51 +217,21 @@ ruin_operator_params = {
 
 排序后按 `pos = ⌊n · y^p⌋`（`y ~ U(0,1)`）随机取位：`p` 越大越集中在收益最高者，`p = 1` 等价于在候选池上均匀随机。
 
-| `params` 字段 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `select_order_min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_max_rate` | double | `0.3` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
-| `select_order_random_seed` | int | `37` | 选择订单的随机种子。 |
-| `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向收益最高的订单。 |
-
-**RuinShawRemovalOrder（ruin）** — Shaw 相近移除。
-
-先随机选一个种子订单，再迭代地挑出「与已移除订单集合最相近」的订单，使一次移除的订单在空间区域与服务时间
-上彼此相近，从而给 repair 一次腾出可互换的订单簇。相近度由空间项与时间项组成，两个分量都在候选池内做
-min-max 归一化后按权重线性组合：
-
-- 空间项取订单关系图中两个订单的提货距离与卸货距离之和；关系图中没有记录的订单对（不可拼车）视为最远。
-- 时间项取两个订单提货时间窗的最近间隙与卸货时间窗的最近间隙之和；时间窗重叠（含端点相接）时记 `0`。
-
-每轮按组合后的相近度升序排序，按 `pos = ⌊n · y^p⌋`（`y ~ U(0,1)`）随机取位：`p` 越大越集中在最相近者，
-`p = 1` 等价于在候选池上均匀随机。
+`shaw_max_rate > 0` 时，算子自身按收益选出的订单作为种子，再按空间/时间加权的
+Shaw 相近度从其余订单补选，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。
 
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_order_min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_max_rate` | double | `0.3` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
-| `select_order_random_seed` | int | `37` | 选择订单的随机种子。 |
-| `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
-| `select_order_spatial_weight` | double | `0.5` | 空间项权重，必须 `>= 0`。 |
-| `select_order_time_weight` | double | `0.5` | 时间项权重，必须 `>= 0`；与空间项权重不可同时为 `0`。 |
-
-**RuinRelatedLoadRemoval（ruin）** — 种子车次 + 相近订单移除。
-
-先随机选一条有订单的车次作为种子车次整条移除，再把种子车次的全部订单作为初始集合，按与
-`RuinShawRemovalOrder` 相同的空间/时间相近度从其它车次迭代扩展单个订单，直到移除订单数达到
-「种子车次订单数 + 扩展订单数」。扩展订单数取当前已分配订单数的
-`[select_order_extra_min_rate, select_order_extra_max_rate]` 比例（至少 1 单）。
-一次移除同时跨车次与订单两个层次：既保证种子车次被完整移除，也带走与它相近的订单，
-减少搜索反复回到相似解。某条车次的订单被选光时随部分移除机制整条删除。
-
-| `params` 字段 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `select_load_random_seed` | int | `37` | 抽种子车次、扩展订单数与扩展订单共用的随机种子。 |
-| `select_order_extra_min_rate` | double | `0.05` | 扩展订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_extra_max_rate` | double | `0.15` | 扩展订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_extra_min_rate`。 |
-| `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
-| `select_order_spatial_weight` | double | `0.5` | 空间项权重，必须 `>= 0`。 |
-| `select_order_time_weight` | double | `0.5` | 时间项权重，必须 `>= 0`；与空间项权重不可同时为 `0`。 |
+| `min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.3` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `seed` | int | `37` | 选择订单的随机种子。 |
+| `noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向收益最高的订单。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RuinRandomSegmentRemoval（ruin）** — 随机连续片段移除。
 
@@ -253,12 +242,21 @@ min-max 归一化后按权重线性组合：
 SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提货侧与卸货侧 node 数相等时取卸货侧，
 该场景下片段即整条车次。
 
+`shaw_max_rate > 0` 时，片段内被移除的订单作为种子，再按空间/时间加权的
+Shaw 相近度从其余订单补选，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。
+
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_order_min_rate` | double | `0.1` | 目标移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_max_rate` | double | `0.3` | 目标移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
+| `min_rate` | double | `0.1` | 目标移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.3` | 目标移除订单数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
 | `max_ruin_load_count` | int | `5` | 本次最多破坏的车次数，必须 `>= 1`；达到上限即停。 |
-| `segment_random_seed` | int | `37` | 抽取车次顺序、片段起点与长度的随机种子。 |
+| `seed` | int | `37` | 抽取车次顺序、片段起点与长度的随机种子。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RepairGreedy（repair）** — 贪心修复。
 

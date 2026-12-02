@@ -37,7 +37,7 @@ TEST_F(StraAlnsSeedConfigTest, GlobalSeedBecomesAlnsDefaultAndFillsOperatorSeeds
     cfg = {
       ruin_operator_params = {
         { code = "RuinRandomRemovalLoad" },
-        { code = "RuinWorstRemovalOrder", params = { select_order_random_seed = 7 } },
+        { code = "RuinWorstRemovalOrder", params = { seed = 7 } },
       },
       repair_operator_params = {
         { code = "RepairGreedy" },
@@ -51,11 +51,11 @@ TEST_F(StraAlnsSeedConfigTest, GlobalSeedBecomesAlnsDefaultAndFillsOperatorSeeds
   EXPECT_EQ(config.parameter->seed, 123);
   ASSERT_EQ(config.ruin_operator_params.size(), 2U);
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.select_load_random_seed, 123);
+  EXPECT_EQ(load_param.seed, 123);
   // 显式配置的算子种子优先于 ALNS 默认随机种子
   const auto& worst_param =
       std::get<AlnsRuinWorstRemovalOrderParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(worst_param.select_order_random_seed, 7);
+  EXPECT_EQ(worst_param.seed, 7);
   ASSERT_EQ(config.repair_operator_params.size(), 1U);
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, 123);
@@ -67,7 +67,7 @@ TEST_F(StraAlnsSeedConfigTest, ExplicitAlnsDefaultSeedFillsUnsetOperatorSeeds) {
       seed = 9,
       ruin_operator_params = {
         { code = "RuinRandomRemovalLoad" },
-        { code = "RuinWorstRemovalOrder", params = { select_order_random_seed = 7 } },
+        { code = "RuinWorstRemovalOrder", params = { seed = 7 } },
       },
       repair_operator_params = {
         { code = "RepairGreedy" },
@@ -81,29 +81,28 @@ TEST_F(StraAlnsSeedConfigTest, ExplicitAlnsDefaultSeedFillsUnsetOperatorSeeds) {
   // 策略中显式配置的 seed 优先于 Parameter.yaml 的 global_seed
   EXPECT_EQ(config.parameter->seed, 9);
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.select_load_random_seed, 9);
+  EXPECT_EQ(load_param.seed, 9);
   const auto& worst_param =
       std::get<AlnsRuinWorstRemovalOrderParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(worst_param.select_order_random_seed, 7);
+  EXPECT_EQ(worst_param.seed, 7);
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, 9);
 }
 
-TEST_F(StraAlnsSeedConfigTest, RelatedLoadRemovalParamIsParsedFromLua) {
+TEST_F(StraAlnsSeedConfigTest, RandomLoadRemovalParamIsParsedFromLua) {
   this->lua.script(R"(
     cfg = {
       ruin_operator_params = {
         {
-          code = "RuinRelatedLoadRemoval",
+          code = "RuinRandomRemovalLoad",
           params = {
-            select_order_extra_min_rate = 0.1,
-            select_order_extra_max_rate = 0.2,
-            select_order_noise_exponent = 2.0,
-            select_order_spatial_weight = 0.6,
-            select_order_time_weight = 0.4,
+            min_rate = 0.2,
+            max_rate = 0.5,
+            shaw_min_rate = 0.05,
+            shaw_max_rate = 0.1,
           },
         },
-        { code = "RuinRelatedLoadRemoval" },
+        { code = "RuinRandomRemovalLoad" },
       },
     }
   )");
@@ -112,25 +111,21 @@ TEST_F(StraAlnsSeedConfigTest, RelatedLoadRemovalParamIsParsedFromLua) {
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger, 123);
 
   ASSERT_EQ(config.ruin_operator_params.size(), 2U);
-  const auto& related_param =
-      std::get<AlnsRuinRelatedLoadRemovalParam>(config.ruin_operator_params[0]);
+  const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
   // 未配置的算子种子取 ALNS 默认随机种子
-  EXPECT_EQ(related_param.select_load_random_seed, 123);
-  EXPECT_DOUBLE_EQ(related_param.select_order_extra_min_rate, 0.1);
-  EXPECT_DOUBLE_EQ(related_param.select_order_extra_max_rate, 0.2);
-  EXPECT_DOUBLE_EQ(related_param.select_order_noise_exponent, 2.0);
-  EXPECT_DOUBLE_EQ(related_param.select_order_spatial_weight, 0.6);
-  EXPECT_DOUBLE_EQ(related_param.select_order_time_weight, 0.4);
+  EXPECT_EQ(load_param.seed, 123);
+  EXPECT_DOUBLE_EQ(load_param.min_rate, 0.2);
+  EXPECT_DOUBLE_EQ(load_param.max_rate, 0.5);
+  EXPECT_DOUBLE_EQ(load_param.shaw.min_rate, 0.05);
+  EXPECT_DOUBLE_EQ(load_param.shaw.max_rate, 0.1);
 
   // 未配置的字段保持结构体默认值
-  const AlnsRuinRelatedLoadRemovalParam default_param{};
-  const auto& bare_param =
-      std::get<AlnsRuinRelatedLoadRemovalParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(bare_param.select_load_random_seed, 123);
-  EXPECT_DOUBLE_EQ(bare_param.select_order_extra_min_rate,
-                   default_param.select_order_extra_min_rate);
-  EXPECT_DOUBLE_EQ(bare_param.select_order_extra_max_rate,
-                   default_param.select_order_extra_max_rate);
+  const AlnsRuinRandomRemovalLoadParam default_param{};
+  const auto& bare_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[1]);
+  EXPECT_EQ(bare_param.seed, 123);
+  EXPECT_DOUBLE_EQ(bare_param.min_rate, default_param.min_rate);
+  EXPECT_DOUBLE_EQ(bare_param.max_rate, default_param.max_rate);
+  EXPECT_DOUBLE_EQ(bare_param.shaw.max_rate, default_param.shaw.max_rate);
 }
 
 TEST_F(StraAlnsSeedConfigTest, RandomSegmentRemovalParamIsParsedFromLua) {
@@ -140,8 +135,8 @@ TEST_F(StraAlnsSeedConfigTest, RandomSegmentRemovalParamIsParsedFromLua) {
         {
           code = "RuinRandomSegmentRemoval",
           params = {
-            select_order_min_rate = 0.2,
-            select_order_max_rate = 0.5,
+            min_rate = 0.2,
+            max_rate = 0.5,
             max_ruin_load_count = 3,
           },
         },
@@ -157,18 +152,18 @@ TEST_F(StraAlnsSeedConfigTest, RandomSegmentRemovalParamIsParsedFromLua) {
   const auto& segment_param =
       std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[0]);
   // 未配置的算子种子取 ALNS 默认随机种子
-  EXPECT_EQ(segment_param.segment_random_seed, 123);
-  EXPECT_DOUBLE_EQ(segment_param.select_order_min_rate, 0.2);
-  EXPECT_DOUBLE_EQ(segment_param.select_order_max_rate, 0.5);
+  EXPECT_EQ(segment_param.seed, 123);
+  EXPECT_DOUBLE_EQ(segment_param.min_rate, 0.2);
+  EXPECT_DOUBLE_EQ(segment_param.max_rate, 0.5);
   EXPECT_EQ(segment_param.max_ruin_load_count, 3);
 
   // 未配置的字段保持结构体默认值
   const AlnsRuinRandomSegmentRemovalParam default_param{};
   const auto& bare_param =
       std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(bare_param.segment_random_seed, 123);
-  EXPECT_DOUBLE_EQ(bare_param.select_order_min_rate, default_param.select_order_min_rate);
-  EXPECT_DOUBLE_EQ(bare_param.select_order_max_rate, default_param.select_order_max_rate);
+  EXPECT_EQ(bare_param.seed, 123);
+  EXPECT_DOUBLE_EQ(bare_param.min_rate, default_param.min_rate);
+  EXPECT_DOUBLE_EQ(bare_param.max_rate, default_param.max_rate);
   EXPECT_EQ(bare_param.max_ruin_load_count, default_param.max_ruin_load_count);
 }
 

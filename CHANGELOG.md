@@ -7,6 +7,9 @@
 
 ### Added
 
+- 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinRandomSegmentRemoval`
+  增加 Shaw 补选：算子自身选出的订单作为种子，再按空间/时间加权的 Shaw 相近度从其余订单补选，补选数由
+  `shaw_min_rate` / `shaw_max_rate` 比例控制；默认比例 `0` 时不启用。 (#76)
 - 新增 repair 算子 `RepairNoiseGreedy`（相对噪声贪心修复）：对 repair matrix 的全部可行插入位置
   施加与自身代价成比例的随机噪声（`噪声成本 = 代价增量 + 噪声值 × max(|代价增量|, min_noise_scale)`），
   每轮落实噪声成本最小者，使重复 repair 不再总是得到相同的插入顺序。该算子加入默认 repair 算子列表。 (#75)
@@ -14,12 +17,6 @@
   `seed`，算子未单独配置种子时统一使用 `seed`。 (#71)
 - 在`AGENTS.md`中添加"代码注释"相关规范。 (#69)
 - 新增 "预校验剪枝原则" (`05_precheck_pruning.md`) adr。 (#67)
-- 新增 ruin 算子 `RuinShawRemovalOrder`（Shaw 相近移除）：以订单对的空间距离（订单关系图的提卸距离）
-  与时间窗间隙为相近度，从随机种子出发迭代移除彼此相近的订单簇，把「空间上处于相近区域、服务时间相近」
-  的订单成批交给 repair。该算子加入默认 ruin 算子列表。 (#57)
-- 新增 ruin 算子 `RuinRelatedLoadRemoval`（种子车次 + 相近订单移除）：随机选一条种子车次整条移除，
-  再以该车次全部订单为初始集合，按 Shaw 相近度从其它车次扩展移除订单，一次移除同时跨车次与订单
-  两个层次。该算子加入默认 ruin 算子列表。 (#59)
 - 新增 ruin 算子 `RuinRandomSegmentRemoval`（随机连续片段移除）：按随机顺序遍历车次，取提货/卸货
   node 数较多的一侧，在该侧连续 node 中随机取起点与长度并整段移除片段内的订单，直到达到订单比例
   目标或车次数上限。该算子加入默认 ruin 算子列表。
@@ -29,6 +26,7 @@
 
 ### Changed
 
+- 所有`ruin`参数名长度简化，e.g. `select_order_min_rate` -> `min_rate`。 (#76)
 - 订单构造按 `label value` 分组改为逐轮拼装：同一提卸站点的 cargo order 先按 `label value` 取值集合
   分桶、桶内按顺序贪心合并成可配送的基础分组（加入后没有车辆能配送就封存当前组另起一组，单条 cargo
   order 自身不可配送时保留为单独一组），再按 `label_value_group` 列表顺序逐轮把命中的基础分组拼装成

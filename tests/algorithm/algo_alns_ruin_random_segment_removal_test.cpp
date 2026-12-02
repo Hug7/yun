@@ -74,31 +74,32 @@ TEST(SelectRuinNodeSpanTest, EveryStartAndMaxLengthIsReachable) {
 
 TEST(AlnsRuinRandomSegmentRemovalTest, ConstructorRejectsInvalidParameters) {
   AlnsRuinRandomSegmentRemovalParam parameter;
-  parameter.select_order_min_rate = -0.1;
-  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, parameter), std::invalid_argument);
+  parameter.min_rate = -0.1;
+  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, nullptr, parameter), std::invalid_argument);
 
   parameter = AlnsRuinRandomSegmentRemovalParam{};
-  parameter.select_order_max_rate = 1.1;
-  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, parameter), std::invalid_argument);
+  parameter.max_rate = 1.1;
+  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, nullptr, parameter), std::invalid_argument);
 
   parameter = AlnsRuinRandomSegmentRemovalParam{};
-  parameter.select_order_min_rate = 0.5;
-  parameter.select_order_max_rate = 0.2;
-  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, parameter), std::invalid_argument);
+  parameter.min_rate = 0.5;
+  parameter.max_rate = 0.2;
+  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, nullptr, parameter), std::invalid_argument);
 
   parameter = AlnsRuinRandomSegmentRemovalParam{};
   parameter.max_ruin_load_count = 0;
-  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, parameter), std::invalid_argument);
+  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, nullptr, parameter), std::invalid_argument);
 }
 
 TEST(AlnsRuinRandomSegmentRemovalTest, FormatParametersContainsAllFields) {
-  const AlnsRuinRandomSegmentRemovalParam parameter{.segment_random_seed = 7,
-                                                    .select_order_min_rate = 0.2,
-                                                    .select_order_max_rate = 0.4,
-                                                    .max_ruin_load_count = 3};
-  const AlnsRuinRandomSegmentRemoval operator_instance(nullptr, parameter);
+  const AlnsRuinRandomSegmentRemovalParam parameter{
+      .seed = 7, .min_rate = 0.2, .max_rate = 0.4, .max_ruin_load_count = 3};
+  const AlnsRuinRandomSegmentRemoval operator_instance(nullptr, nullptr, parameter);
 
   EXPECT_EQ(operator_instance.format_parameters(),
-            "segment_random_seed=7, select_order_min_rate=0.2, select_order_max_rate=0.4, "
-            "max_ruin_load_count=3");
+            "seed=7, min_rate=0.2, max_rate=0.4, "
+            "max_ruin_load_count=3, shaw_min_rate=0, "
+            "shaw_max_rate=0, shaw_noise_exponent=3, "
+            "shaw_spatial_weight=0.5, "
+            "shaw_time_weight=0.5");
 }

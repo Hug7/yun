@@ -6,240 +6,173 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdlib>
-#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "algo_alns_ruin_shaw_removal_order.h"
+#include "algo_alns_repair_fixture.h"
+#include "algo_alns_ruin.h"
+#include "algo_alns_ruin_fixture.h"
+#include "algo_alns_ruin_random_removal_load.h"
+#include "algo_alns_ruin_random_removal_order.h"
+#include "algo_alns_ruin_random_segment_removal.h"
+#include "algo_alns_ruin_worst_removal_order.h"
+#include "pdm_activity.h"
+#include "pdm_resource.h"
 
-namespace {
+using algo_alns_ruin_test::is_subset;
+using algo_alns_ruin_test::make_solution_with_loads;
+using algo_alns_ruin_test::selected_order_inds;
+using algo_alns_ruin_test::summarize_selection;
+using algo_alns_ruin_test::total_order_count;
 
-/**
- * @brief 用对称距离矩阵构造 order_distance
- * @details 矩阵按局部下标索引, 需覆盖 `[0, order_count)` 的任意两两组合; 按值捕获以持有矩阵生命周期
- */
-ShawOrderDistanceFunc make_distance_func(std::vector<std::vector<double>> spatial_dists,
-                                         std::vector<std::vector<double>> time_dists) {
-  return [spatial_dists = std::move(spatial_dists), time_dists = std::move(time_dists)](
-             const int lhs, const int rhs) {
-    return std::pair<double, double>{
-        spatial_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)],
-        time_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)]};
-  };
-}
+// ===== Shaw 补选: 关闭时保持原有移除数, 打开时在种子之外补足 =====
+TEST(ShawRemovalTest, RandomRemovalLoadAddsShawOrders) {
+  const AlnsRepairFixture fixture;
+  auto solution = make_solution_with_loads(
+      fixture, {{fixture.orders()[0], fixture.orders()[1], fixture.orders()[2]},
+                {fixture.orders()[3], fixture.orders()[4]}});
 
-/**
- * @brief 构造 N×N 矩阵
- */
-std::vector<std::vector<double>> make_matrix(const int n, const double value) {
-  return std::vector<std::vector<double>>(static_cast<std::size_t>(n),
-                                          std::vector<double>(static_cast<std::size_t>(n), value));
-}
+  AlnsRuinRandomRemovalLoadParam parameter;
+  parameter.seed = 7;
+  parameter.min_rate = 0.5;
+  parameter.max_rate = 0.5;
 
-/**
- * @brief 复现被测函数的种子抽取: 先消耗一次 random_int
- */
-int probe_seed(const int order_count, const unsigned int seed) {
-  RandomUtils random(seed);
-  return random.random_int(0, order_count - 1);
-}
+  AlnsRuinRandomRemovalLoad without_shaw(nullptr, nullptr, parameter);
+  const auto without_result = without_shaw.execute(solution.get());
+  // 2 条 load * 0.5 = 1 条整车移除
+  ASSERT_EQ(without_result.size(), 1U);
+  ASSERT_EQ(total_order_count(without_result), 0);
 
-/**
- * @brief 按「到已选集合的最小距离」贪心选下一个, 同距离取最小下标
- * @details 贪心指数极大时选择退化为该确定性贪心
- */
-std::vector<int> greedy_nearest_sequence(const int order_count,
-                                         const std::vector<std::vector<double>>& dists,
-                                         const int seed_order, const int count) {
-  std::vector<int> sequence{seed_order};
-  std::vector<bool> removed(static_cast<std::size_t>(order_count), false);
-  removed[static_cast<std::size_t>(seed_order)] = true;
-  while (static_cast<int>(sequence.size()) < count &&
-         static_cast<int>(sequence.size()) < order_count) {
-    int best_order = -1;
-    double best_dist = std::numeric_limits<double>::infinity();
-    for (int order = 0; order < order_count; ++order) {
-      if (removed[static_cast<std::size_t>(order)]) {
-        continue;
-      }
-      double cur_dist = std::numeric_limits<double>::infinity();
-      for (const int selected_order : sequence) {
-        cur_dist = std::min(
-            cur_dist,
-            dists[static_cast<std::size_t>(order)][static_cast<std::size_t>(selected_order)]);
-      }
-      if (cur_dist < best_dist) {
-        best_dist = cur_dist;
-        best_order = order;
-      }
-    }
-    sequence.push_back(best_order);
-    removed[static_cast<std::size_t>(best_order)] = true;
+  parameter.shaw.min_rate = 0.5;
+  parameter.shaw.max_rate = 0.5;
+  AlnsRuinRandomRemovalLoad with_shaw(nullptr, nullptr, parameter);
+  const auto with_result = with_shaw.execute(solution.get());
+  // 5 单 * 0.5 = 2 单 Shaw 补选
+  EXPECT_EQ(total_order_count(with_result), 2);
+  // 整车移除的车次保持空 activities
+  for (const auto& [load_ind, ruin_activity] : without_result) {
+    ASSERT_NE(with_result.find(load_ind), with_result.end());
+    EXPECT_TRUE(with_result.at(load_ind)->activities.empty());
   }
-  return sequence;
-}
-
-}  // namespace
-
-// ===== min_max_normalize =====
-TEST(MinMaxNormalizeTest, MapsMinAndMaxToUnitInterval) {
-  const std::vector<double> values{0.0, 5.0, 10.0};
-
-  const std::vector<double> result = min_max_normalize(values);
-  ASSERT_EQ(result.size(), 3U);
-  EXPECT_DOUBLE_EQ(result[0], 0.0);
-  EXPECT_DOUBLE_EQ(result[1], 0.5);
-  EXPECT_DOUBLE_EQ(result[2], 1.0);
-}
-
-TEST(MinMaxNormalizeTest, InfiniteValuesMapToOne) {
-  const std::vector<double> values{1.0, std::numeric_limits<double>::infinity(), 3.0};
-
-  const std::vector<double> result = min_max_normalize(values);
-  ASSERT_EQ(result.size(), 3U);
-  EXPECT_DOUBLE_EQ(result[0], 0.0);
-  EXPECT_DOUBLE_EQ(result[1], 1.0);
-  EXPECT_DOUBLE_EQ(result[2], 1.0);
-}
-
-TEST(MinMaxNormalizeTest, AllEqualFiniteValuesReturnZero) {
-  const std::vector<double> values{2.0, 2.0, 2.0};
-
-  const std::vector<double> result = min_max_normalize(values);
-  ASSERT_EQ(result.size(), 3U);
-  EXPECT_DOUBLE_EQ(result[0], 0.0);
-  EXPECT_DOUBLE_EQ(result[1], 0.0);
-  EXPECT_DOUBLE_EQ(result[2], 0.0);
-}
-
-TEST(MinMaxNormalizeTest, AllInfiniteValuesReturnOne) {
-  const std::vector<double> values{std::numeric_limits<double>::infinity(),
-                                   std::numeric_limits<double>::infinity()};
-
-  const std::vector<double> result = min_max_normalize(values);
-  ASSERT_EQ(result.size(), 2U);
-  EXPECT_DOUBLE_EQ(result[0], 1.0);
-  EXPECT_DOUBLE_EQ(result[1], 1.0);
-}
-
-TEST(MinMaxNormalizeTest, EmptyInputReturnsEmpty) { EXPECT_TRUE(min_max_normalize({}).empty()); }
-
-// ===== select_shaw_removal_order_indices =====
-TEST(SelectShawRemovalOrderIndicesTest, ZeroCountReturnsEmpty) {
-  RandomUtils random(37);
-  const ShawOrderDistanceFunc order_distance =
-      make_distance_func(make_matrix(3, 1.0), make_matrix(3, 0.0));
-
-  EXPECT_TRUE(
-      select_shaw_removal_order_indices(3, order_distance, 0, 0.5, 0.5, 3.0, random).empty());
-}
-
-TEST(SelectShawRemovalOrderIndicesTest, ZeroOrderCountReturnsEmpty) {
-  RandomUtils random(37);
-  const ShawOrderDistanceFunc order_distance =
-      make_distance_func(make_matrix(0, 1.0), make_matrix(0, 0.0));
-
-  EXPECT_TRUE(
-      select_shaw_removal_order_indices(0, order_distance, 3, 0.5, 0.5, 3.0, random).empty());
-}
-
-TEST(SelectShawRemovalOrderIndicesTest, SingleCountReturnsSeed) {
-  constexpr int kOrderCount = 5;
-  RandomUtils random(37);
-  const ShawOrderDistanceFunc order_distance =
-      make_distance_func(make_matrix(kOrderCount, 1.0), make_matrix(kOrderCount, 0.0));
-
-  const std::vector<int> selected =
-      select_shaw_removal_order_indices(kOrderCount, order_distance, 1, 0.5, 0.5, 3.0, random);
-
-  ASSERT_EQ(selected.size(), 1U);
-  EXPECT_EQ(selected.front(), probe_seed(kOrderCount, 37));
-}
-
-TEST(SelectShawRemovalOrderIndicesTest, CountLargerThanOrdersReturnsAllOnce) {
-  constexpr int kOrderCount = 4;
-  RandomUtils random(37);
-  const ShawOrderDistanceFunc order_distance =
-      make_distance_func(make_matrix(kOrderCount, 1.0), make_matrix(kOrderCount, 0.0));
-
-  std::vector<int> selected =
-      select_shaw_removal_order_indices(kOrderCount, order_distance, 10, 0.5, 0.5, 3.0, random);
-  std::ranges::sort(selected);
-
-  EXPECT_EQ(selected, (std::vector<int>{0, 1, 2, 3}));
-}
-
-TEST(SelectShawRemovalOrderIndicesTest, SameSeedProducesSameResult) {
-  constexpr int kOrderCount = 5;
-  std::vector<std::vector<double>> spatial_dists = make_matrix(kOrderCount, 0.0);
-  std::vector<std::vector<double>> time_dists = make_matrix(kOrderCount, 0.0);
-  for (int lhs = 0; lhs < kOrderCount; ++lhs) {
-    for (int rhs = 0; rhs < kOrderCount; ++rhs) {
-      spatial_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)] =
-          std::abs(lhs - rhs);
-      time_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)] =
-          3.0 * std::abs(lhs - rhs);
+  // 补选订单只落在未被整车移除的车次上
+  for (const auto& [load_ind, ruin_activity] : with_result) {
+    if (!ruin_activity->activities.empty()) {
+      EXPECT_EQ(without_result.count(load_ind), 0U);
     }
   }
-  const ShawOrderDistanceFunc order_distance = make_distance_func(spatial_dists, time_dists);
 
-  RandomUtils random_a(37);
-  RandomUtils random_b(37);
-  EXPECT_EQ(
-      select_shaw_removal_order_indices(kOrderCount, order_distance, 3, 0.5, 0.5, 3.0, random_a),
-      select_shaw_removal_order_indices(kOrderCount, order_distance, 3, 0.5, 0.5, 3.0, random_b));
+  // 同一份参数与种子产生同一批订单
+  AlnsRuinRandomRemovalLoad repeated(nullptr, nullptr, parameter);
+  const auto repeated_result = repeated.execute(solution.get());
+  EXPECT_EQ(summarize_selection(repeated_result), summarize_selection(with_result));
 }
 
-TEST(SelectShawRemovalOrderIndicesTest, HugeNoiseExponentFollowsNearestNeighbours) {
-  constexpr int kOrderCount = 6;
-  constexpr int kSelectCount = 4;
-  // 空间距离取直线下标差, 时间距离全部相等: 归一化后退化为按下标距离的最近邻链
-  std::vector<std::vector<double>> spatial_dists = make_matrix(kOrderCount, 0.0);
-  std::vector<std::vector<double>> time_dists = make_matrix(kOrderCount, 0.0);
-  for (int lhs = 0; lhs < kOrderCount; ++lhs) {
-    for (int rhs = 0; rhs < kOrderCount; ++rhs) {
-      spatial_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)] =
-          std::abs(lhs - rhs);
-    }
-  }
-  const ShawOrderDistanceFunc order_distance = make_distance_func(spatial_dists, time_dists);
-  RandomUtils random(37);
+TEST(ShawRemovalTest, RandomRemovalOrderAddsShawOrders) {
+  const AlnsRepairFixture fixture;
+  auto solution = make_solution_with_loads(
+      fixture, {{fixture.orders()[2], fixture.orders()[3], fixture.orders()[4]},
+                {fixture.orders()[0], fixture.orders()[1]}});
 
-  const std::vector<int> selected = select_shaw_removal_order_indices(
-      kOrderCount, order_distance, kSelectCount, 0.5, 0.5, 1.0e6, random);
-  const std::vector<int> expected = greedy_nearest_sequence(
-      kOrderCount, spatial_dists, probe_seed(kOrderCount, 37), kSelectCount);
+  AlnsRuinRandomRemovalOrderParam parameter;
+  parameter.seed = 7;
+  parameter.min_rate = 0.5;
+  parameter.max_rate = 0.5;
 
-  EXPECT_EQ(selected, expected);
+  AlnsRuinRandomRemovalOrder without_shaw(nullptr, nullptr, parameter);
+  const auto without_result = without_shaw.execute(solution.get());
+  ASSERT_EQ(total_order_count(without_result), 2);
+
+  parameter.shaw.min_rate = 0.5;
+  parameter.shaw.max_rate = 0.5;
+  AlnsRuinRandomRemovalOrder with_shaw(nullptr, nullptr, parameter);
+  const auto with_result = with_shaw.execute(solution.get());
+  // 5 单 * 0.5 = 2 单种子 + Shaw 补选 2 单
+  EXPECT_EQ(total_order_count(with_result), 4);
+  EXPECT_TRUE(is_subset(selected_order_inds(without_result), selected_order_inds(with_result)));
+
+  // 同一份参数产生同一批订单
+  const auto repeated_result = with_shaw.execute(solution.get());
+  EXPECT_EQ(selected_order_inds(repeated_result), selected_order_inds(with_result));
 }
 
-TEST(SelectShawRemovalOrderIndicesTest, TimeWeightOnlyUsesTimeDistance) {
-  constexpr int kOrderCount = 6;
-  constexpr int kSelectCount = 3;
-  // 空间距离与时间距离的最近邻不一致: 只开时间项时应沿时间距离聚类(订单 2 与所有人时间最近)
-  std::vector<std::vector<double>> spatial_dists = make_matrix(kOrderCount, 0.0);
-  std::vector<std::vector<double>> time_dists = make_matrix(kOrderCount, 100.0);
-  for (int lhs = 0; lhs < kOrderCount; ++lhs) {
-    for (int rhs = 0; rhs < kOrderCount; ++rhs) {
-      spatial_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)] =
-          std::abs(lhs - rhs);
-      // 订单 2 的提卸时间与所有订单重叠; 其余订单之间时间窗完全分离
-      if (lhs == 2 || rhs == 2 || lhs == rhs) {
-        time_dists[static_cast<std::size_t>(lhs)][static_cast<std::size_t>(rhs)] = 0.0;
-      }
-    }
-  }
-  const ShawOrderDistanceFunc order_distance = make_distance_func(spatial_dists, time_dists);
-  RandomUtils random(37);
+TEST(ShawRemovalTest, WorstRemovalOrderAddsShawOrders) {
+  const AlnsRepairFixture fixture;
+  auto solution = make_solution_with_loads(
+      fixture, {{fixture.orders()[0]}, {fixture.orders()[1]}, {fixture.orders()[2]}});
 
-  const std::vector<int> selected = select_shaw_removal_order_indices(
-      kOrderCount, order_distance, kSelectCount, 0.0, 1.0, 1.0e6, random);
-  const std::vector<int> expected =
-      greedy_nearest_sequence(kOrderCount, time_dists, probe_seed(kOrderCount, 37), kSelectCount);
+  AlnsRuinWorstRemovalOrderParam parameter;
+  parameter.seed = 7;
+  parameter.min_rate = 0.5;
+  parameter.max_rate = 0.5;
 
-  EXPECT_EQ(selected, expected);
-  EXPECT_EQ(selected.size(), static_cast<std::size_t>(kSelectCount));
+  AlnsRuinWorstRemovalOrder without_shaw(nullptr, nullptr, parameter);
+  const auto without_result = without_shaw.execute(solution.get());
+  ASSERT_EQ(total_order_count(without_result), 1);
+
+  parameter.shaw.min_rate = 0.5;
+  parameter.shaw.max_rate = 0.5;
+  AlnsRuinWorstRemovalOrder with_shaw(nullptr, nullptr, parameter);
+  const auto with_result = with_shaw.execute(solution.get());
+  // 3 单 * 0.5 = 1 单种子 + Shaw 补选 1 单
+  EXPECT_EQ(total_order_count(with_result), 2);
+  EXPECT_TRUE(is_subset(selected_order_inds(without_result), selected_order_inds(with_result)));
+}
+
+TEST(ShawRemovalTest, RandomSegmentRemovalAddsShawOrders) {
+  const AlnsRepairFixture fixture;
+  auto solution = make_solution_with_loads(
+      fixture, {{fixture.orders()[0], fixture.orders()[1], fixture.orders()[2]},
+                {fixture.orders()[3], fixture.orders()[4]}});
+
+  AlnsRuinRandomSegmentRemovalParam parameter;
+  parameter.seed = 7;
+  parameter.min_rate = 0.5;
+  parameter.max_rate = 0.5;
+
+  AlnsRuinRandomSegmentRemoval without_shaw(nullptr, nullptr, parameter);
+  const auto without_result = without_shaw.execute(solution.get());
+  const int segment_order_count = total_order_count(without_result);
+  ASSERT_GE(segment_order_count, 2);
+
+  parameter.shaw.min_rate = 0.5;
+  parameter.shaw.max_rate = 0.5;
+  AlnsRuinRandomSegmentRemoval with_shaw(nullptr, nullptr, parameter);
+  const auto with_result = with_shaw.execute(solution.get());
+  // 5 单 * 0.5 = 2 单 Shaw 补选; 剩余未选订单足够时全部补足
+  EXPECT_EQ(total_order_count(with_result), segment_order_count + 2);
+  EXPECT_TRUE(is_subset(selected_order_inds(without_result), selected_order_inds(with_result)));
+}
+
+TEST(ShawRemovalTest, ShawParametersAreValidated) {
+  AlnsRuinRandomRemovalLoadParam load_parameter;
+  load_parameter.shaw.max_rate = 0.2;
+  load_parameter.shaw.spatial_weight = -1.0;
+  EXPECT_THROW(AlnsRuinRandomRemovalLoad(nullptr, nullptr, load_parameter), std::invalid_argument);
+
+  AlnsRuinRandomRemovalOrderParam random_parameter;
+  random_parameter.shaw.min_rate = 0.5;
+  random_parameter.shaw.max_rate = 0.4;
+  EXPECT_THROW(AlnsRuinRandomRemovalOrder(nullptr, nullptr, random_parameter),
+               std::invalid_argument);
+
+  AlnsRuinWorstRemovalOrderParam worst_parameter;
+  worst_parameter.shaw.max_rate = 0.2;
+  worst_parameter.shaw.spatial_weight = 0.0;
+  worst_parameter.shaw.time_weight = 0.0;
+  EXPECT_THROW(AlnsRuinWorstRemovalOrder(nullptr, nullptr, worst_parameter), std::invalid_argument);
+
+  AlnsRuinRandomSegmentRemovalParam segment_parameter;
+  segment_parameter.shaw.max_rate = 0.2;
+  segment_parameter.shaw.noise_exponent = 0.5;
+  EXPECT_THROW(AlnsRuinRandomSegmentRemoval(nullptr, nullptr, segment_parameter),
+               std::invalid_argument);
+
+  // Shaw 补选关闭时允许两个权重同时为 0
+  AlnsRuinRandomSegmentRemovalParam disabled_parameter;
+  disabled_parameter.shaw.spatial_weight = 0.0;
+  disabled_parameter.shaw.time_weight = 0.0;
+  EXPECT_NO_THROW(AlnsRuinRandomSegmentRemoval(nullptr, nullptr, disabled_parameter));
 }

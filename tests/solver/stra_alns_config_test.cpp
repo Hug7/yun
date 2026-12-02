@@ -55,41 +55,40 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
         {
           code = "RuinRandomRemovalLoad",
           params = {
-            select_load_random_seed = 7,
-            select_load_min_rate = 0.2,
-            select_load_max_rate = 0.5,
+            seed = 7,
+            min_rate = 0.2,
+            max_rate = 0.5,
+            shaw_min_rate = 0.05,
+            shaw_max_rate = 0.15,
           },
         },
         {
           code = "RuinRandomRemovalOrder",
-          params = { select_order_min_rate = 0.3 },
-        },
-        {
-          code = "RuinWorstRemovalOrder",
-          params = { select_order_noise_exponent = 2.5 },
-        },
-        {
-          code = "RuinShawRemovalOrder",
           params = {
-            select_order_min_rate = 0.2,
-            select_order_max_rate = 0.5,
-            select_order_noise_exponent = 2.5,
-            select_order_spatial_weight = 0.7,
-            select_order_time_weight = 0.3,
+            min_rate = 0.3,
+            shaw_min_rate = 0.05,
+            shaw_max_rate = 0.2,
+            shaw_noise_exponent = 2.0,
+            shaw_spatial_weight = 0.6,
+            shaw_time_weight = 0.4,
           },
         },
         {
-          code = "RuinRelatedLoadRemoval",
+          code = "RuinWorstRemovalOrder",
           params = {
-            select_order_extra_min_rate = 0.1,
-            select_order_spatial_weight = 0.6,
+            noise_exponent = 2.5,
+            shaw_min_rate = 0.01,
+            shaw_max_rate = 0.1,
+            shaw_noise_exponent = 4.0,
           },
         },
         {
           code = "RuinRandomSegmentRemoval",
           params = {
-            select_order_min_rate = 0.15,
+            min_rate = 0.15,
             max_ruin_load_count = 4,
+            shaw_min_rate = 0.02,
+            shaw_max_rate = 0.06,
           },
         },
       },
@@ -99,55 +98,48 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
 
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
-  ASSERT_EQ(config.ruin_operator_params.size(), 6U);
+  ASSERT_EQ(config.ruin_operator_params.size(), 4U);
 
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.select_load_random_seed, 7);
-  EXPECT_DOUBLE_EQ(load_param.select_load_min_rate, 0.2);
-  EXPECT_DOUBLE_EQ(load_param.select_load_max_rate, 0.5);
+  EXPECT_EQ(load_param.seed, 7);
+  EXPECT_DOUBLE_EQ(load_param.min_rate, 0.2);
+  EXPECT_DOUBLE_EQ(load_param.max_rate, 0.5);
+  EXPECT_DOUBLE_EQ(load_param.shaw.min_rate, 0.05);
+  EXPECT_DOUBLE_EQ(load_param.shaw.max_rate, 0.15);
 
   // 未显式配置的字段保持结构体默认值
   const AlnsRuinRandomRemovalOrderParam default_order_param{};
   const auto& order_param =
       std::get<AlnsRuinRandomRemovalOrderParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(order_param.select_order_random_seed, default_order_param.select_order_random_seed);
-  EXPECT_DOUBLE_EQ(order_param.select_order_min_rate, 0.3);
-  EXPECT_DOUBLE_EQ(order_param.select_order_max_rate, default_order_param.select_order_max_rate);
+  EXPECT_EQ(order_param.seed, default_order_param.seed);
+  EXPECT_DOUBLE_EQ(order_param.min_rate, 0.3);
+  EXPECT_DOUBLE_EQ(order_param.max_rate, default_order_param.max_rate);
+  EXPECT_DOUBLE_EQ(order_param.shaw.min_rate, 0.05);
+  EXPECT_DOUBLE_EQ(order_param.shaw.max_rate, 0.2);
+  EXPECT_DOUBLE_EQ(order_param.shaw.noise_exponent, 2.0);
+  EXPECT_DOUBLE_EQ(order_param.shaw.spatial_weight, 0.6);
+  EXPECT_DOUBLE_EQ(order_param.shaw.time_weight, 0.4);
 
   const auto& worst_param =
       std::get<AlnsRuinWorstRemovalOrderParam>(config.ruin_operator_params[2]);
-  EXPECT_DOUBLE_EQ(worst_param.select_order_noise_exponent, 2.5);
-
-  const AlnsRuinShawRemovalOrderParam default_shaw_param{};
-  const auto& shaw_param = std::get<AlnsRuinShawRemovalOrderParam>(config.ruin_operator_params[3]);
-  EXPECT_EQ(shaw_param.select_order_random_seed, default_shaw_param.select_order_random_seed);
-  EXPECT_DOUBLE_EQ(shaw_param.select_order_min_rate, 0.2);
-  EXPECT_DOUBLE_EQ(shaw_param.select_order_max_rate, 0.5);
-  EXPECT_DOUBLE_EQ(shaw_param.select_order_noise_exponent, 2.5);
-  EXPECT_DOUBLE_EQ(shaw_param.select_order_spatial_weight, 0.7);
-  EXPECT_DOUBLE_EQ(shaw_param.select_order_time_weight, 0.3);
-
-  const AlnsRuinRelatedLoadRemovalParam default_related_param{};
-  const auto& related_param =
-      std::get<AlnsRuinRelatedLoadRemovalParam>(config.ruin_operator_params[4]);
-  EXPECT_EQ(related_param.select_load_random_seed, default_related_param.select_load_random_seed);
-  EXPECT_DOUBLE_EQ(related_param.select_order_extra_min_rate, 0.1);
-  EXPECT_DOUBLE_EQ(related_param.select_order_extra_max_rate,
-                   default_related_param.select_order_extra_max_rate);
-  EXPECT_DOUBLE_EQ(related_param.select_order_noise_exponent,
-                   default_related_param.select_order_noise_exponent);
-  EXPECT_DOUBLE_EQ(related_param.select_order_spatial_weight, 0.6);
-  EXPECT_DOUBLE_EQ(related_param.select_order_time_weight,
-                   default_related_param.select_order_time_weight);
+  EXPECT_DOUBLE_EQ(worst_param.noise_exponent, 2.5);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.min_rate, 0.01);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.max_rate, 0.1);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.noise_exponent, 4.0);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.spatial_weight,
+                   AlnsRuinWorstRemovalOrderParam{}.shaw.spatial_weight);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.time_weight, AlnsRuinWorstRemovalOrderParam{}.shaw.time_weight);
 
   const AlnsRuinRandomSegmentRemovalParam default_segment_param{};
   const auto& segment_param =
-      std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[5]);
-  EXPECT_EQ(segment_param.segment_random_seed, default_segment_param.segment_random_seed);
-  EXPECT_DOUBLE_EQ(segment_param.select_order_min_rate, 0.15);
-  EXPECT_DOUBLE_EQ(segment_param.select_order_max_rate,
-                   default_segment_param.select_order_max_rate);
+      std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[3]);
+  EXPECT_EQ(segment_param.seed, default_segment_param.seed);
+  EXPECT_DOUBLE_EQ(segment_param.min_rate, 0.15);
+  EXPECT_DOUBLE_EQ(segment_param.max_rate, default_segment_param.max_rate);
   EXPECT_EQ(segment_param.max_ruin_load_count, 4);
+  EXPECT_DOUBLE_EQ(segment_param.shaw.min_rate, 0.02);
+  EXPECT_DOUBLE_EQ(segment_param.shaw.max_rate, 0.06);
+  EXPECT_DOUBLE_EQ(segment_param.shaw.noise_exponent, default_segment_param.shaw.noise_exponent);
 }
 
 TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
@@ -194,9 +186,9 @@ TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
 
   const AlnsRuinRandomRemovalLoadParam default_load_param{};
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.select_load_random_seed, default_load_param.select_load_random_seed);
-  EXPECT_DOUBLE_EQ(load_param.select_load_min_rate, default_load_param.select_load_min_rate);
-  EXPECT_DOUBLE_EQ(load_param.select_load_max_rate, default_load_param.select_load_max_rate);
+  EXPECT_EQ(load_param.seed, default_load_param.seed);
+  EXPECT_DOUBLE_EQ(load_param.min_rate, default_load_param.min_rate);
+  EXPECT_DOUBLE_EQ(load_param.max_rate, default_load_param.max_rate);
 
   const AlnsRepairGreedyParam default_greedy_param{};
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);

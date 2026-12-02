@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "algo_alns_ruin_shaw_removal.h"
 #include "c_constant.h"
 
 namespace {
@@ -92,40 +93,42 @@ std::vector<std::size_t> select_worst_removal_indices(const std::vector<double>&
 
 // ====== implement of AlnsRuinWorstRemovalOrder ======
 AlnsRuinWorstRemovalOrder::AlnsRuinWorstRemovalOrder(
-    const SolverContext* _context, const AlnsRuinWorstRemovalOrderParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context),
+    const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
+    const AlnsRuinWorstRemovalOrderParam& _parameter)
+    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context,
+                       _order_relationship_graph),
       parameter(_parameter) {
-  this->select_order_random =
-      std::make_unique<RandomUtils>(this->parameter.select_order_random_seed);
+  this->select_order_random = std::make_unique<RandomUtils>(this->parameter.seed);
 
   // 校验参数
-  if (this->parameter.select_order_min_rate < 0.0 || this->parameter.select_order_min_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `select_order_min_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.select_order_min_rate));
+  if (this->parameter.min_rate < 0.0 || this->parameter.min_rate > 1.0) {
+    throw std::invalid_argument(this->code + ": `min_rate` must be in [0, 1], got " +
+                                std::to_string(this->parameter.min_rate));
   }
-  if (this->parameter.select_order_max_rate < 0.0 || this->parameter.select_order_max_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `select_order_max_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.select_order_max_rate));
+  if (this->parameter.max_rate < 0.0 || this->parameter.max_rate > 1.0) {
+    throw std::invalid_argument(this->code + ": `max_rate` must be in [0, 1], got " +
+                                std::to_string(this->parameter.max_rate));
   }
-  if (this->parameter.select_order_min_rate > this->parameter.select_order_max_rate) {
-    throw std::invalid_argument(this->code + ": `select_order_min_rate` (" +
-                                std::to_string(this->parameter.select_order_min_rate) +
-                                ") must not exceed `select_order_max_rate` (" +
-                                std::to_string(this->parameter.select_order_max_rate) + ")");
+  if (this->parameter.min_rate > this->parameter.max_rate) {
+    throw std::invalid_argument(
+        this->code + ": `min_rate` (" + std::to_string(this->parameter.min_rate) +
+        ") must not exceed `max_rate` (" + std::to_string(this->parameter.max_rate) + ")");
   }
   // p < 1 会把选择偏向收益最低者, 与"最差移除"语义相反
-  if (this->parameter.select_order_noise_exponent < 1.0) {
-    throw std::invalid_argument(this->code + ": `select_order_noise_exponent` must be >= 1, got " +
-                                std::to_string(this->parameter.select_order_noise_exponent));
+  if (this->parameter.noise_exponent < 1.0) {
+    throw std::invalid_argument(this->code + ": `noise_exponent` must be >= 1, got " +
+                                std::to_string(this->parameter.noise_exponent));
   }
+
+  this->parameter.shaw.validate(this->code);
 }
 
 std::string AlnsRuinWorstRemovalOrder::format_parameters() const {
   return std::format(
-      "select_order_random_seed={}, select_order_min_rate={}, select_order_max_rate={}, "
-      "select_order_noise_exponent={}",
-      this->parameter.select_order_random_seed, this->parameter.select_order_min_rate,
-      this->parameter.select_order_max_rate, this->parameter.select_order_noise_exponent);
+      "seed={}, min_rate={}, max_rate={}, "
+      "noise_exponent={}, {}",
+      this->parameter.seed, this->parameter.min_rate, this->parameter.max_rate,
+      this->parameter.noise_exponent, this->parameter.shaw.format_parameters());
 }
 
 std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::execute(
@@ -257,11 +260,11 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
   }
 
   // 移除数量按已分配订单总数取比例, 再截断到有效候选数
-  const int select_count = std::max(
-      1, this->select_order_random->random_int(order_count, this->parameter.select_order_min_rate,
-                                               this->parameter.select_order_max_rate));
+  const int select_count =
+      std::max(1, this->select_order_random->random_int(order_count, this->parameter.min_rate,
+                                                        this->parameter.max_rate));
   const std::vector<std::size_t> selected = select_worst_removal_indices(
-      gains, select_count, this->parameter.select_order_noise_exponent, *this->select_order_random);
+      gains, select_count, this->parameter.noise_exponent, *this->select_order_random);
 
   for (const std::size_t local_ind : selected) {
     const WorstCandidate& candidate = candidates[local_ind];
@@ -272,6 +275,23 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     // 提卸成对移除
     load_activities->activities.emplace_back(candidate.pick);
     load_activities->activities.emplace_back(candidate.pick->related);
+  }
+
+  // Shaw 补选: 从算子自身选出的订单出发, 按相近度补足额外要移除的订单
+  if (this->parameter.shaw.enabled()) {
+    std::vector<std::pair<int, Activity*>> candidate_picks;
+    candidate_picks.reserve(candidates.size());
+    for (const auto& candidate : candidates) {
+      candidate_picks.emplace_back(candidate.load_ind, candidate.pick);
+    }
+    std::vector<int> seed_indices;
+    seed_indices.reserve(selected.size());
+    for (const std::size_t local_ind : selected) {
+      seed_indices.push_back(static_cast<int>(local_ind));
+    }
+    append_shaw_removal(candidate_picks, seed_indices, this->parameter.shaw,
+                        this->order_relationship_graph, *this->select_order_random,
+                        select_order_res);
   }
 
   return select_order_res;

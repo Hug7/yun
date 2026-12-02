@@ -64,9 +64,9 @@ class AlnsLocalSearchLuaField {
  */
 class AlnsRuinRandomRemovalLoadLuaField {
  public:
-  static constexpr const char* SELECT_LOAD_RANDOM_SEED = "select_load_random_seed";
-  static constexpr const char* SELECT_LOAD_MIN_RATE = "select_load_min_rate";
-  static constexpr const char* SELECT_LOAD_MAX_RATE = "select_load_max_rate";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
 };
 
 /**
@@ -74,9 +74,9 @@ class AlnsRuinRandomRemovalLoadLuaField {
  */
 class AlnsRuinRandomRemovalOrderLuaField {
  public:
-  static constexpr const char* SELECT_ORDER_RANDOM_SEED = "select_order_random_seed";
-  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
-  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
 };
 
 /**
@@ -84,36 +84,10 @@ class AlnsRuinRandomRemovalOrderLuaField {
  */
 class AlnsRuinWorstRemovalOrderLuaField {
  public:
-  static constexpr const char* SELECT_ORDER_RANDOM_SEED = "select_order_random_seed";
-  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
-  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
-  static constexpr const char* SELECT_ORDER_NOISE_EXPONENT = "select_order_noise_exponent";
-};
-
-/**
- * @brief ruin 算子`RuinShawRemovalOrder`的参数在 Lua 中的字段集合
- */
-class AlnsRuinShawRemovalOrderLuaField {
- public:
-  static constexpr const char* SELECT_ORDER_RANDOM_SEED = "select_order_random_seed";
-  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
-  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
-  static constexpr const char* SELECT_ORDER_NOISE_EXPONENT = "select_order_noise_exponent";
-  static constexpr const char* SELECT_ORDER_SPATIAL_WEIGHT = "select_order_spatial_weight";
-  static constexpr const char* SELECT_ORDER_TIME_WEIGHT = "select_order_time_weight";
-};
-
-/**
- * @brief ruin 算子`RuinRelatedLoadRemoval`的参数在 Lua 中的字段集合
- */
-class AlnsRuinRelatedLoadRemovalLuaField {
- public:
-  static constexpr const char* SELECT_LOAD_RANDOM_SEED = "select_load_random_seed";
-  static constexpr const char* SELECT_ORDER_EXTRA_MIN_RATE = "select_order_extra_min_rate";
-  static constexpr const char* SELECT_ORDER_EXTRA_MAX_RATE = "select_order_extra_max_rate";
-  static constexpr const char* SELECT_ORDER_NOISE_EXPONENT = "select_order_noise_exponent";
-  static constexpr const char* SELECT_ORDER_SPATIAL_WEIGHT = "select_order_spatial_weight";
-  static constexpr const char* SELECT_ORDER_TIME_WEIGHT = "select_order_time_weight";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
+  static constexpr const char* NOISE_EXPONENT = "noise_exponent";
 };
 
 /**
@@ -121,10 +95,22 @@ class AlnsRuinRelatedLoadRemovalLuaField {
  */
 class AlnsRuinRandomSegmentRemovalLuaField {
  public:
-  static constexpr const char* SEGMENT_RANDOM_SEED = "segment_random_seed";
-  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
-  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
   static constexpr const char* MAX_RUIN_LOAD_COUNT = "max_ruin_load_count";
+};
+
+/**
+ * @brief ruin 算子 Shaw 补选的参数在 Lua 中的字段集合
+ */
+class AlnsRuinShawRemovalLuaField {
+ public:
+  static constexpr const char* MIN_RATE = "shaw_min_rate";
+  static constexpr const char* MAX_RATE = "shaw_max_rate";
+  static constexpr const char* NOISE_EXPONENT = "shaw_noise_exponent";
+  static constexpr const char* SPATIAL_WEIGHT = "shaw_spatial_weight";
+  static constexpr const char* TIME_WEIGHT = "shaw_time_weight";
 };
 
 /**
@@ -341,25 +327,51 @@ std::unique_ptr<AlnsParameter> parse_alns_parameter(const sol::table& cfg,
 
 // ====== implement of operator parameter parsing ======
 /**
+ * @brief 解析 ruin 算子 Shaw 补选的参数
+ */
+void parse_ruin_shaw_removal_param(const sol::table& params, AlnsRuinShawRemovalParam& shaw);
+
+/**
  * @brief 解析 ruin 算子`RuinRandomRemovalLoad`的结构化参数
  */
 AlnsRuinRandomRemovalLoadParam parse_ruin_random_removal_load_param(const sol::table& params,
                                                                     int default_seed) {
   AlnsRuinRandomRemovalLoadParam operator_param;
-  operator_param.select_load_random_seed = default_seed;
-  if (params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_RANDOM_SEED].valid()) {
-    operator_param.select_load_random_seed =
-        static_cast<int>(params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinRandomRemovalLoadLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinRandomRemovalLoadLuaField::SEED]);
   }
-  if (params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MIN_RATE].valid()) {
-    operator_param.select_load_min_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MIN_RATE]);
+  if (params[AlnsRuinRandomRemovalLoadLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MAX_RATE].valid()) {
-    operator_param.select_load_max_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MAX_RATE]);
+  if (params[AlnsRuinRandomRemovalLoadLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::MAX_RATE]);
   }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
   return operator_param;
+}
+
+/**
+ * @brief 解析 ruin 算子 Shaw 补选的参数
+ */
+void parse_ruin_shaw_removal_param(const sol::table& params, AlnsRuinShawRemovalParam& shaw) {
+  if (params[AlnsRuinShawRemovalLuaField::MIN_RATE].valid()) {
+    shaw.min_rate = static_cast<double>(params[AlnsRuinShawRemovalLuaField::MIN_RATE]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::MAX_RATE].valid()) {
+    shaw.max_rate = static_cast<double>(params[AlnsRuinShawRemovalLuaField::MAX_RATE]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::NOISE_EXPONENT].valid()) {
+    shaw.noise_exponent = static_cast<double>(params[AlnsRuinShawRemovalLuaField::NOISE_EXPONENT]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::SPATIAL_WEIGHT].valid()) {
+    shaw.spatial_weight = static_cast<double>(params[AlnsRuinShawRemovalLuaField::SPATIAL_WEIGHT]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::TIME_WEIGHT].valid()) {
+    shaw.time_weight = static_cast<double>(params[AlnsRuinShawRemovalLuaField::TIME_WEIGHT]);
+  }
 }
 
 /**
@@ -368,19 +380,20 @@ AlnsRuinRandomRemovalLoadParam parse_ruin_random_removal_load_param(const sol::t
 AlnsRuinRandomRemovalOrderParam parse_ruin_random_removal_order_param(const sol::table& params,
                                                                       int default_seed) {
   AlnsRuinRandomRemovalOrderParam operator_param;
-  operator_param.select_order_random_seed = default_seed;
-  if (params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED].valid()) {
-    operator_param.select_order_random_seed =
-        static_cast<int>(params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinRandomRemovalOrderLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinRandomRemovalOrderLuaField::SEED]);
   }
-  if (params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MIN_RATE].valid()) {
-    operator_param.select_order_min_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MIN_RATE]);
+  if (params[AlnsRuinRandomRemovalOrderLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MAX_RATE].valid()) {
-    operator_param.select_order_max_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MAX_RATE]);
+  if (params[AlnsRuinRandomRemovalOrderLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::MAX_RATE]);
   }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
+
   return operator_param;
 }
 
@@ -390,91 +403,24 @@ AlnsRuinRandomRemovalOrderParam parse_ruin_random_removal_order_param(const sol:
 AlnsRuinWorstRemovalOrderParam parse_ruin_worst_removal_order_param(const sol::table& params,
                                                                     int default_seed) {
   AlnsRuinWorstRemovalOrderParam operator_param;
-  operator_param.select_order_random_seed = default_seed;
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED].valid()) {
-    operator_param.select_order_random_seed =
-        static_cast<int>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinWorstRemovalOrderLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinWorstRemovalOrderLuaField::SEED]);
   }
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MIN_RATE].valid()) {
-    operator_param.select_order_min_rate =
-        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MIN_RATE]);
+  if (params[AlnsRuinWorstRemovalOrderLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MAX_RATE].valid()) {
-    operator_param.select_order_max_rate =
-        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MAX_RATE]);
+  if (params[AlnsRuinWorstRemovalOrderLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::MAX_RATE]);
   }
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_NOISE_EXPONENT].valid()) {
-    operator_param.select_order_noise_exponent =
-        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_NOISE_EXPONENT]);
+  if (params[AlnsRuinWorstRemovalOrderLuaField::NOISE_EXPONENT].valid()) {
+    operator_param.noise_exponent =
+        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::NOISE_EXPONENT]);
   }
-  return operator_param;
-}
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
 
-/**
- * @brief 解析 ruin 算子`RuinShawRemovalOrder`的结构化参数
- */
-AlnsRuinShawRemovalOrderParam parse_ruin_shaw_removal_order_param(const sol::table& params,
-                                                                  int default_seed) {
-  AlnsRuinShawRemovalOrderParam operator_param;
-  operator_param.select_order_random_seed = default_seed;
-  if (params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED].valid()) {
-    operator_param.select_order_random_seed =
-        static_cast<int>(params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED]);
-  }
-  if (params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_MIN_RATE].valid()) {
-    operator_param.select_order_min_rate =
-        static_cast<double>(params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_MIN_RATE]);
-  }
-  if (params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_MAX_RATE].valid()) {
-    operator_param.select_order_max_rate =
-        static_cast<double>(params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_MAX_RATE]);
-  }
-  if (params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_NOISE_EXPONENT].valid()) {
-    operator_param.select_order_noise_exponent =
-        static_cast<double>(params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_NOISE_EXPONENT]);
-  }
-  if (params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_SPATIAL_WEIGHT].valid()) {
-    operator_param.select_order_spatial_weight =
-        static_cast<double>(params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_SPATIAL_WEIGHT]);
-  }
-  if (params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_TIME_WEIGHT].valid()) {
-    operator_param.select_order_time_weight =
-        static_cast<double>(params[AlnsRuinShawRemovalOrderLuaField::SELECT_ORDER_TIME_WEIGHT]);
-  }
-  return operator_param;
-}
-
-/**
- * @brief 解析 ruin 算子`RuinRelatedLoadRemoval`的结构化参数
- */
-AlnsRuinRelatedLoadRemovalParam parse_ruin_related_load_removal_param(const sol::table& params,
-                                                                      int default_seed) {
-  AlnsRuinRelatedLoadRemovalParam operator_param;
-  operator_param.select_load_random_seed = default_seed;
-  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_LOAD_RANDOM_SEED].valid()) {
-    operator_param.select_load_random_seed =
-        static_cast<int>(params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_LOAD_RANDOM_SEED]);
-  }
-  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MIN_RATE].valid()) {
-    operator_param.select_order_extra_min_rate = static_cast<double>(
-        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MIN_RATE]);
-  }
-  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MAX_RATE].valid()) {
-    operator_param.select_order_extra_max_rate = static_cast<double>(
-        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_EXTRA_MAX_RATE]);
-  }
-  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_NOISE_EXPONENT].valid()) {
-    operator_param.select_order_noise_exponent = static_cast<double>(
-        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_NOISE_EXPONENT]);
-  }
-  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_SPATIAL_WEIGHT].valid()) {
-    operator_param.select_order_spatial_weight = static_cast<double>(
-        params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_SPATIAL_WEIGHT]);
-  }
-  if (params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_TIME_WEIGHT].valid()) {
-    operator_param.select_order_time_weight =
-        static_cast<double>(params[AlnsRuinRelatedLoadRemovalLuaField::SELECT_ORDER_TIME_WEIGHT]);
-  }
   return operator_param;
 }
 
@@ -484,23 +430,24 @@ AlnsRuinRelatedLoadRemovalParam parse_ruin_related_load_removal_param(const sol:
 AlnsRuinRandomSegmentRemovalParam parse_ruin_random_segment_removal_param(const sol::table& params,
                                                                           int default_seed) {
   AlnsRuinRandomSegmentRemovalParam operator_param;
-  operator_param.segment_random_seed = default_seed;
-  if (params[AlnsRuinRandomSegmentRemovalLuaField::SEGMENT_RANDOM_SEED].valid()) {
-    operator_param.segment_random_seed =
-        static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::SEGMENT_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::SEED]);
   }
-  if (params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MIN_RATE].valid()) {
-    operator_param.select_order_min_rate =
-        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MIN_RATE]);
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MAX_RATE].valid()) {
-    operator_param.select_order_max_rate =
-        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::SELECT_ORDER_MAX_RATE]);
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RATE]);
   }
   if (params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RUIN_LOAD_COUNT].valid()) {
     operator_param.max_ruin_load_count =
         static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RUIN_LOAD_COUNT]);
   }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
+
   return operator_param;
 }
 
@@ -563,10 +510,6 @@ AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const s
     return parse_ruin_random_removal_order_param(params, default_seed);
   } else if (code == "RuinWorstRemovalOrder") {
     return parse_ruin_worst_removal_order_param(params, default_seed);
-  } else if (code == "RuinShawRemovalOrder") {
-    return parse_ruin_shaw_removal_order_param(params, default_seed);
-  } else if (code == "RuinRelatedLoadRemoval") {
-    return parse_ruin_related_load_removal_param(params, default_seed);
   } else if (code == "RuinRandomSegmentRemoval") {
     return parse_ruin_random_segment_removal_param(params, default_seed);
   }

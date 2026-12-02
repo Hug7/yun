@@ -24,14 +24,8 @@ add_executable(algo_alns_ruin_shaw_removal_test
     algorithm/algo_alns_ruin_shaw_removal_test.cpp)
 target_link_libraries(algo_alns_ruin_shaw_removal_test PRIVATE
     yun_algorithm GTest::gtest_main)
-add_test(NAME algo_alns_ruin_shaw_removal_test COMMAND algo_alns_ruin_shaw_removal_test)
-
-add_executable(algo_alns_ruin_related_load_removal_test
-    algorithm/algo_alns_ruin_related_load_removal_test.cpp)
-target_link_libraries(algo_alns_ruin_related_load_removal_test PRIVATE
-    yun_algorithm GTest::gtest_main)
-add_test(NAME algo_alns_ruin_related_load_removal_test
-    COMMAND algo_alns_ruin_related_load_removal_test)
+add_test(NAME algo_alns_ruin_shaw_removal_test
+    COMMAND algo_alns_ruin_shaw_removal_test)
 
 add_executable(algo_alns_ruin_random_segment_removal_test
     algorithm/algo_alns_ruin_random_segment_removal_test.cpp)
