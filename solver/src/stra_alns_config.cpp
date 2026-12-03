@@ -37,7 +37,7 @@ class AlnsParameterLuaField {
   static constexpr const char* INITIAL_TEMPERATURE = "initial_temperature";
   static constexpr const char* MIN_TEMPERATURE = "min_temperature";
   static constexpr const char* ANNEALING_FACTOR = "annealing_factor";
-  static constexpr const char* DEFAULT_RANDOM_SEED = "default_random_seed";
+  static constexpr const char* SEED = "seed";
 };
 
 /**
@@ -64,9 +64,9 @@ class AlnsLocalSearchLuaField {
  */
 class AlnsRuinRandomRemovalLoadLuaField {
  public:
-  static constexpr const char* SELECT_LOAD_RANDOM_SEED = "select_load_random_seed";
-  static constexpr const char* SELECT_LOAD_MIN_RATE = "select_load_min_rate";
-  static constexpr const char* SELECT_LOAD_MAX_RATE = "select_load_max_rate";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
 };
 
 /**
@@ -74,9 +74,9 @@ class AlnsRuinRandomRemovalLoadLuaField {
  */
 class AlnsRuinRandomRemovalOrderLuaField {
  public:
-  static constexpr const char* SELECT_ORDER_RANDOM_SEED = "select_order_random_seed";
-  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
-  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
 };
 
 /**
@@ -84,10 +84,33 @@ class AlnsRuinRandomRemovalOrderLuaField {
  */
 class AlnsRuinWorstRemovalOrderLuaField {
  public:
-  static constexpr const char* SELECT_ORDER_RANDOM_SEED = "select_order_random_seed";
-  static constexpr const char* SELECT_ORDER_MIN_RATE = "select_order_min_rate";
-  static constexpr const char* SELECT_ORDER_MAX_RATE = "select_order_max_rate";
-  static constexpr const char* SELECT_ORDER_NOISE_EXPONENT = "select_order_noise_exponent";
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
+  static constexpr const char* NOISE_EXPONENT = "noise_exponent";
+};
+
+/**
+ * @brief ruin 算子`RuinRandomSegmentRemoval`的参数在 Lua 中的字段集合
+ */
+class AlnsRuinRandomSegmentRemovalLuaField {
+ public:
+  static constexpr const char* SEED = "seed";
+  static constexpr const char* MIN_RATE = "min_rate";
+  static constexpr const char* MAX_RATE = "max_rate";
+  static constexpr const char* MAX_RUIN_LOAD_COUNT = "max_ruin_load_count";
+};
+
+/**
+ * @brief ruin 算子 Shaw 补选的参数在 Lua 中的字段集合
+ */
+class AlnsRuinShawRemovalLuaField {
+ public:
+  static constexpr const char* MIN_RATE = "shaw_min_rate";
+  static constexpr const char* MAX_RATE = "shaw_max_rate";
+  static constexpr const char* NOISE_EXPONENT = "shaw_noise_exponent";
+  static constexpr const char* SPATIAL_WEIGHT = "shaw_spatial_weight";
+  static constexpr const char* TIME_WEIGHT = "shaw_time_weight";
 };
 
 /**
@@ -107,10 +130,24 @@ class AlnsRepairRegretKLuaField {
   static constexpr const char* REGRET_K = "regret_k";
 };
 
+/**
+ * @brief repair 算子`RepairNoiseGreedy`的参数在 Lua 中的字段集合
+ */
+class AlnsRepairNoiseGreedyLuaField {
+ public:
+  static constexpr const char* RANDOM_SEED = "random_seed";
+  static constexpr const char* NOISE_STRENGTH = "noise_strength";
+  static constexpr const char* MIN_NOISE_SCALE = "min_noise_scale";
+};
+
 // ====== implement of parse_alns_parameter ======
 std::unique_ptr<AlnsParameter> parse_alns_parameter(const sol::table& cfg,
-                                                    const std::shared_ptr<spdlog::logger>& logger) {
+                                                    const std::shared_ptr<spdlog::logger>& logger,
+                                                    std::optional<int> global_seed) {
   auto alns_parameter = std::make_unique<AlnsParameter>();
+  if (global_seed.has_value()) {
+    alns_parameter->seed = *global_seed;
+  }
 
   if (cfg[AlnsParameterLuaField::WORKER_COUNT].valid()) {
     const int worker_count = static_cast<int>(cfg[AlnsParameterLuaField::WORKER_COUNT]);
@@ -230,9 +267,8 @@ std::unique_ptr<AlnsParameter> parse_alns_parameter(const sol::table& cfg,
     alns_parameter->annealing_factor =
         static_cast<double>(cfg[AlnsParameterLuaField::ANNEALING_FACTOR]);
   }
-  if (cfg[AlnsParameterLuaField::DEFAULT_RANDOM_SEED].valid()) {
-    alns_parameter->default_random_seed =
-        static_cast<int>(cfg[AlnsParameterLuaField::DEFAULT_RANDOM_SEED]);
+  if (cfg[AlnsParameterLuaField::SEED].valid()) {
+    alns_parameter->seed = static_cast<int>(cfg[AlnsParameterLuaField::SEED]);
   }
 
   // metropolis 使用相对温度: P = exp(-delta / (tau * f0)), tau 无量纲
@@ -260,106 +296,167 @@ std::unique_ptr<AlnsParameter> parse_alns_parameter(const sol::table& cfg,
 
   logger->info(
       "{}",
-      std::format("alns parameters:\n"
-                  "  worker_count={}\n"
-                  "  max_iter={}\n"
-                  "  max_sub_iter={}\n"
-                  "  max_unimproved_iter={}\n"
-                  "  max_stagnate_iter={}\n"
-                  "  print_log_interval_iter={}\n"
-                  "  max_running_time_sec={}\n"
-                  "  operator_learning_factor={}\n"
-                  "  operator_initial_weight={}\n"
-                  "  operator_min_weight={}\n"
-                  "  operator_weight_update_interval_iter={}\n"
-                  "  print_operator_statistics={}\n"
-                  "  initial_temperature={}\n"
-                  "  min_temperature={}\n"
-                  "  annealing_factor={}\n"
-                  "  default_random_seed={}",
-                  alns_parameter->worker_count, alns_parameter->max_iter,
-                  alns_parameter->max_sub_iter, alns_parameter->max_unimproved_iter,
-                  alns_parameter->max_stagnate_iter, alns_parameter->print_log_interval_iter,
-                  alns_parameter->max_running_time_sec, alns_parameter->operator_learning_factor,
-                  alns_parameter->operator_initial_weight, alns_parameter->operator_min_weight,
-                  alns_parameter->operator_weight_update_interval_iter,
-                  alns_parameter->print_operator_statistics, alns_parameter->initial_temperature,
-                  alns_parameter->min_temperature, alns_parameter->annealing_factor,
-                  alns_parameter->default_random_seed));
+      std::format(
+          "alns parameters:\n"
+          "  worker_count={}\n"
+          "  max_iter={}\n"
+          "  max_sub_iter={}\n"
+          "  max_unimproved_iter={}\n"
+          "  max_stagnate_iter={}\n"
+          "  print_log_interval_iter={}\n"
+          "  max_running_time_sec={}\n"
+          "  operator_learning_factor={}\n"
+          "  operator_initial_weight={}\n"
+          "  operator_min_weight={}\n"
+          "  operator_weight_update_interval_iter={}\n"
+          "  print_operator_statistics={}\n"
+          "  initial_temperature={}\n"
+          "  min_temperature={}\n"
+          "  annealing_factor={}\n"
+          "  seed={}",
+          alns_parameter->worker_count, alns_parameter->max_iter, alns_parameter->max_sub_iter,
+          alns_parameter->max_unimproved_iter, alns_parameter->max_stagnate_iter,
+          alns_parameter->print_log_interval_iter, alns_parameter->max_running_time_sec,
+          alns_parameter->operator_learning_factor, alns_parameter->operator_initial_weight,
+          alns_parameter->operator_min_weight, alns_parameter->operator_weight_update_interval_iter,
+          alns_parameter->print_operator_statistics, alns_parameter->initial_temperature,
+          alns_parameter->min_temperature, alns_parameter->annealing_factor, alns_parameter->seed));
 
   return alns_parameter;
 }
 
 // ====== implement of operator parameter parsing ======
 /**
+ * @brief 解析 ruin 算子 Shaw 补选的参数
+ */
+void parse_ruin_shaw_removal_param(const sol::table& params, AlnsRuinShawRemovalParam& shaw);
+
+/**
  * @brief 解析 ruin 算子`RuinRandomRemovalLoad`的结构化参数
  */
-AlnsRuinRandomRemovalLoadParam parse_ruin_random_removal_load_param(const sol::table& params) {
+AlnsRuinRandomRemovalLoadParam parse_ruin_random_removal_load_param(const sol::table& params,
+                                                                    int default_seed) {
   AlnsRuinRandomRemovalLoadParam operator_param;
-  if (params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_RANDOM_SEED].valid()) {
-    operator_param.select_load_random_seed =
-        static_cast<int>(params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinRandomRemovalLoadLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinRandomRemovalLoadLuaField::SEED]);
   }
-  if (params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MIN_RATE].valid()) {
-    operator_param.select_load_min_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MIN_RATE]);
+  if (params[AlnsRuinRandomRemovalLoadLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MAX_RATE].valid()) {
-    operator_param.select_load_max_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::SELECT_LOAD_MAX_RATE]);
+  if (params[AlnsRuinRandomRemovalLoadLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalLoadLuaField::MAX_RATE]);
   }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
   return operator_param;
+}
+
+/**
+ * @brief 解析 ruin 算子 Shaw 补选的参数
+ */
+void parse_ruin_shaw_removal_param(const sol::table& params, AlnsRuinShawRemovalParam& shaw) {
+  if (params[AlnsRuinShawRemovalLuaField::MIN_RATE].valid()) {
+    shaw.min_rate = static_cast<double>(params[AlnsRuinShawRemovalLuaField::MIN_RATE]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::MAX_RATE].valid()) {
+    shaw.max_rate = static_cast<double>(params[AlnsRuinShawRemovalLuaField::MAX_RATE]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::NOISE_EXPONENT].valid()) {
+    shaw.noise_exponent = static_cast<double>(params[AlnsRuinShawRemovalLuaField::NOISE_EXPONENT]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::SPATIAL_WEIGHT].valid()) {
+    shaw.spatial_weight = static_cast<double>(params[AlnsRuinShawRemovalLuaField::SPATIAL_WEIGHT]);
+  }
+  if (params[AlnsRuinShawRemovalLuaField::TIME_WEIGHT].valid()) {
+    shaw.time_weight = static_cast<double>(params[AlnsRuinShawRemovalLuaField::TIME_WEIGHT]);
+  }
 }
 
 /**
  * @brief 解析 ruin 算子`RuinRandomRemovalOrder`的结构化参数
  */
-AlnsRuinRandomRemovalOrderParam parse_ruin_random_removal_order_param(const sol::table& params) {
+AlnsRuinRandomRemovalOrderParam parse_ruin_random_removal_order_param(const sol::table& params,
+                                                                      int default_seed) {
   AlnsRuinRandomRemovalOrderParam operator_param;
-  if (params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED].valid()) {
-    operator_param.select_order_random_seed =
-        static_cast<int>(params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinRandomRemovalOrderLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinRandomRemovalOrderLuaField::SEED]);
   }
-  if (params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MIN_RATE].valid()) {
-    operator_param.select_order_min_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MIN_RATE]);
+  if (params[AlnsRuinRandomRemovalOrderLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MAX_RATE].valid()) {
-    operator_param.select_order_max_rate =
-        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::SELECT_ORDER_MAX_RATE]);
+  if (params[AlnsRuinRandomRemovalOrderLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinRandomRemovalOrderLuaField::MAX_RATE]);
   }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
+
   return operator_param;
 }
 
 /**
  * @brief 解析 ruin 算子`RuinWorstRemovalOrder`的结构化参数
  */
-AlnsRuinWorstRemovalOrderParam parse_ruin_worst_removal_order_param(const sol::table& params) {
+AlnsRuinWorstRemovalOrderParam parse_ruin_worst_removal_order_param(const sol::table& params,
+                                                                    int default_seed) {
   AlnsRuinWorstRemovalOrderParam operator_param;
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED].valid()) {
-    operator_param.select_order_random_seed =
-        static_cast<int>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_RANDOM_SEED]);
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinWorstRemovalOrderLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinWorstRemovalOrderLuaField::SEED]);
   }
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MIN_RATE].valid()) {
-    operator_param.select_order_min_rate =
-        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MIN_RATE]);
+  if (params[AlnsRuinWorstRemovalOrderLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::MIN_RATE]);
   }
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MAX_RATE].valid()) {
-    operator_param.select_order_max_rate =
-        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_MAX_RATE]);
+  if (params[AlnsRuinWorstRemovalOrderLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::MAX_RATE]);
   }
-  if (params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_NOISE_EXPONENT].valid()) {
-    operator_param.select_order_noise_exponent =
-        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::SELECT_ORDER_NOISE_EXPONENT]);
+  if (params[AlnsRuinWorstRemovalOrderLuaField::NOISE_EXPONENT].valid()) {
+    operator_param.noise_exponent =
+        static_cast<double>(params[AlnsRuinWorstRemovalOrderLuaField::NOISE_EXPONENT]);
   }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
+
+  return operator_param;
+}
+
+/**
+ * @brief 解析 ruin 算子`RuinRandomSegmentRemoval`的结构化参数
+ */
+AlnsRuinRandomSegmentRemovalParam parse_ruin_random_segment_removal_param(const sol::table& params,
+                                                                          int default_seed) {
+  AlnsRuinRandomSegmentRemovalParam operator_param;
+  operator_param.seed = default_seed;
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::SEED].valid()) {
+    operator_param.seed = static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::SEED]);
+  }
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::MIN_RATE].valid()) {
+    operator_param.min_rate =
+        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::MIN_RATE]);
+  }
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RATE].valid()) {
+    operator_param.max_rate =
+        static_cast<double>(params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RATE]);
+  }
+  if (params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RUIN_LOAD_COUNT].valid()) {
+    operator_param.max_ruin_load_count =
+        static_cast<int>(params[AlnsRuinRandomSegmentRemovalLuaField::MAX_RUIN_LOAD_COUNT]);
+  }
+  parse_ruin_shaw_removal_param(params, operator_param.shaw);
+
   return operator_param;
 }
 
 /**
  * @brief 解析 repair 算子`RepairGreedy`的结构化参数
  */
-AlnsRepairGreedyParam parse_repair_greedy_param(const sol::table& params) {
+AlnsRepairGreedyParam parse_repair_greedy_param(const sol::table& params, int default_seed) {
   AlnsRepairGreedyParam operator_param;
+  operator_param.random_seed = default_seed;
   if (params[AlnsRepairGreedyLuaField::RANDOM_SEED].valid()) {
     operator_param.random_seed = static_cast<int>(params[AlnsRepairGreedyLuaField::RANDOM_SEED]);
   }
@@ -381,15 +478,40 @@ AlnsRepairRegretKParam parse_repair_regret_k_param(const sol::table& params) {
 }
 
 /**
+ * @brief 解析 repair 算子`RepairNoiseGreedy`的结构化参数
+ */
+AlnsRepairNoiseGreedyParam parse_repair_noise_greedy_param(const sol::table& params,
+                                                           int default_seed) {
+  AlnsRepairNoiseGreedyParam operator_param;
+  operator_param.random_seed = default_seed;
+  if (params[AlnsRepairNoiseGreedyLuaField::RANDOM_SEED].valid()) {
+    operator_param.random_seed =
+        static_cast<int>(params[AlnsRepairNoiseGreedyLuaField::RANDOM_SEED]);
+  }
+  if (params[AlnsRepairNoiseGreedyLuaField::NOISE_STRENGTH].valid()) {
+    operator_param.noise_strength =
+        static_cast<double>(params[AlnsRepairNoiseGreedyLuaField::NOISE_STRENGTH]);
+  }
+  if (params[AlnsRepairNoiseGreedyLuaField::MIN_NOISE_SCALE].valid()) {
+    operator_param.min_noise_scale =
+        static_cast<double>(params[AlnsRepairNoiseGreedyLuaField::MIN_NOISE_SCALE]);
+  }
+  return operator_param;
+}
+
+/**
  * @brief 按 code 分发 ruin 算子的结构化参数
  */
-AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const sol::table& params) {
+AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const sol::table& params,
+                                                int default_seed) {
   if (code == "RuinRandomRemovalLoad") {
-    return parse_ruin_random_removal_load_param(params);
+    return parse_ruin_random_removal_load_param(params, default_seed);
   } else if (code == "RuinRandomRemovalOrder") {
-    return parse_ruin_random_removal_order_param(params);
+    return parse_ruin_random_removal_order_param(params, default_seed);
   } else if (code == "RuinWorstRemovalOrder") {
-    return parse_ruin_worst_removal_order_param(params);
+    return parse_ruin_worst_removal_order_param(params, default_seed);
+  } else if (code == "RuinRandomSegmentRemoval") {
+    return parse_ruin_random_segment_removal_param(params, default_seed);
   }
   throw std::invalid_argument("Invalid AlnsRuinOperatorCode = " + code);
 }
@@ -398,11 +520,13 @@ AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const s
  * @brief 按 code 分发 repair 算子的结构化参数
  */
 AlnsRepairOperatorParam parse_repair_operator_param(const std::string& code,
-                                                    const sol::table& params) {
+                                                    const sol::table& params, int default_seed) {
   if (code == "RepairGreedy") {
-    return parse_repair_greedy_param(params);
+    return parse_repair_greedy_param(params, default_seed);
   } else if (code == "RepairRegretK") {
     return parse_repair_regret_k_param(params);
+  } else if (code == "RepairNoiseGreedy") {
+    return parse_repair_noise_greedy_param(params, default_seed);
   }
   throw std::invalid_argument("Invalid AlnsRepairOperatorCode = " + code);
 }
@@ -428,11 +552,13 @@ sol::table get_operator_params(const sol::table& item) {
  * @param cfg lua 配置表
  * @param array_field 算子数组在 lua 中的字段名
  * @param parse_operator_param 单个算子的 code+params 转换函数
+ * @param default_seed 未显式配置种子时使用的 ALNS 默认随机种子
  * @details 数组缺失时返回空; 数组元素不是表时跳过, 与旧实现保持一致
  */
 template <typename OperatorParam, typename ParseOperatorParam>
 std::vector<OperatorParam> parse_operator_params(const sol::table& cfg, const char* array_field,
-                                                 ParseOperatorParam&& parse_operator_param) {
+                                                 ParseOperatorParam&& parse_operator_param,
+                                                 int default_seed) {
   std::vector<OperatorParam> operator_params;
   if (!cfg[array_field].valid()) {
     return operator_params;
@@ -462,7 +588,7 @@ std::vector<OperatorParam> parse_operator_params(const sol::table& cfg, const ch
       throw missing_code_error();
     }
     // 取 params（可选，缺省给空表）并转换成结构化参数
-    operator_params.push_back(parse_operator_param(code, get_operator_params(item)));
+    operator_params.push_back(parse_operator_param(code, get_operator_params(item), default_seed));
   });
   return operator_params;
 }
@@ -495,15 +621,18 @@ std::optional<LsStrategyConfig> parse_local_search_config(
 
 // ====== implement of parse_alns_strategy_config ======
 AlnsStrategyConfig parse_alns_strategy_config(const sol::table& cfg,
-                                              const std::shared_ptr<spdlog::logger>& logger) {
+                                              const std::shared_ptr<spdlog::logger>& logger,
+                                              std::optional<int> global_seed) {
   AlnsStrategyConfig config;
   // 全局参数
-  config.parameter = parse_alns_parameter(cfg, logger);
+  config.parameter = parse_alns_parameter(cfg, logger, global_seed);
+  // 算子未显式配置种子时统一回退到 ALNS 默认随机种子
+  const int default_seed = config.parameter->seed;
   // 算子参数
   config.ruin_operator_params = parse_operator_params<AlnsRuinOperatorParam>(
-      cfg, AlnsOperatorLuaField::RUIN_OPERATOR_PARAMS, parse_ruin_operator_param);
+      cfg, AlnsOperatorLuaField::RUIN_OPERATOR_PARAMS, parse_ruin_operator_param, default_seed);
   config.repair_operator_params = parse_operator_params<AlnsRepairOperatorParam>(
-      cfg, AlnsOperatorLuaField::REPAIR_OPERATOR_PARAMS, parse_repair_operator_param);
+      cfg, AlnsOperatorLuaField::REPAIR_OPERATOR_PARAMS, parse_repair_operator_param, default_seed);
   // 内嵌 local search 参数, 默认关闭
   config.local_search = parse_local_search_config(cfg, logger);
   return config;

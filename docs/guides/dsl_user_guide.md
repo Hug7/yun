@@ -90,8 +90,8 @@ alns({
   max_unimproved_iter = 200,
   worker_count = 4,
   ruin_operator_params = {
-    { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.1, select_load_max_rate = 0.3 } },
-    { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.4, select_load_max_rate = 0.6 } },
+    { code = "RuinRandomRemovalLoad", params = { min_rate = 0.1, max_rate = 0.3 } },
+    { code = "RuinRandomRemovalLoad", params = { min_rate = 0.4, max_rate = 0.6 } },
   },
   repair_operator_params = {
     { code = "RepairGreedy", params = { top_rate = 0.2 } },
@@ -125,13 +125,17 @@ alns({
 | `initial_temperature` | double | `2.0e-2` | 初始**相对**温度 τ₀（无量纲）。接受概率为 `exp(-Δf / (τ·f0))`，`f0` 是初始解的总目标值，故该值不随算例目标值量级变化；建议 `1e-3 ~ 2e-1`，大于 `1` 会告警。`initial_temperature`必须大于 `min_temperature`否则抛异常。 |
 | `min_temperature` | double | `2.0e-5` | 最小相对温度 τ_end（无量纲），温度取到该值后不再下降。 |
 | `annealing_factor` | double | `0.0` | 冷却系数 α，需满足 `0 < α < 1`；置为 `<= 0` 时由 `α = (τ_end / τ₀) ^ (1 / max_iter)` 自动推导，保证最后一轮恰好降到 τ_end。 |
-| `default_random_seed` | int | `37` | 默认随机种子。 |
+| `seed` | int | `37` | 默认随机种子。未配置时若 `Parameter.yaml` 设置了 `global_seed`，则使用 `global_seed`。 |
 | `print_operator_statistics` | bool | `false` | 运行结束后是否打印 ruin×repair 二维算子统计。 |
 | `ruin_operator_params` | table | 无 | ruin 算子配置数组，详见下文。 |
 | `repair_operator_params` | table | 无 | repair 算子配置数组，详见下文。 |
-| `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；只有显式写 `enabled = true` 才开启，详见「alns 内嵌 local search」。 |
+| `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；写出该子表即开启，详见「alns 内嵌 local search」。 |
 
 终止条件：满足`max_iter`、`max_unimproved_iter`、`max_running_time_sec`三者之一即停止。
+
+`seed` 可在全局参数中显式配置；各 ruin 算子的 `seed` 与 repair 算子的 `random_seed`
+未显式配置时使用它，而全局 `seed` 在 `Parameter.yaml` 设置了 `global_seed` 时使用
+`global_seed`，否则使用默认值 `37`。
 
 #### ruin / repair 算子
 
@@ -155,8 +159,8 @@ alns({
 统计只用于观测，不参与权重计算。
 
 ruin 或 repair 算子数组为空时，`alns` 会使用默认算子（
-ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`，
-repair 为 `RepairGreedy`、`RepairRegretK`，参数取各自默认值）。
+ruin 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinRandomSegmentRemoval`，
+repair 为 `RepairGreedy`、`RepairRegretK`、`RepairNoiseGreedy`，参数取各自默认值）。
 每次执行算法前，`alns` 都会打印实际使用的算子及其参数，便于确认默认兜底是否生效。
 
 数组中每个元素为`table`，必含字段`code`（算子编码字符串），可选字段`params`（`table`，算子私有参数，缺省时用算子内部默认值）。
@@ -164,28 +168,47 @@ repair 为 `RepairGreedy`、`RepairRegretK`，参数取各自默认值）。
 
 ```lua
 ruin_operator_params = {
-  { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.1, select_load_max_rate = 0.3 } },
+  { code = "RuinRandomRemovalLoad", params = { min_rate = 0.1, max_rate = 0.3 } },
   { code = "RuinRandomRemovalLoad" },  -- params 缺省，使用算子默认值
 }
 ```
 
 #### 支持的算子
 
-**RuinRandomRemovalLoad（ruin）** — 随机移除整车。
+**RuinRandomRemovalLoad（ruin）** — 随机移除整车，可附带 Shaw 补选。
+
+`shaw_max_rate > 0` 时，被整车移除的车次上的全部订单作为种子，再按空间/时间加权的
+Shaw 相近度从其余车次补选订单，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。补选订单逐单移除，
+不会落到已被整车移除的车次上。
 
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_load_min_rate` | double | `0.1` | 被移除车次数占当前车次数的最小比例，区间 `[0, 1]`。 |
-| `select_load_max_rate` | double | `0.4` | 被移除车次数的最大比例，区间 `[0, 1]`；必须 `>= select_load_min_rate`。 |
-| `select_load_random_seed` | int | `37` | 选择车次的随机种子。 |
+| `min_rate` | double | `0.1` | 被移除车次数占当前车次数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.4` | 被移除车次数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `seed` | int | `37` | 选择车次的随机种子。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RuinRandomRemovalOrder（ruin）** — 随机移除订单。
 
+`shaw_max_rate > 0` 时，算子自身随机选出的订单作为种子，再按空间/时间加权的 Shaw 相近度
+从其余订单补选，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。
+
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_order_min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_max_rate` | double | `0.4` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
-| `select_order_random_seed` | int | `37` | 选择订单的随机种子。 |
+| `min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.4` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `seed` | int | `37` | 选择订单的随机种子。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RuinWorstRemovalOrder（ruin）** — 移除最差订单。
 
@@ -194,12 +217,46 @@ ruin_operator_params = {
 
 排序后按 `pos = ⌊n · y^p⌋`（`y ~ U(0,1)`）随机取位：`p` 越大越集中在收益最高者，`p = 1` 等价于在候选池上均匀随机。
 
+`shaw_max_rate > 0` 时，算子自身按收益选出的订单作为种子，再按空间/时间加权的
+Shaw 相近度从其余订单补选，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。
+
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `select_order_min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
-| `select_order_max_rate` | double | `0.3` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= select_order_min_rate`。 |
-| `select_order_random_seed` | int | `37` | 选择订单的随机种子。 |
-| `select_order_noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向收益最高的订单。 |
+| `min_rate` | double | `0.1` | 被移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.3` | 被移除订单数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `seed` | int | `37` | 选择订单的随机种子。 |
+| `noise_exponent` | double | `3.0` | 贪心指数 `p`，必须 `>= 1`；越大越偏向收益最高的订单。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
+
+**RuinRandomSegmentRemoval（ruin）** — 随机连续片段移除。
+
+按随机顺序逐条遍历车次，每条车次至多破坏一次：比较该车次的提货 node 数与卸货 node 数，取 node 数多的一侧，
+在该侧连续 node 中随机取起点 `[0, n-1]` 与长度 `[1, n-start]`，把片段内 node 上的订单整段移入待指派订单池。
+片段跨过目标移除量时仍整段移除，该车次处理完即停。
+
+SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提货侧与卸货侧 node 数相等时取卸货侧，
+该场景下片段即整条车次。
+
+`shaw_max_rate > 0` 时，片段内被移除的订单作为种子，再按空间/时间加权的
+Shaw 相近度从其余订单补选，补选数为当前已分配订单数的
+`[shaw_min_rate, shaw_max_rate]` 比例。
+
+| `params` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `min_rate` | double | `0.1` | 目标移除订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `max_rate` | double | `0.3` | 目标移除订单数的最大比例，区间 `[0, 1]`；必须 `>= min_rate`。 |
+| `max_ruin_load_count` | int | `5` | 本次最多破坏的车次数，必须 `>= 1`；达到上限即停。 |
+| `seed` | int | `37` | 抽取车次顺序、片段起点与长度的随机种子。 |
+| `shaw_min_rate` | double | `0.0` | Shaw 补选订单数占当前已分配订单数的最小比例，区间 `[0, 1]`。 |
+| `shaw_max_rate` | double | `0.0` | Shaw 补选订单数的最大比例，区间 `[0, 1]`；必须 `>= shaw_min_rate`，为 `0` 时不启用 Shaw 补选。 |
+| `shaw_noise_exponent` | double | `3.0` | Shaw 补选的贪心指数 `p`，必须 `>= 1`；越大越偏向与已选集合最相近的订单。 |
+| `shaw_spatial_weight` | double | `0.5` | Shaw 补选的空间项权重，必须 `>= 0`。 |
+| `shaw_time_weight` | double | `0.5` | Shaw 补选的时间项权重，必须 `>= 0`；启用补选时与空间项权重不可同时为 `0`。 |
 
 **RepairGreedy（repair）** — 贪心修复。
 
@@ -222,6 +279,18 @@ ruin_operator_params = {
 
 其中 `n` 为该 segment 的可行方案数，`c_1 ≤ ... ≤ c_n` 为按 `delta` 升序排列的候选方案。同层内选择 regret 最大的 segment，并落实其最优插入方案；当所有未指派 segment 都没有可行方案时，新建车次兜底。
 
+**RepairNoiseGreedy（repair）** — 相对噪声贪心修复。
+
+| `params` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `random_seed` | int | `37` | 抽取噪声值的随机种子。 |
+| `noise_strength` | double | `0.1` | 噪声强度，取值 `(0, 1]`；每个可行插入位置抽取 `[-noise_strength, noise_strength]` 内的噪声值。 |
+| `min_noise_scale` | double | `1.0` | 噪声幅度的绝对下限，与插入代价增量同量纲；`delta` 接近 0 时由它决定噪声幅度。 |
+
+每轮按 `噪声成本 = 代价增量 + 噪声值 × max(|代价增量|, min_noise_scale)` 为全部可行插入位置计算噪声成本，
+落实噪声成本最小者；噪声值每轮重新抽取，因此同样的修复矩阵在不同轮次（以及不同种子）下可能选择不同的插入顺序。
+当没有任何可行插入位置时，新建车次兜底。
+
 #### 错误处理
 
 - `ruin_operator_params` / `repair_operator_params` 中元素缺少`code`字段、或`code`不是已注册算子时，抛异常并中断脚本加载。
@@ -234,7 +303,7 @@ ruin_operator_params = {
 `alns` 支持在内层子迭代中可选地执行一次邻域搜索，用于在 repair 之后、SA 判定之前对候选解做局部改进。
 默认关闭：`alns({})` 不会执行邻域搜索，行为与未引入该功能时一致。
 
-其中，`local_search` 键缺失视为关闭。
+其中，`local_search` 键缺失视为关闭，键存在即开启。
 
 ```lua
 alns({
@@ -262,12 +331,12 @@ alns({
 
 邻域搜索（local search）在保持订单指派关系不变的前提下，对当前解做局部重排以降低目标值：只搬动、交换或反转已指派订单在车次内的顺序或所属车次，**不插入未指派订单、不改派车型、不增删车次**（v1 禁止把车次搬空）。搜索结束后用改进后的解**覆盖当前`workspace`**，方法无返回值。
 
-SPMD 装卸模式下「可移动单元」= 车次中的卸货（drop）节点：一个停靠点承载一个或多个同站点订单的卸货活动，同一订单的提货活动会随卸货单元一起搬迁。因此 relocate/or-opt 可理解为搬运一段连续订单，2-opt 为反转同一车次内一段连续订单，exchange 为交换两个订单（同车或跨车）。v1 只支持 SPMD，MPSD/MPMD 暂不支持。
+SPMD 装卸模式下「可移动单元」= 车次中的卸货（drop）节点：一个停靠点承载一个或多个同站点订单的卸货活动，同一订单的提货活动会随卸货单元一起搬迁。因此 relocate/or-opt 可理解为搬运一段连续订单，2-opt 为反转同一车次内一段连续订单，exchange 为交换两个订单（同车或跨车），2-opt* 为两条车次的尾部订单段互换（新 A = A 前缀 + B 尾部，新 B = B 前缀 + A 尾部）。v1 只支持 SPMD，MPSD/MPMD 暂不支持。
 
 #### 调用方式
 
 ```lua
--- 默认：6 个邻域实例（同车/跨车的 relocate、or-opt、exchange），跑到局部最优
+-- 默认：7 个邻域实例（同车/跨车的 relocate、or-opt、exchange，加跨车 2-opt*），跑到局部最优
 local_search({})
 
 -- 调整改进阈值、只启用部分邻域（同 code 不同 params 视为不同实例）
@@ -281,6 +350,7 @@ local_search({
     { code = "LsIntraRouteExchange" },                                                    -- 同车 exchange
     { code = "LsInterRouteExchange" },                                                    -- 跨车 exchange
     { code = "LsTwoOpt" },                                                                -- 2-opt
+    { code = "LsTwoOptStar" },                                                            -- 跨车 2-opt*
   },
 })
 ```
@@ -302,7 +372,7 @@ local_search({
 
 #### 算子配置
 
-`operators` 为数组，每个元素是`table`：必含`code`（算子编码字符串），可选`params`（`table`，算子私有参数，缺省时用算子内部默认值）。同一`code`可配置多组不同`params`，视为不同算子实例。`operators`缺省或为空数组时使用默认 7 个邻域实例：同车 relocate、同车 or-opt、同车 exchange、跨车 relocate、跨车 or-opt、跨车 exchange、2-opt。
+`operators` 为数组，每个元素是`table`：必含`code`（算子编码字符串），可选`params`（`table`，算子私有参数，缺省时用算子内部默认值）。同一`code`可配置多组不同`params`，视为不同算子实例。`operators`缺省或为空数组时使用默认 7 个邻域实例：同车 relocate、同车 or-opt、同车 exchange、跨车 relocate、跨车 or-opt、跨车 exchange、跨车 2-opt*。
 
 路线内部（intra-route）与跨路线（inter-route）是各自独立的`code`：前者只在同一车次内搬动，后者只在不同车次之间搬动，因此可以按需只启用其中一侧。
 
@@ -319,7 +389,9 @@ operators = {
 | `min_chain_len` | int | `1` | 最短搬运链长，必须>=1。 |
 | `max_chain_len` | int | `1` | 最长搬运链长，必须>=`min_chain_len`；`1`即 relocate，`2~3`即 or-opt。 |
 
-**LsIntraRouteExchange / LsInterRouteExchange（exchange）** — 交换两个可移动单元：同一条车次内的两个单元（intra）或不同车次的两个单元（inter）。没有可配置参数。v1 只交换单单元块，链式交换尚未实现。
+**LsIntraRouteExchange / LsInterRouteExchange（exchange）** 
+— 交换两个可移动单元：同一条车次内的两个单元（intra）或不同车次的两个单元（inter）。
+没有可配置参数。
 
 **LsTwoOpt（2-opt）** — 反转同一车次内一段连续可移动单元（SPMD 下为 drop 子序列）。
 
@@ -327,6 +399,15 @@ operators = {
 | --- | --- | --- | --- |
 | `min_span_len` | int | `2` | 最短反转长度，必须>=2。 |
 | `max_span_len` | int | `0` | 最长反转长度，`0`表示不限；非 0 时必须>=`min_span_len`。 |
+
+**LsTwoOptStar（2-opt\*，跨车尾部交换）** — 
+两条共享同一 PICK 站点的车次各取一段尾部连续可移动单元互换（新 A = A 的前缀 + B 的尾部，新 B = B 的前缀 + A 的尾部），
+是经典 2-opt\* 在 SPMD 车次上的形式。默认 `min_tail_len = 2`，与只交换单单元的 `LsInterRouteExchange` 拉开候选空间。
+
+| `params` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `min_tail_len` | int | `2` | 最短尾部段长，必须>=1；默认 2 避免与 exchange 的单单元交换同质。 |
+| `max_tail_len` | int | `0` | 最长尾部段长，`0`表示不限；非 0 时必须>=`min_tail_len`。 |
 
 #### 语义与保证
 
@@ -339,7 +420,10 @@ operators = {
 - 终止原因有三种：`no_improvement`（本 pass 产出了候选但没有改进 move）、`no_candidate`（所有算子都不再产候选）、`max_evaluated`（评估次数达到 `max_evaluated`）。
 - 候选在评估前过两层剪枝：
   1. **里程增量剪枝**：按受影响车次的停车点序列算出 move 生效后的里程变化，里程增加（增量 > 0）的候选直接丢弃；涉事车次当前不可行、或里程无法判定时保留候选交给评估阶段。
-  2. **KNN 结构剪枝**：move 执行后**新建的相邻停车点对**里，至少要有一对的订单构成 K 近邻边，否则直接丢弃。relocate 看（目标槽位前驱, 块首）与（块尾, 目标槽位后继），exchange 看两个块互换后各自的左右邻居，2-opt 看（段前, 段尾）与（段首, 段后）；一对相邻点都取不到时（例如只有单个停车点的车次）保留候选。
+  2. **KNN 结构剪枝**：move 执行后**新建的相邻停车点对**里，至少要有一对的订单构成 K 近邻边，否则直接丢弃。
+  relocate 看（目标槽位前驱, 块首）与（块尾, 目标槽位后继），
+  exchange 看两个块互换后各自的左右邻居（2-opt* 两段都在尾部，右侧没有邻居，只看左侧），
+  2-opt 看（段前, 段尾）与（段首, 段后）；一对相邻点都取不到时（例如只有单个停车点的车次）保留候选。
   
 - 里程剪枝阈值是 0，没有可调参数。它假设「里程增加不会带来目标值下降」，因此当硬约束惩罚或计费成本可能因里程增加而下降时，被剪掉的候选里可能含有真实改进；遇到这种情况可以关掉该层剪枝再对比。
 - 近邻图由搜索器持有：近邻数取 `knn_neighbor_count`，配成 `0` 时跳过 KNN 剪枝（只跑里程增量剪枝）。`local_search` 在调用时按当前解建图，同一次搜索的所有 pass 复用；`alns` 内嵌搜索在首次使用时建一次图，整个求解过程复用，不会每次局部搜索都重建（不同调用的 `knn_neighbor_count` 以首次建图时为准）。剪枝是启发式：它假设改进只来自相邻停靠点之间的行程缩短，因此被剪掉的候选可能含有非相邻方向的改进，k 越小剪得越狠、解质量换速度的取舍越明显。
@@ -356,5 +440,5 @@ local_search: obj 3402554.00 -> 3396398.00 (delta -6156.00), passes=3, generated
 #### 错误处理
 
 - 参数不是`table`、`operators`不是数组、`params`不是`table`、字段类型错误、或`code`不是已注册算子时，抛异常并中断脚本。
-- 算子参数取值非法（如`min_chain_len < 1`、`max_chain_len < min_chain_len`、`min_span_len < 2`）、`epsilon`为负/非有限数、或`improvement`不是`"first"`/`"best"`时抛异常。
+- 算子参数取值非法（如`min_chain_len < 1`、`max_chain_len < min_chain_len`、`min_span_len < 2`、`min_tail_len < 1`、`max_tail_len` 非 0 且小于 `min_tail_len`）、`epsilon`为负/非有限数、或`improvement`不是`"first"`/`"best"`时抛异常。
 - `workspace`中存在空车次或不可行车次、或当前装卸模式不是 SPMD 时抛异常并中断脚本（应先跑`construct_knn`等构造/修复方法）。

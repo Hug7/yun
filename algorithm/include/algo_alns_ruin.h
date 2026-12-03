@@ -12,6 +12,8 @@
 #include "pdm_context.h"
 #include "pdm_solution.h"
 
+class OrderRelationshipGraph;
+
 /**
  * @brief alns ruin算子编码
  */
@@ -19,6 +21,7 @@ enum class AlnsRuinOperatorCode {
   RuinRandomRemovalLoad,
   RuinRandomRemovalOrder,
   RuinWorstRemovalOrder,
+  RuinRandomSegmentRemoval,
 };
 
 class AlnsRuinLoadActivity {
@@ -51,8 +54,11 @@ class AlnsRuinOperator {
    */
   const SolverContext* context;
 
-  explicit AlnsRuinOperator(const AlnsRuinOperatorCode operator_code, const SolverContext* _context)
-      : code(std::string(magic_enum::enum_name(operator_code))), context(_context) {}
+  explicit AlnsRuinOperator(const AlnsRuinOperatorCode operator_code, const SolverContext* _context,
+                            const OrderRelationshipGraph* _order_relationship_graph = nullptr)
+      : code(std::string(magic_enum::enum_name(operator_code))),
+        context(_context),
+        order_relationship_graph(_order_relationship_graph) {}
 
   virtual ~AlnsRuinOperator() = default;
 
@@ -65,4 +71,11 @@ class AlnsRuinOperator {
   [[nodiscard]] virtual std::string format_parameters() const = 0;
 
   void call(Solution* sol);
+
+ protected:
+  /**
+   * @brief 订单关系图, 可为空
+   * @details 为空时 Shaw 补选的空间项按 0 处理
+   */
+  const OrderRelationshipGraph* order_relationship_graph;
 };

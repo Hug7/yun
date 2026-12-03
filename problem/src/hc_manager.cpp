@@ -5,6 +5,7 @@
 
 #include "hc_manager.h"
 
+#include <algorithm>
 #include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <stdexcept>
@@ -12,12 +13,40 @@
 #include <unordered_set>
 #include <vector>
 
+#include "bdm_dist_matrix.h"
+#include "bdm_vehicle_model.h"
 #include "hc_constraint_code.h"
 #include "hc_load_unload_policy.h"
 #include "hc_vehicle.h"
 #include "pdm_resource.h"
 #include "pdm_segment.h"
 #include "prob_policy.h"
+
+namespace {
+
+/**
+ * @brief 时间窗槽位预检取最短站间行驶时间用的矩阵集合
+ * @details 取全部车型的矩阵, 不参考车辆占用, 保证判据只依赖静态数据
+ */
+std::vector<const DistMatrix*> collect_dist_matrices(const Scenario* scenario) {
+  std::vector<const DistMatrix*> dist_matrices;
+  if (scenario == nullptr || scenario->vehicle_model_manager == nullptr) {
+    return dist_matrices;
+  }
+  dist_matrices.reserve(
+      static_cast<std::size_t>(scenario->vehicle_model_manager->vehicle_models.size()));
+  for (const VehicleModel* vehicle_model : scenario->vehicle_model_manager->vehicle_models) {
+    const DistMatrix* dist_matrix = vehicle_model->dist_matrix;
+    // 同一距离矩阵可能被多个车型共用; 重复只让最小值多算一次, 这里顺手去掉
+    if (dist_matrix != nullptr &&
+        std::ranges::find(dist_matrices, dist_matrix) == dist_matrices.end()) {
+      dist_matrices.push_back(dist_matrix);
+    }
+  }
+  return dist_matrices;
+}
+
+}  // namespace
 
 // ====== implement of HardConstraintManager ======
 HardConstraintManager::HardConstraintManager(const Scenario* scenario, const Parameter* parameter) {
@@ -26,7 +55,7 @@ HardConstraintManager::HardConstraintManager(const Scenario* scenario, const Par
   // 基础硬约束
   this->add_constr(new HcVehicleCapacity());
   this->add_constr(new HcAvailableVehicle());
-  this->add_constr(new HcTimeWindow());
+  this->add_constr(new HcTimeWindow(collect_dist_matrices(scenario)));
 
   // 参数配置硬约束
   if (parameter->load_unload_policy == LoadUnloadPolicyType::FILO) {
@@ -99,6 +128,29 @@ HcPrecheckVerdict HardConstraintManager::precheck(Load* load, const Segment* seg
   bool all_pass = true;
   for (const auto& constr : this->constrs) {
     const HcPrecheckVerdict verdict = constr->precheck(input);
+    if (verdict == HcPrecheckVerdict::kInfeasible) {
+      return HcPrecheckVerdict::kInfeasible;
+    }
+    if (verdict == HcPrecheckVerdict::kUnknown) {
+      all_pass = false;
+    }
+  }
+  return all_pass ? HcPrecheckVerdict::kPass : HcPrecheckVerdict::kUnknown;
+}
+
+HcPrecheckVerdict HardConstraintManager::precheck_slot(
+    const Load* load, const std::span<const Node* const> changed_nodes) const {
+  // 关闭预检或没有受影响节点时不做任何推断, 交回 eval; 槽位判定只看被改动节点的静态窗口,
+  // 不依赖 load 上一次求值的结论
+  if (!this->precheck_enabled || changed_nodes.empty()) {
+    return HcPrecheckVerdict::kUnknown;
+  }
+
+  const HcSlotPrecheckInput input{.load = load, .changed_nodes = changed_nodes};
+
+  bool all_pass = true;
+  for (const auto& constr : this->constrs) {
+    const HcPrecheckVerdict verdict = constr->precheck_slot(input);
     if (verdict == HcPrecheckVerdict::kInfeasible) {
       return HcPrecheckVerdict::kInfeasible;
     }

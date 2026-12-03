@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 
 #include "hc_constraint_code.h"
 #include "pdm_load.h"
@@ -56,6 +57,21 @@ struct HcPrecheckInput {
 };
 
 /**
+ * @brief 硬约束槽位预检输入
+ * @details 描述"某次插入动作已经落到 load 上"之后的状态, 用于与插入位置相关的约束。
+ */
+struct HcSlotPrecheckInput {
+  /**
+   * @brief 插入后的车次工作副本
+   */
+  const Load* load;
+  /**
+   * @brief 插入动作影响到的节点, 已去重; 调用方保证节点都在 load 的链上
+   */
+  std::span<const Node* const> changed_nodes;
+};
+
+/**
  * @brief 硬约束父类
  */
 class HardConstraint {
@@ -95,6 +111,16 @@ class HardConstraint {
    * 默认不实现预检: 子类覆盖本方法即开启该约束的预检。
    */
   [[nodiscard]] virtual HcPrecheckVerdict precheck(const HcPrecheckInput& input) const {
+    static_cast<void>(input);
+    return HcPrecheckVerdict::kUnknown;
+  }
+
+  /**
+   * @brief 槽位预检硬约束
+   * @details 与 precheck 同样只在能给出确定结论时返回 kInfeasible, 其余返回 kUnknown。
+   * 判据只用于剪枝, 返回 kUnknown 不代表可行。默认不实现。
+   */
+  [[nodiscard]] virtual HcPrecheckVerdict precheck_slot(const HcSlotPrecheckInput& input) const {
     static_cast<void>(input);
     return HcPrecheckVerdict::kUnknown;
   }

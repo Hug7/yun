@@ -1,7 +1,49 @@
 # 更新日志
 
 记录对外可见的变更；版本号格式与发布流程见
-[docs/versioning.md](docs/versioning.md)。
+[docs/engineering/versioning.md](docs/engineering/versioning.md)。
+
+## [Unreleased]
+
+## [0.5.0] - 2026-12-03
+
+### Added
+
+- 车辆资源最优分配，引入`lapjv`解决最优车型分配的指派问题。 (#77)
+- 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinRandomSegmentRemoval`
+  增加 Shaw 补选：算子自身选出的订单作为种子，再按空间/时间加权的 Shaw 相近度从其余订单补选，补选数由
+  `shaw_min_rate` / `shaw_max_rate` 比例控制；默认比例 `0` 时不启用。 (#76)
+- 新增 repair 算子 `RepairNoiseGreedy`（相对噪声贪心修复）：对 repair matrix 的全部可行插入位置
+  施加与自身代价成比例的随机噪声（`噪声成本 = 代价增量 + 噪声值 × max(|代价增量|, min_noise_scale)`），
+  每轮落实噪声成本最小者，使重复 repair 不再总是得到相同的插入顺序。该算子加入默认 repair 算子列表。 (#75)
+- `Parameter.yaml` 新增 `global_seed` 全局随机种子：未配置时保持原有行为；配置后用于 ALNS 的
+  `seed`，算子未单独配置种子时统一使用 `seed`。 (#71)
+- 在`AGENTS.md`中添加"代码注释"相关规范。 (#69)
+- 新增 "预校验剪枝原则" (`05_precheck_pruning.md`) adr。 (#67)
+- 新增 ruin 算子 `RuinRandomSegmentRemoval`（随机连续片段移除）：按随机顺序遍历车次，取提货/卸货
+  node 数较多的一侧，在该侧连续 node 中随机取起点与长度并整段移除片段内的订单，直到达到订单比例
+  目标或车次数上限。该算子加入默认 ruin 算子列表。
+- 新增槽位级时间窗预检：插入片段落到车次上后，`HcTimeWindow` 用被改动节点及其前后节点的窗口包络，
+  叠加作业时长与场景内全部车型距离矩阵上的最短站间行驶时间（静态数据，不参考车辆占用），判定服务顺序是否相容，判为不可行时直接回滚
+  该槽位。该预检受 `hard_constr_precheck` 控制，默认关闭。 (#73)
+
+### Changed
+
+- 所有`ruin`参数名长度简化，e.g. `select_order_min_rate` -> `min_rate`。 (#76)
+- 订单构造按 `label value` 分组改为逐轮拼装：同一提卸站点的 cargo order 先按 `label value` 取值集合
+  分桶、桶内按顺序贪心合并成可配送的基础分组（加入后没有车辆能配送就封存当前组另起一组，单条 cargo
+  order 自身不可配送时保留为单独一组），再按 `label_value_group` 列表顺序逐轮把命中的基础分组拼装成
+  order，拼不上的基础分组流向下一轮，最后剩下的不再做标签过滤再拼一轮；同一个 `label value` 可以
+  出现在多个分组中，未配置规则时整个桶按顺序合并。同时修正分组缺陷：不同提卸站点不再进入同一个
+  order、没有 `label value` 的订单不再被重复归组、子集判定改用升序索引。 (#42)
+- ALNS 策略参数 `default_random_seed` 改名为 `seed`。 (#71)
+- repair 改为一次性代价矩阵：行 = 待指派 segment、列 = 现有 load，每格只存 32 B 元数据，
+  取消逐候选深拷贝车次与全表重扫；候选按行维护有序视图，同种子下提交序列与目标值逐位不变。 (#63)
+- 车型占满即刷新受影响格，车型释放时按 watched_vehicles 位图定点重评估。 (#63)
+- 硬约束预检不再按车辆占用剪枝：`VehicleCapacity` 只判定静态容量，占用交由候选评估与
+  提交时的资源不变式处理。 (#63)
+- alns 当`repair`算子执行后判断 `temp solution`优于 best solution 时执行`local search`。 (#54)
+- 对`docs`文件夹下文件归类，归类新增文件项`architecture` `domain` `engineering` `guides` `reference`。
 
 ## [0.4.0] - 2026-11-23
 
@@ -33,11 +75,11 @@
   互斥按组内两两不可同车判定，不做跨组传递合并；可拼按“不同生效组不可同车”判定，
   未列出的取值自动归入默认组。约束在构造时预计算每个取值的不可拼位图，判定时与车次
   标签位图求交；新增不可行原因 1011–1016。参数说明见
-  [docs/parameter_reference.md](docs/parameter_reference.md)。(#47)
+  [docs/reference/parameter_reference.md](docs/reference/parameter_reference.md)。(#47)
 - 新增常规硬约束 `LabelValueMaxCount`（标签值种类数上限），支持 `Order` 与 `Location` 标签；
   Location 可用 `side` 选择 `Pick` / `Drop` / `Both`，`Both`（默认）按提货侧与卸货侧合并去重统计。
   新增不可行原因 1017–1020；同时移除未使用的 1007，原 1008–1017 前移一位为 1007–1016，保持编码连续。
-  参数说明见 [docs/parameter_reference.md](docs/parameter_reference.md)。 (#48)
+  参数说明见 [docs/reference/parameter_reference.md](docs/reference/parameter_reference.md)。 (#48)
 
 ### Changed
 

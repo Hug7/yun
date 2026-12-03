@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <vector>
+
+#include "bdm_dist_matrix.h"
 #include "hc_constraint.h"
 
 /**
@@ -62,7 +65,16 @@ class HcAvailableVehicle : public HardConstraint {
  */
 class HcTimeWindow : public HardConstraint {
  public:
-  HcTimeWindow() : HardConstraint(HardConstrCode::TimeWindow, 0, true, true) {};
+  /**
+   * @brief 全部车型的距离矩阵
+   * @details 站间行驶时间取这些矩阵上的最小值, 与车辆占用状态无关; 为空时只比较窗口
+   */
+  const std::vector<const DistMatrix*> dist_matrices;
+
+  explicit HcTimeWindow(const std::vector<const DistMatrix*>& dist_matrices)
+      : HardConstraint(HardConstrCode::TimeWindow, 0, true, true), dist_matrices(dist_matrices) {};
 
   HardConstrScore::UPtr eval(Load* load) override;
+
+  [[nodiscard]] HcPrecheckVerdict precheck_slot(const HcSlotPrecheckInput& input) const override;
 };

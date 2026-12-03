@@ -117,5 +117,5 @@ docker run --rm --platform linux/arm64 \
 - Windows 暂不支持 ASan；CI 的 ASan 只覆盖 macOS 与 Linux x86_64/arm64。
 - Windows ARM64 为实验性支持：CI 已通过，但 `windows-11-arm` 仍是 public preview，job 暂保留 `continue-on-error`，不阻断合并。
 - 不支持 32 位 Windows。
-- 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 消费方仅支持 clang-cl（不支持 MSVC）。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](sdk_guide.md)。
+- 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 消费方仅支持 clang-cl（不支持 MSVC）。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](../guides/sdk_guide.md)。
 - Windows 仅支持 clang-cl，不支持 MinGW GCC。

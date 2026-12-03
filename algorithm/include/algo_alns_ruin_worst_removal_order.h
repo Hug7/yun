@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "algo_alns_ruin.h"
+#include "algo_alns_ruin_shaw_removal.h"
+#include "c_constant.h"
 #include "c_random_utils.h"
 
 /**
@@ -33,20 +35,24 @@ struct AlnsRuinWorstRemovalOrderParam {
   /**
    * @brief 随机种子
    */
-  int select_order_random_seed{37};
+  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
   /**
    * @brief 选择订单数的最小比例
    */
-  double select_order_min_rate{0.1};
+  double min_rate{0.1};
   /**
    * @brief 选择订单数的最大比例
    */
-  double select_order_max_rate{0.3};
+  double max_rate{0.3};
   /**
    * @brief 贪心指数 p
    * @details 1 表示均匀随机, 越大越集中在收益最高的订单上
    */
-  double select_order_noise_exponent{3.0};
+  double noise_exponent{3.0};
+  /**
+   * @brief Shaw 补选参数
+   */
+  AlnsRuinShawRemovalParam shaw;
 };
 
 /**
@@ -63,8 +69,8 @@ class AlnsRuinWorstRemovalOrder : public AlnsRuinOperator {
    * @brief 随机数
    */
   RandomUtils::UPtr select_order_random;
-
   explicit AlnsRuinWorstRemovalOrder(const SolverContext* _context,
+                                     const OrderRelationshipGraph* _order_relationship_graph,
                                      const AlnsRuinWorstRemovalOrderParam& _parameter);
 
   [[nodiscard]] std::string format_parameters() const override;

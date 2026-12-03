@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 cmake_policy(SET CMP0091 NEW)
 
-# ── 版本：根目录 VERSION（见 docs/versioning.md）────────
+# ── 版本：根目录 VERSION（见 docs/engineering/versioning.md）────────
 file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/VERSION" YUN_VERSION LIMIT_COUNT 1)
 string(STRIP "${YUN_VERSION}" YUN_VERSION)
 if(NOT YUN_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")

@@ -43,7 +43,7 @@ TEST_F(StraAlnsConfigTest, EmptyConfigKeepsGlobalDefaultsAndEmptyOperatorLists) 
   ASSERT_NE(config.parameter, nullptr);
   const AlnsParameter default_parameter;
   EXPECT_EQ(config.parameter->max_iter, default_parameter.max_iter);
-  EXPECT_EQ(config.parameter->default_random_seed, default_parameter.default_random_seed);
+  EXPECT_EQ(config.parameter->seed, default_parameter.seed);
   EXPECT_TRUE(config.ruin_operator_params.empty());
   EXPECT_TRUE(config.repair_operator_params.empty());
 }
@@ -55,18 +55,41 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
         {
           code = "RuinRandomRemovalLoad",
           params = {
-            select_load_random_seed = 7,
-            select_load_min_rate = 0.2,
-            select_load_max_rate = 0.5,
+            seed = 7,
+            min_rate = 0.2,
+            max_rate = 0.5,
+            shaw_min_rate = 0.05,
+            shaw_max_rate = 0.15,
           },
         },
         {
           code = "RuinRandomRemovalOrder",
-          params = { select_order_min_rate = 0.3 },
+          params = {
+            min_rate = 0.3,
+            shaw_min_rate = 0.05,
+            shaw_max_rate = 0.2,
+            shaw_noise_exponent = 2.0,
+            shaw_spatial_weight = 0.6,
+            shaw_time_weight = 0.4,
+          },
         },
         {
           code = "RuinWorstRemovalOrder",
-          params = { select_order_noise_exponent = 2.5 },
+          params = {
+            noise_exponent = 2.5,
+            shaw_min_rate = 0.01,
+            shaw_max_rate = 0.1,
+            shaw_noise_exponent = 4.0,
+          },
+        },
+        {
+          code = "RuinRandomSegmentRemoval",
+          params = {
+            min_rate = 0.15,
+            max_ruin_load_count = 4,
+            shaw_min_rate = 0.02,
+            shaw_max_rate = 0.06,
+          },
         },
       },
     }
@@ -75,24 +98,48 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
 
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
-  ASSERT_EQ(config.ruin_operator_params.size(), 3U);
+  ASSERT_EQ(config.ruin_operator_params.size(), 4U);
 
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.select_load_random_seed, 7);
-  EXPECT_DOUBLE_EQ(load_param.select_load_min_rate, 0.2);
-  EXPECT_DOUBLE_EQ(load_param.select_load_max_rate, 0.5);
+  EXPECT_EQ(load_param.seed, 7);
+  EXPECT_DOUBLE_EQ(load_param.min_rate, 0.2);
+  EXPECT_DOUBLE_EQ(load_param.max_rate, 0.5);
+  EXPECT_DOUBLE_EQ(load_param.shaw.min_rate, 0.05);
+  EXPECT_DOUBLE_EQ(load_param.shaw.max_rate, 0.15);
 
   // 未显式配置的字段保持结构体默认值
   const AlnsRuinRandomRemovalOrderParam default_order_param{};
   const auto& order_param =
       std::get<AlnsRuinRandomRemovalOrderParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(order_param.select_order_random_seed, default_order_param.select_order_random_seed);
-  EXPECT_DOUBLE_EQ(order_param.select_order_min_rate, 0.3);
-  EXPECT_DOUBLE_EQ(order_param.select_order_max_rate, default_order_param.select_order_max_rate);
+  EXPECT_EQ(order_param.seed, default_order_param.seed);
+  EXPECT_DOUBLE_EQ(order_param.min_rate, 0.3);
+  EXPECT_DOUBLE_EQ(order_param.max_rate, default_order_param.max_rate);
+  EXPECT_DOUBLE_EQ(order_param.shaw.min_rate, 0.05);
+  EXPECT_DOUBLE_EQ(order_param.shaw.max_rate, 0.2);
+  EXPECT_DOUBLE_EQ(order_param.shaw.noise_exponent, 2.0);
+  EXPECT_DOUBLE_EQ(order_param.shaw.spatial_weight, 0.6);
+  EXPECT_DOUBLE_EQ(order_param.shaw.time_weight, 0.4);
 
   const auto& worst_param =
       std::get<AlnsRuinWorstRemovalOrderParam>(config.ruin_operator_params[2]);
-  EXPECT_DOUBLE_EQ(worst_param.select_order_noise_exponent, 2.5);
+  EXPECT_DOUBLE_EQ(worst_param.noise_exponent, 2.5);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.min_rate, 0.01);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.max_rate, 0.1);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.noise_exponent, 4.0);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.spatial_weight,
+                   AlnsRuinWorstRemovalOrderParam{}.shaw.spatial_weight);
+  EXPECT_DOUBLE_EQ(worst_param.shaw.time_weight, AlnsRuinWorstRemovalOrderParam{}.shaw.time_weight);
+
+  const AlnsRuinRandomSegmentRemovalParam default_segment_param{};
+  const auto& segment_param =
+      std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[3]);
+  EXPECT_EQ(segment_param.seed, default_segment_param.seed);
+  EXPECT_DOUBLE_EQ(segment_param.min_rate, 0.15);
+  EXPECT_DOUBLE_EQ(segment_param.max_rate, default_segment_param.max_rate);
+  EXPECT_EQ(segment_param.max_ruin_load_count, 4);
+  EXPECT_DOUBLE_EQ(segment_param.shaw.min_rate, 0.02);
+  EXPECT_DOUBLE_EQ(segment_param.shaw.max_rate, 0.06);
+  EXPECT_DOUBLE_EQ(segment_param.shaw.noise_exponent, default_segment_param.shaw.noise_exponent);
 }
 
 TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
@@ -101,6 +148,7 @@ TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
       repair_operator_params = {
         { code = "RepairGreedy", params = { random_seed = 11, top_rate = 0.5 } },
         { code = "RepairRegretK", params = { regret_k = 4 } },
+        { code = "RepairNoiseGreedy", params = { random_seed = 5, noise_strength = 0.3, min_noise_scale = 2.0 } },
       },
     }
   )");
@@ -108,20 +156,25 @@ TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
 
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
-  ASSERT_EQ(config.repair_operator_params.size(), 2U);
+  ASSERT_EQ(config.repair_operator_params.size(), 3U);
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, 11);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, 0.5);
 
   const auto& regret_param = std::get<AlnsRepairRegretKParam>(config.repair_operator_params[1]);
   EXPECT_EQ(regret_param.regret_k, 4);
+
+  const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[2]);
+  EXPECT_EQ(noise_param.random_seed, 5);
+  EXPECT_DOUBLE_EQ(noise_param.noise_strength, 0.3);
+  EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, 2.0);
 }
 
 TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
   this->lua.script(R"(
     cfg = {
       ruin_operator_params = { { code = "RuinRandomRemovalLoad" } },
-      repair_operator_params = { { code = "RepairGreedy" } },
+      repair_operator_params = { { code = "RepairGreedy" }, { code = "RepairNoiseGreedy" } },
     }
   )");
   const sol::table cfg = this->lua["cfg"];
@@ -129,18 +182,24 @@ TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
   const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
 
   ASSERT_EQ(config.ruin_operator_params.size(), 1U);
-  ASSERT_EQ(config.repair_operator_params.size(), 1U);
+  ASSERT_EQ(config.repair_operator_params.size(), 2U);
 
   const AlnsRuinRandomRemovalLoadParam default_load_param{};
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.select_load_random_seed, default_load_param.select_load_random_seed);
-  EXPECT_DOUBLE_EQ(load_param.select_load_min_rate, default_load_param.select_load_min_rate);
-  EXPECT_DOUBLE_EQ(load_param.select_load_max_rate, default_load_param.select_load_max_rate);
+  EXPECT_EQ(load_param.seed, default_load_param.seed);
+  EXPECT_DOUBLE_EQ(load_param.min_rate, default_load_param.min_rate);
+  EXPECT_DOUBLE_EQ(load_param.max_rate, default_load_param.max_rate);
 
   const AlnsRepairGreedyParam default_greedy_param{};
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
   EXPECT_EQ(greedy_param.random_seed, default_greedy_param.random_seed);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, default_greedy_param.top_rate);
+
+  const AlnsRepairNoiseGreedyParam default_noise_param{};
+  const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[1]);
+  EXPECT_EQ(noise_param.random_seed, default_noise_param.random_seed);
+  EXPECT_DOUBLE_EQ(noise_param.noise_strength, default_noise_param.noise_strength);
+  EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, default_noise_param.min_noise_scale);
 }
 
 TEST_F(StraAlnsConfigTest, MissingOperatorCodeThrows) {
@@ -188,33 +247,9 @@ TEST_F(StraAlnsConfigTest, MissingLocalSearchConfigLeavesLocalSearchDisabled) {
   EXPECT_FALSE(config.local_search.has_value());
 }
 
-TEST_F(StraAlnsConfigTest, DisabledLocalSearchConfigEqualsMissing) {
+TEST_F(StraAlnsConfigTest, EmptyLocalSearchTableEnablesWithDefaults) {
   this->lua.script(R"(
-    cfg = { local_search = { enabled = false } }
-  )");
-  const sol::table disabled_cfg = this->lua["cfg"];
-  const AlnsStrategyConfig disabled_config = parse_alns_strategy_config(disabled_cfg, this->logger);
-  EXPECT_FALSE(disabled_config.local_search.has_value());
-
-  const sol::table missing_cfg = this->lua.create_table();
-  const AlnsStrategyConfig missing_config = parse_alns_strategy_config(missing_cfg, this->logger);
-  EXPECT_FALSE(missing_config.local_search.has_value());
-}
-
-TEST_F(StraAlnsConfigTest, LocalSearchWithoutEnabledFlagDefaultsToOff) {
-  this->lua.script(R"(
-    cfg = { local_search = { epsilon = 1e-6 } }
-  )");
-  const sol::table cfg = this->lua["cfg"];
-
-  const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
-
-  EXPECT_FALSE(config.local_search.has_value());
-}
-
-TEST_F(StraAlnsConfigTest, EnabledLocalSearchUsesDefaultParameter) {
-  this->lua.script(R"(
-    cfg = { local_search = { enabled = true } }
+    cfg = { local_search = {} }
   )");
   const sol::table cfg = this->lua["cfg"];
 
@@ -227,11 +262,10 @@ TEST_F(StraAlnsConfigTest, EnabledLocalSearchUsesDefaultParameter) {
   EXPECT_TRUE(config.local_search->operators.empty());
 }
 
-TEST_F(StraAlnsConfigTest, EnabledLocalSearchOverridesParameter) {
+TEST_F(StraAlnsConfigTest, LocalSearchSubtableIsPassedThrough) {
   this->lua.script(R"(
     cfg = {
       local_search = {
-        enabled = true,
         epsilon = 1e-6,
         improvement = "first",
         operators = { { code = "LsTwoOpt", params = { min_span_len = 3 } } },
@@ -247,18 +281,26 @@ TEST_F(StraAlnsConfigTest, EnabledLocalSearchOverridesParameter) {
   EXPECT_EQ(config.local_search->parameter.improvement, LsImprovement::First);
   ASSERT_EQ(config.local_search->operators.size(), 1U);
   ASSERT_TRUE(std::holds_alternative<LsTwoOptParam>(config.local_search->operators[0]));
-  const auto& two_opt = std::get<LsTwoOptParam>(config.local_search->operators[0]);
-  EXPECT_EQ(two_opt.min_span_len, 3);
+  EXPECT_EQ(std::get<LsTwoOptParam>(config.local_search->operators[0]).min_span_len, 3);
 }
 
 TEST_F(StraAlnsConfigTest, InvalidLocalSearchConfigIsDisabledWithoutThrowing) {
+  // 内层解析失败只禁用, 不影响 alns 本身
   this->lua.script(R"(
-    cfg = { local_search = { enabled = true, operators = { { code = "LsNotExist" } } } }
+    cfg = { local_search = { operators = { { code = "LsNotExist" } } } }
   )");
-  const sol::table cfg = this->lua["cfg"];
-
+  const sol::table unknown_code_cfg = this->lua["cfg"];
   EXPECT_NO_THROW({
-    const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
+    const AlnsStrategyConfig config = parse_alns_strategy_config(unknown_code_cfg, this->logger);
+    EXPECT_FALSE(config.local_search.has_value());
+  });
+
+  this->lua.script(R"(
+    cfg = { local_search = 1 }
+  )");
+  const sol::table non_table_cfg = this->lua["cfg"];
+  EXPECT_NO_THROW({
+    const AlnsStrategyConfig config = parse_alns_strategy_config(non_table_cfg, this->logger);
     EXPECT_FALSE(config.local_search.has_value());
   });
 }

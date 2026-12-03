@@ -3,7 +3,7 @@
 
 版本真源是仓库根目录的 ``VERSION``（单行 ``X.Y.Z``）。CMake、SDK 构建脚本、
 release workflow 与 ``conanfile.py`` 都在运行时读取它，仓库里没有第二份版本号。
-规则与发布流程见 ``docs/versioning.md``。
+规则与发布流程见 ``docs/engineering/versioning.md``。
 
 用法::
 
@@ -51,7 +51,7 @@ DOC_HARDCODE_RULES = (
 CHANGELOG_TEMPLATE = """# 更新日志
 
 记录对外可见的变更；版本号格式与发布流程见
-[docs/versioning.md](docs/versioning.md)。
+[docs/engineering/versioning.md](docs/engineering/versioning.md)。
 
 ## [Unreleased]
 """

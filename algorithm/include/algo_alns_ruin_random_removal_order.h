@@ -6,6 +6,8 @@
 #pragma once
 
 #include "algo_alns_ruin.h"
+#include "algo_alns_ruin_shaw_removal.h"
+#include "c_constant.h"
 #include "c_random_utils.h"
 
 /**
@@ -15,15 +17,19 @@ struct AlnsRuinRandomRemovalOrderParam {
   /**
    * @brief 随机种子
    */
-  int select_order_random_seed{37};
+  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
   /**
    * @brief 选择order数的最小比例
    */
-  double select_order_min_rate{0.1};
+  double min_rate{0.1};
   /**
    * @brief 选择order数的最大比例
    */
-  double select_order_max_rate{0.4};
+  double max_rate{0.4};
+  /**
+   * @brief Shaw 补选参数
+   */
+  AlnsRuinShawRemovalParam shaw;
 };
 
 /**
@@ -39,8 +45,8 @@ class AlnsRuinRandomRemovalOrder : public AlnsRuinOperator {
    * @brief 随机数
    */
   RandomUtils::UPtr select_order_random;
-
   explicit AlnsRuinRandomRemovalOrder(const SolverContext* _context,
+                                      const OrderRelationshipGraph* _order_relationship_graph,
                                       const AlnsRuinRandomRemovalOrderParam& _parameter);
 
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> execute(Solution* sol) override;

@@ -1,1 +1,3 @@
 common/include/c_rapidcsv.h
+common/include/lapjv_lap.h
+common/include/lapjv_cpu_id.h

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "algo_alns_repair_greedy.h"
+#include "algo_alns_repair_noise_greedy.h"
 #include "algo_alns_repair_regret_k.h"
 #include "algo_alns_ruin_random_removal_load.h"
 #include "algo_alns_ruin_random_removal_order.h"
@@ -265,27 +266,33 @@ std::string AlnsOperatorManager::format_statistics() const {
 namespace {
 /**
  * @brief 默认的 ruin 算子参数
+ * @param default_seed ALNS 默认随机种子, 默认算子未单独配置种子, 统一使用该值
  * @details 元素顺序即默认注册顺序, 保证求解前打印与轮盘下标稳定
  */
-const std::vector<AlnsRuinOperatorParam>& default_ruin_operator_params() {
-  static const std::vector<AlnsRuinOperatorParam> operator_params{
-      AlnsRuinRandomRemovalLoadParam{},
-      AlnsRuinRandomRemovalOrderParam{},
-      AlnsRuinWorstRemovalOrderParam{},
-  };
-  return operator_params;
+std::vector<AlnsRuinOperatorParam> default_ruin_operator_params(int default_seed) {
+  AlnsRuinRandomRemovalLoadParam load_param;
+  AlnsRuinRandomRemovalOrderParam order_param;
+  AlnsRuinWorstRemovalOrderParam worst_param;
+  AlnsRuinRandomSegmentRemovalParam random_segment_param;
+  load_param.seed = default_seed;
+  order_param.seed = default_seed;
+  worst_param.seed = default_seed;
+  random_segment_param.seed = default_seed;
+  return {load_param, order_param, worst_param, random_segment_param};
 }
 
 /**
  * @brief 默认的 repair 算子参数
+ * @param default_seed ALNS 默认随机种子, 默认算子未单独配置种子, 统一使用该值
  * @details 元素顺序即默认注册顺序, 保证求解前打印与轮盘下标稳定
  */
-const std::vector<AlnsRepairOperatorParam>& default_repair_operator_params() {
-  static const std::vector<AlnsRepairOperatorParam> operator_params{
-      AlnsRepairGreedyParam{},
-      AlnsRepairRegretKParam{},
-  };
-  return operator_params;
+std::vector<AlnsRepairOperatorParam> default_repair_operator_params(int default_seed) {
+  AlnsRepairGreedyParam greedy_param;
+  AlnsRepairRegretKParam regret_k_param;
+  AlnsRepairNoiseGreedyParam noise_greedy_param;
+  greedy_param.random_seed = default_seed;
+  noise_greedy_param.random_seed = default_seed;
+  return {greedy_param, regret_k_param, noise_greedy_param};
 }
 
 /**
@@ -293,20 +300,26 @@ const std::vector<AlnsRepairOperatorParam>& default_repair_operator_params() {
  * @param alns_operator_manager alns算子管理器
  * @param operator_param ruin算子参数
  * @param context solver上下文
+ * @param order_relationship_graph 订单关系图, 可为空
  */
 void create_ruin_operator(AlnsOperatorManager* alns_operator_manager,
-                          const AlnsRuinOperatorParam& operator_param,
-                          const SolverContext* context) {
+                          const AlnsRuinOperatorParam& operator_param, const SolverContext* context,
+                          const OrderRelationshipGraph* order_relationship_graph) {
   std::visit(
-      [alns_operator_manager, context]<typename Param>(const Param& param) {
+      [alns_operator_manager, context,
+       order_relationship_graph]<typename Param>(const Param& param) {
         if constexpr (std::is_same_v<Param, AlnsRuinRandomRemovalLoadParam>) {
-          alns_operator_manager->add_ruin_operator(new AlnsRuinRandomRemovalLoad(context, param));
+          alns_operator_manager->add_ruin_operator(
+              new AlnsRuinRandomRemovalLoad(context, order_relationship_graph, param));
         } else if constexpr (std::is_same_v<Param, AlnsRuinRandomRemovalOrderParam>) {
-          alns_operator_manager->add_ruin_operator(new AlnsRuinRandomRemovalOrder(context, param));
+          alns_operator_manager->add_ruin_operator(
+              new AlnsRuinRandomRemovalOrder(context, order_relationship_graph, param));
+        } else if constexpr (std::is_same_v<Param, AlnsRuinWorstRemovalOrderParam>) {
+          alns_operator_manager->add_ruin_operator(
+              new AlnsRuinWorstRemovalOrder(context, order_relationship_graph, param));
         } else {
-          static_assert(std::is_same_v<Param, AlnsRuinWorstRemovalOrderParam>,
-                        "unhandled AlnsRuinOperatorParam alternative");
-          alns_operator_manager->add_ruin_operator(new AlnsRuinWorstRemovalOrder(context, param));
+          alns_operator_manager->add_ruin_operator(
+              new AlnsRuinRandomSegmentRemoval(context, order_relationship_graph, param));
         }
       },
       operator_param);
@@ -327,11 +340,14 @@ void create_repair_operator(AlnsOperatorManager* alns_operator_manager,
         if constexpr (std::is_same_v<Param, AlnsRepairGreedyParam>) {
           alns_operator_manager->add_repair_operator(
               new AlnsRepairGreedy(context, parallel_executor, param));
-        } else {
-          static_assert(std::is_same_v<Param, AlnsRepairRegretKParam>,
-                        "unhandled AlnsRepairOperatorParam alternative");
+        } else if constexpr (std::is_same_v<Param, AlnsRepairRegretKParam>) {
           alns_operator_manager->add_repair_operator(
               new AlnsRepairRegretK(context, parallel_executor, param));
+        } else if constexpr (std::is_same_v<Param, AlnsRepairNoiseGreedyParam>) {
+          alns_operator_manager->add_repair_operator(
+              new AlnsRepairNoiseGreedy(context, parallel_executor, param));
+        } else {
+          throw std::invalid_argument("invalid AlnsRepairOperatorParam");
         }
       },
       operator_param);
@@ -342,17 +358,23 @@ std::unique_ptr<AlnsOperatorManager> create_alns_operator(
     const std::vector<AlnsRuinOperatorParam>& ruin_operator_params,
     const std::vector<AlnsRepairOperatorParam>& repair_operator_params,
     const AlnsParameter* alns_parameter, const SolverContext* context,
-    ParallelExecutor* parallel_executor) {
+    ParallelExecutor* parallel_executor, const OrderRelationshipGraph* order_relationship_graph) {
   auto alns_operator_manager = std::make_unique<AlnsOperatorManager>(alns_parameter);
+  const int default_seed = alns_parameter->seed;
   // 创建ruin算子, 为空时使用默认算子
+  const std::vector<AlnsRuinOperatorParam> default_ruin_params =
+      default_ruin_operator_params(default_seed);
   const auto& ruin_params =
-      ruin_operator_params.empty() ? default_ruin_operator_params() : ruin_operator_params;
+      ruin_operator_params.empty() ? default_ruin_params : ruin_operator_params;
   for (const auto& operator_param : ruin_params) {
-    create_ruin_operator(alns_operator_manager.get(), operator_param, context);
+    create_ruin_operator(alns_operator_manager.get(), operator_param, context,
+                         order_relationship_graph);
   }
   // 创建repair算子, 为空时使用默认算子
+  const std::vector<AlnsRepairOperatorParam> default_repair_params =
+      default_repair_operator_params(default_seed);
   const auto& repair_params =
-      repair_operator_params.empty() ? default_repair_operator_params() : repair_operator_params;
+      repair_operator_params.empty() ? default_repair_params : repair_operator_params;
   for (const auto& operator_param : repair_params) {
     create_repair_operator(alns_operator_manager.get(), operator_param, context, parallel_executor);
   }

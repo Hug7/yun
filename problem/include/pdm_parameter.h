@@ -9,8 +9,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
-#include <unordered_set>
+#include <vector>
 
 #include "bdm_label.h"
 #include "bdm_time_window.h"
@@ -68,10 +69,11 @@ class CargoOrderGroupRule {
   int label_ind4labelset;
   /**
    * @brief 执行group动作的参考分组
-   * @details 为空时按照`label value`种类分组，不在分组内的`label value`的cargo order也按照`label
-   * value`种类分组
+   * @details 外层是分组列表，顺序即拼装轮次；内层是分组内`label value`的索引，升序、无重复，
+   * 供子集判定使用。同一个`label value`可以出现在多个分组中；不被任何分组命中的cargo order
+   * 在最后一轮不再做标签过滤地拼装
    */
-  std::vector<std::unordered_set<int>> label_value_ind_groups;
+  std::vector<std::vector<int>> label_value_ind_groups;
 
   explicit CargoOrderGroupRule(const Labelset* order_labelset)
       : order_labelset{order_labelset},
@@ -105,6 +107,11 @@ class Parameter {
    * @brief 策略文件名
    */
   std::string strategy_file_name{"Strategy.lua"};
+  /**
+   * @brief 全局随机种子
+   * @details 未配置时为空, 各模块使用各自的默认种子; 配置后作为未显式设置种子的模块的默认值
+   */
+  std::optional<int> global_seed{std::nullopt};
   /**
    * @brief 提货和卸货站点的模式
    */
@@ -142,6 +149,11 @@ class Parameter {
   void parse_plan_datetime_range(const YamlNode& param_node);
 
   void parse_strategy_file_name(const YamlNode& param_node);
+
+  /**
+   * @brief 解析全局随机种子
+   */
+  void parse_global_seed(const YamlNode& param_node);
 
   void parse_pick_drop_pattern(const YamlNode& param_node);
 

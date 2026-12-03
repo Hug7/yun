@@ -69,9 +69,9 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
    * Lua 侧配置示例：
    * ruin_operator_params = {
    *   { code = "RuinRandomRemovalLoad",
-   *     params = { select_load_min_rate = 0.1, select_load_max_rate = 0.3 } },
+   *     params = { min_rate = 0.1, max_rate = 0.3 } },
    *   { code = "RuinRandomRemovalLoad",
-   *     params = { select_load_min_rate = 0.4, select_load_max_rate = 0.6 } },
+   *     params = { min_rate = 0.4, max_rate = 0.6 } },
    * -- 同算子不同参数 { code = "RuinRandomRemovalLoad" }  -- params
    * 可缺省，算子内部用默认值
    * }
@@ -80,13 +80,15 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
     // 统计alns函数计时
     auto alns_func_timing = std::make_unique<FuncTiming>(StrategyKey::ALNS);
     // lua 参数一次性转换成结构化参数
-    const auto alns_config = parse_alns_strategy_config(cfg, workspace->context->logger);
+    const auto alns_config = parse_alns_strategy_config(cfg, workspace->context->logger,
+                                                        workspace->context->parameter->global_seed);
     // 获取执行器
     const auto parallel_executor = this->get_parallel_executor(alns_config.parameter->worker_count);
     // 创建alns算子
     const auto operator_manager =
         create_alns_operator(alns_config.ruin_operator_params, alns_config.repair_operator_params,
-                             alns_config.parameter.get(), workspace->context, parallel_executor);
+                             alns_config.parameter.get(), workspace->context, parallel_executor,
+                             workspace->order_relationship_graph.get());
     // 构建alns model, 内嵌 local search 配置默认为空(关闭)
     const auto alns_model = std::make_unique<AlnsModel>(
         workspace, alns_config.parameter.get(), operator_manager.get(), alns_config.local_search);

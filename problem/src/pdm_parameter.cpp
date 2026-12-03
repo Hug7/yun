@@ -5,10 +5,11 @@
 
 #include "pdm_parameter.h"
 
+#include <algorithm>
 #include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <stdexcept>
-#include <unordered_set>
+#include <utility>
 
 #include "bdm_time_window.h"
 #include "c_time_utils.h"
@@ -19,6 +20,7 @@ constexpr char PARAMETER_FILE_NAME[] = "Parameter.yaml";  // 参数文件名
 constexpr char KEY_START_TIME[] = "start_time";
 constexpr char KEY_END_TIME[] = "end_time";
 constexpr char KEY_STRATEGY_FILE[] = "strategy_file";
+constexpr char KEY_GLOBAL_SEED[] = "global_seed";
 constexpr char KEY_PICK_DROP_PATTERN[] = "pick_drop_pattern";
 constexpr char KEY_LOAD_UNLOAD_POLICY[] = "load_unload_policy";
 constexpr char KEY_CARGO_ORDER_GROUP_RULE[] = "cargo_order_group_rule";
@@ -62,26 +64,23 @@ void CargoOrderGroupRule::set_rule(
   if (label_value_groups.empty()) {
     return;
   }
-  // 校验 label value 是否存在
-  std::unordered_set<std::string> label_value_set;  // 标签值的集合
+  // 校验 label value 是否存在，并收集分组内 label value 的索引
   for (const auto& label_value_codes : label_value_groups) {
-    std::unordered_set<int> label_value_indices;
+    std::vector<int> label_value_indices;
+    label_value_indices.reserve(label_value_codes.size());
     for (const auto& label_value_code : label_value_codes) {
-      // 校验是否存在重复的标签值
-      if (label_value_set.contains(label_value_code)) {
-        throw std::runtime_error(std::format(
-            "CargoOrderGroupRule: label value code {} is repetitive", label_value_code));
-      }
-      label_value_set.insert(label_value_code);
-      LabelValue* label_value = this->label->get_label_value(label_value_code);
+      const LabelValue* label_value = this->label->get_label_value(label_value_code);
       if (label_value == nullptr) {
         throw std::runtime_error(
             std::format("CargoOrderGroupRule: label code {} not contains label value code {}",
                         label_code, label_value_code));
       }
-      label_value_indices.insert(label_value->ind);
+      label_value_indices.push_back(label_value->ind);
     }
-    this->label_value_ind_groups.push_back(label_value_indices);
+    std::ranges::sort(label_value_indices);
+    label_value_indices.erase(std::ranges::unique(label_value_indices).begin(),
+                              label_value_indices.end());
+    this->label_value_ind_groups.push_back(std::move(label_value_indices));
   }
 }
 
@@ -104,6 +103,18 @@ void Parameter::parse_plan_datetime_range(const YamlNode& param_node) {
 void Parameter::parse_strategy_file_name(const YamlNode& param_node) {
   if (param_node.contains_key(KEY_STRATEGY_FILE)) {
     this->strategy_file_name = param_node.parse_string(KEY_STRATEGY_FILE);
+  }
+}
+
+void Parameter::parse_global_seed(const YamlNode& param_node) {
+  if (!param_node.contains_key(KEY_GLOBAL_SEED)) {
+    return;
+  }
+  const auto node = param_node.get_node(KEY_GLOBAL_SEED);
+  try {
+    this->global_seed = node.as<int>();
+  } catch (const YAML::Exception&) {
+    fail(KEY_GLOBAL_SEED, "数据类型不符合预期`int`", this->logger);
   }
 }
 
@@ -182,6 +193,7 @@ Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
   // 解析参数
   parameter->parse_plan_datetime_range(param_node);
   parameter->parse_strategy_file_name(param_node);
+  parameter->parse_global_seed(param_node);
   parameter->parse_pick_drop_pattern(param_node);
   parameter->parse_load_unload_policy(param_node);
   parameter->parse_cargo_order_group_rule(param_node, scenario->label_manager->order_labelset);

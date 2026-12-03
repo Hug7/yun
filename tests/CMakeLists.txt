@@ -20,6 +20,20 @@ target_link_libraries(algo_alns_ruin_worst_removal_test PRIVATE
     yun_algorithm GTest::gtest_main)
 add_test(NAME algo_alns_ruin_worst_removal_test COMMAND algo_alns_ruin_worst_removal_test)
 
+add_executable(algo_alns_ruin_shaw_removal_test
+    algorithm/algo_alns_ruin_shaw_removal_test.cpp)
+target_link_libraries(algo_alns_ruin_shaw_removal_test PRIVATE
+    yun_algorithm GTest::gtest_main)
+add_test(NAME algo_alns_ruin_shaw_removal_test
+    COMMAND algo_alns_ruin_shaw_removal_test)
+
+add_executable(algo_alns_ruin_random_segment_removal_test
+    algorithm/algo_alns_ruin_random_segment_removal_test.cpp)
+target_link_libraries(algo_alns_ruin_random_segment_removal_test PRIVATE
+    yun_algorithm GTest::gtest_main)
+add_test(NAME algo_alns_ruin_random_segment_removal_test
+    COMMAND algo_alns_ruin_random_segment_removal_test)
+
 add_executable(algo_ls_knn_prune_test algorithm/algo_ls_knn_prune_test.cpp)
 target_link_libraries(algo_ls_knn_prune_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_knn_prune_test COMMAND algo_ls_knn_prune_test)
@@ -32,10 +46,33 @@ add_executable(algo_ls_dist_prune_test algorithm/algo_ls_dist_prune_test.cpp)
 target_link_libraries(algo_ls_dist_prune_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_dist_prune_test COMMAND algo_ls_dist_prune_test)
 
+add_executable(lapjv_smoke_test algorithm/lapjv_smoke_test.cpp)
+target_link_libraries(lapjv_smoke_test PRIVATE yun_common GTest::gtest_main)
+add_test(NAME lapjv_smoke_test COMMAND lapjv_smoke_test)
+
+add_executable(algo_vehicle_assign_test algorithm/algo_vehicle_assign_test.cpp)
+target_link_libraries(algo_vehicle_assign_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_vehicle_assign_test COMMAND algo_vehicle_assign_test)
+
 add_executable(stra_construct_config_test solver/stra_construct_config_test.cpp)
 target_link_libraries(stra_construct_config_test PRIVATE
     yun_solver sol2::sol2 GTest::gtest_main)
 add_test(NAME stra_construct_config_test COMMAND stra_construct_config_test)
+
+add_executable(stra_alns_config_test solver/stra_alns_config_test.cpp)
+target_link_libraries(stra_alns_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_alns_config_test COMMAND stra_alns_config_test)
+
+add_executable(stra_alns_seed_config_test solver/stra_alns_seed_config_test.cpp)
+target_link_libraries(stra_alns_seed_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_alns_seed_config_test COMMAND stra_alns_seed_config_test)
+
+add_executable(stra_lc_config_test solver/stra_lc_config_test.cpp)
+target_link_libraries(stra_lc_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_lc_config_test COMMAND stra_lc_config_test)
 
 add_executable(bd_time_window_utils_test scenario/bd_time_window_utils_test.cpp)
 target_link_libraries(bd_time_window_utils_test PRIVATE yun_scenario GTest::gtest_main)
@@ -61,6 +98,14 @@ add_executable(pdm_node_test problem/pdm_node_test.cpp)
 target_link_libraries(pdm_node_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_node_test COMMAND pdm_node_test)
 
+add_executable(pdm_parameter_test problem/pdm_parameter_test.cpp)
+target_link_libraries(pdm_parameter_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_parameter_test COMMAND pdm_parameter_test)
+
+add_executable(pdm_order_builder_test problem/pdm_order_builder_test.cpp)
+target_link_libraries(pdm_order_builder_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_order_builder_test COMMAND pdm_order_builder_test)
+
 add_executable(pdm_time_window_cache_test problem/pdm_time_window_cache_test.cpp)
 target_link_libraries(pdm_time_window_cache_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_time_window_cache_test COMMAND pdm_time_window_cache_test)
@@ -72,6 +117,10 @@ add_test(NAME hc_label_value_test COMMAND hc_label_value_test)
 add_executable(hc_precheck_test problem/hc_precheck_test.cpp)
 target_link_libraries(hc_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_precheck_test COMMAND hc_precheck_test)
+
+add_executable(hc_time_window_slot_precheck_test problem/hc_time_window_slot_precheck_test.cpp)
+target_link_libraries(hc_time_window_slot_precheck_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME hc_time_window_slot_precheck_test COMMAND hc_time_window_slot_precheck_test)
 
 add_executable(prob_pattern_spmd_test problem/prob_pattern_spmd_test.cpp)
 target_link_libraries(prob_pattern_spmd_test PRIVATE yun_problem GTest::gtest_main)
@@ -103,3 +152,12 @@ add_executable(lua_dsl_demo lua/lua_dsl_demo.cpp)
 target_link_libraries(lua_dsl_demo PRIVATE sol2::sol2 lua::lua)
 # 脚本目录通过编译宏注入，避免依赖运行时的工作目录
 target_compile_definitions(lua_dsl_demo PRIVATE YUN_LUA_DEMO_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# repair matrix 重构: 纯函数排序测试 + 基于内存 Problem 夹具的确定性/黄金值测试
+add_executable(algo_alns_repair_rank_test algorithm/algo_alns_repair_rank_test.cpp)
+target_link_libraries(algo_alns_repair_rank_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_alns_repair_rank_test COMMAND algo_alns_repair_rank_test)
+
+add_executable(algo_alns_repair_matrix_test algorithm/algo_alns_repair_matrix_test.cpp)
+target_link_libraries(algo_alns_repair_matrix_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_alns_repair_matrix_test COMMAND algo_alns_repair_matrix_test)

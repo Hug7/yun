@@ -120,6 +120,15 @@ class Load {
   void update_time_window() const;
 
   /**
+   * @brief 节点的时间窗口包络
+   * @details 取节点时间窗口集合内最小的 early 与最大的 late。时间窗口只由订单与站点时间窗决定,
+   * 与车型、距离矩阵无关。
+   * @param node 链上的节点
+   * @return feasible=false 表示该节点的窗口集合为空
+   */
+  [[nodiscard]] TimeWindowEnvelope node_time_window_envelope(const Node* node) const;
+
+  /**
    * @brief 从 load 中摘除 activities
    * @details activities 需按 order 成对给出(提+卸); 摘除后若 node 已无 activity,
    * 则同步摘除该 node(首尾哨兵除外)

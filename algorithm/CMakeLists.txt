@@ -23,6 +23,7 @@ target_include_directories(yun_algorithm
         $<INSTALL_INTERFACE:include/yun/algorithm>
 )
 
+
 # 4. linked dependencies
 target_link_libraries(yun_algorithm PUBLIC yun_common yun_problem)
 

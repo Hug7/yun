@@ -31,6 +31,17 @@ end_time: "2026-10-14 23:59"
 strategy_file: Strategy
 ```
 
+### global_seed
+`global_seed`全局随机种子。缺省时 ALNS 的 `seed` 使用自身默认值，保持原有行为；
+配置后，策略中未显式设置 `seed` 时使用该值。
+
+ALNS 各 ruin / repair 算子未单独配置种子时统一使用 `seed`。
+demo如下所示:
+
+```yaml
+global_seed: 20261129
+```
+
 ### pick_drop_pattern
 `pick_drop_pattern`提卸规则，该参数控制一辆车单趟的提货站点数和卸货站点数。有四个备选值:
 * `SPMD`: 单提多卸
@@ -57,17 +68,32 @@ load_unload_policy: FILO
 ```
 
 ### cargo_order_group_rule
-`cargo_order_group_rule`订单的分组规则。缺省时则代表相同提货地、卸货地不做分组直接合并。
+`cargo_order_group_rule`订单的分组规则。缺省时则代表相同提货地、卸货地的cargo order不做label分组，
+直接合并。
 有两个参数：
 * `label_code`: 订单label的编码，不可为空且不能使用不存在的label code;
-* `label_value_group`: `label_code`对应`label_value`的组合, 不可为空且不能使用不存在的label code;
+* `label_value_group`: `label_code`对应`label_value`的分组列表, 不可为空且不能使用不存在的
+  label value code;
+
+同一个提货地、卸货地的cargo order先按该label上的取值集合分桶：取值集合完全相同的cargo order
+按顺序贪心合并，合并后必须能被某辆车配送，合并出的每一组是一个基础分组；没有label value的
+cargo order同样按顺序合并。
+
+接着按`label_value_group`的列表顺序逐轮拼装：每一轮只处理取值集合非空、且是当前分组子集的基础
+分组，按顺序取一个基础分组作起点，向后并入任何能让合并结果保持可配送的基础分组；拼出至少两个
+基础分组时产出一个order，只拼成自己的基础分组留在池子里流向下一轮。
+
+全部标签分组处理完后，剩下的基础分组不再做标签过滤，再拼装一轮；仍然单着的基础分组各自成一个
+order。同一个label value可以出现在多个分组中。组数由贪心拼装得到，不保证最少。
+
+完整的合并规则、`Order` 属性口径与逐轮推演示例见 `docs/domain/cargo_order_merge.md`。
 
 demo如下所示:
 
 ```yaml
 cargo_order_group_rule:
   label_code: commodity
-  label_value_group: [[A, B], [C, D]]
+  label_value_group: [[A, B], [B, C]]
 ```
 
 ### hard_constraints
@@ -190,21 +216,29 @@ hard_constraints:
 
 ### hard_constr_precheck
 
-硬约束预检开关，默认 `false`。开启后，插入订单片段前会先用**与插入位置无关**的硬约束做预检：
-只要有一条约束能确定"插入后必然违背"，就直接剪掉这个 (车次, 订单片段) 组合，省去枚举插入位置与逐槽求值。
+硬约束预检开关，默认 `false`。开启后在求值前剪掉必然不可行的候选，无法判定时回退完整求值，
+**不改变可行性判定与目标值**。
 
-预检结论是保守的：只有能证明必然违背时才剪枝，无法证明时回退到完整求值，因此**不改变可行性判定结果与目标值**，
-只是减少无效求值。当前支持预检的约束：
+#### 组合级校验
 
-- `VehicleCapacity`：单提货节点模式下，插入后的峰值装载等于基线峰值加片段维度之和；当前车型与所有可切换的
-  可用车型都装不下时剪枝。
-- `AvailableVehicle`：基线可用车型位图与片段涉及站点的可用车型位图求交为空时剪枝。
-- `MaxPickNodeCount` / `MaxDropNodeCount`：用"每个站点连续段至多新增一个节点"的上界与"站点不在车次链上
-  必定新增一个节点"的下界判定，只有下界已超限时才剪枝。
-- `LabelValueExclusive` / `LabelValueCompatible` / `LabelValueMaxCount`：插入只增不减，用基车次位图与片段
-  位图求并后按原判定规则重算，结论精确。
+枚举槽位前，对「待插入片段 × 车次」整体判定，命中即剪掉整个组合。
 
-`TimeWindow` 与装卸顺序约束（`FILO`/`FIFO`）等依赖具体插入位置，不参与预检。
+| 约束 | 剪枝条件 |
+| --- | --- |
+| `VehicleCapacity` | 单提货节点模式下，基线峰值 + 片段维度之和超过当前及所有可切换车型的容量。 |
+| `AvailableVehicle` | 车次与片段涉及站点的可用车型位图交集为空。 |
+| `MaxPickNodeCount` / `MaxDropNodeCount` | 以“站点不在车次链上必新增一个节点”为下界，下界已超限。 |
+| `LabelValueExclusive` / `LabelValueCompatible` / `LabelValueMaxCount` | 合并车次与片段标签值后按原规则重算，结论不可行。 |
+
+#### 槽位级校验
+
+片段插入车次后，对单个槽位判定，命中则回滚该槽位。
+
+| 约束 | 剪枝条件 |
+| --- | --- |
+| `TimeWindow` | 节点窗口交集为空；前驱最早到达晚于本节点最晚开始；本节点最早出发晚于后继最晚开始。 |
+
+站间行驶时间取全部车型距离矩阵的最小值，结论对任一车型成立；未命中时仍走完整求值。
 
 ```yaml
 hard_constr_precheck: true

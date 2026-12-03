@@ -9,6 +9,7 @@
 | 前缀      | 前缀全称                | package | 说明               |
 |---------|---------------------|---|------------------|
 | c_      | common              | common | 公共方法             |
+| lapjv_  | lapjv               | common | 第三方 lapjv 指派算法（vendor） |
 | hc_     | hard constraint     | problem | 硬约束              |
 | sc_     | soft constraint     | problem | 软约束              |
 | cc_     | cost constraint     | problem | 成本约束             |
