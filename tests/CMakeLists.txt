@@ -46,6 +46,14 @@ add_executable(algo_ls_dist_prune_test algorithm/algo_ls_dist_prune_test.cpp)
 target_link_libraries(algo_ls_dist_prune_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_dist_prune_test COMMAND algo_ls_dist_prune_test)
 
+add_executable(lapjv_smoke_test algorithm/lapjv_smoke_test.cpp)
+target_link_libraries(lapjv_smoke_test PRIVATE yun_common GTest::gtest_main)
+add_test(NAME lapjv_smoke_test COMMAND lapjv_smoke_test)
+
+add_executable(algo_vehicle_assign_test algorithm/algo_vehicle_assign_test.cpp)
+target_link_libraries(algo_vehicle_assign_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_vehicle_assign_test COMMAND algo_vehicle_assign_test)
+
 add_executable(stra_construct_config_test solver/stra_construct_config_test.cpp)
 target_link_libraries(stra_construct_config_test PRIVATE
     yun_solver sol2::sol2 GTest::gtest_main)

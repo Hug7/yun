@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "algo_vehicle_assign.h"
 #include "c_chrono_util.h"
 
 // ====== implement of AlnsModel ======
@@ -37,6 +38,7 @@ Solution* AlnsModel::solve() const {
   int stagnate_iter = 0;                                                // 最优解停滞的迭代次数
   int last_iter = 0;                                                    // 最后一次迭代次数
   const auto start_ts = chrono_util::to_timestamp(chrono_util::now());  // 开始时间戳
+  const VehicleAssigner assigner(this->workspace->context->problem);
   for (int iter = 1; iter <= this->parameter->max_iter; ++iter) {
     last_iter = iter;
     // 转动轮盘 max_sub_iter 次
@@ -49,6 +51,8 @@ Solution* AlnsModel::solve() const {
       // 执行 repair 算子
       this->operator_manager->repair_operator(operator_combinations[sub_iter])
           ->call(this->sol_manager->tmp_sol, this->segment_builder);
+      // repair 之后按全局最优重新分配车型
+      assigner.call(this->sol_manager->tmp_sol);
       // 可选: 在 repair 之后、SA 判定之前对 tmp_sol 做邻域搜索
       const bool opt_suc = this->sol_manager->tmp_sol->total_obj_val() <
                            this->sol_manager->best_sol->total_obj_val();

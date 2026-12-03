@@ -7,6 +7,7 @@
 
 ### Added
 
+- 车辆资源最优分配，引入`lapjv`解决最优车型分配的指派问题。 (#77)
 - 为 `RuinRandomRemovalLoad`、`RuinRandomRemovalOrder`、`RuinWorstRemovalOrder`、`RuinRandomSegmentRemoval`
   增加 Shaw 补选：算子自身选出的订单作为种子，再按空间/时间加权的 Shaw 相近度从其余订单补选，补选数由
   `shaw_min_rate` / `shaw_max_rate` 比例控制；默认比例 `0` 时不启用。 (#76)

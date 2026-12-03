@@ -68,5 +68,4 @@ void AlnsRuinOperator::call(Solution* sol) {
       this->context->problem->eval_load(cur_load);
     }
   }
-  // todo 重新分配车辆资源，保证最优车型
 }
