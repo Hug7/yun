@@ -93,8 +93,9 @@ TEST(ShawRemovalTest, RandomRemovalOrderAddsShawOrders) {
   EXPECT_EQ(total_order_count(with_result), 4);
   EXPECT_TRUE(is_subset(selected_order_inds(without_result), selected_order_inds(with_result)));
 
-  // 同一份参数产生同一批订单
-  const auto repeated_result = with_shaw.execute(solution.get());
+  // 同一份参数与种子重新构造算子, 产生同一批订单
+  AlnsRuinRandomRemovalOrder repeated(nullptr, nullptr, parameter);
+  const auto repeated_result = repeated.execute(solution.get());
   EXPECT_EQ(selected_order_inds(repeated_result), selected_order_inds(with_result));
 }
 

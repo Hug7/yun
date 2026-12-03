@@ -128,6 +128,25 @@ void expect_run_eq(const RepairRun& actual,
 }  // namespace
 
 /**
+ * @brief segment 下标只由订单 ind 决定: 未指派订单存入 unordered_map 的迭代顺序不影响 segment 顺序
+ */
+TEST(AlgoAlnsRepairMatrixTest, SegmentsOrderedByDescendingOrderInd) {
+  AlnsRepairFixture fixture;
+  std::unique_ptr<Solution> sol = fixture.make_solution();
+  SegmentBuilder segment_builder;
+  std::vector<Segment> segments = segment_builder.call(sol.get());
+  ASSERT_EQ(static_cast<int>(segments.size()), AlnsRepairFixture::unassigned_order_count());
+
+  std::vector<int> order_inds;
+  order_inds.reserve(segments.size());
+  for (const Segment& segment : segments) {
+    ASSERT_EQ(segment.order_count, 1);
+    order_inds.push_back(segment.orders.front()->ind);
+  }
+  EXPECT_EQ(order_inds, (std::vector<int>{4, 3, 2}));
+}
+
+/**
  * @brief 黄金值记录自 pre-P0 基线(HEAD 71e60d9 + 行为中性的测试构造重载/commit_trace 钩子),
  * 与 P0 的表示重构无关: 同一 seed 下 greedy 的 (segment_ind, load_ind) 提交序列必须逐项一致
  */
