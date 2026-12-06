@@ -7,6 +7,7 @@
 
 ### Changed
 
+- InfeasibleReason和HardConstrScore去堆分配。 (#84)
 - 减少LoadEditor::snapshot_vehicles的冗余计算。 (#83)
 
 ## [0.5.0] - 2026-12-03
