@@ -100,19 +100,27 @@ Load* LoadEditor::build(const std::vector<const Order*>& orders, const Vehicle* 
 std::vector<VehicleInsertSnapshot> LoadEditor::snapshot_vehicles(
     Load* load, const VehicleResource& vehicle_resource) const {
   const Vehicle* const ori_vehicle = load->vehicle;
+  // 调用方已按当前车型 eval 过: 先把结论取出来, 循环里的 change_vehicle 会覆盖 constr_profile
+  const bool ori_feasible = load->is_feasible();
+  const double ori_obj_val = load->constr_profile->obj_val;
   std::vector<VehicleInsertSnapshot> snapshots;
   snapshots.reserve(vehicle_resource.vehicle_usages.size());
   for (int vehicle_ind = 0; vehicle_ind < vehicle_resource.len; ++vehicle_ind) {
     const VehicleUsage& usage =
         *vehicle_resource.vehicle_usages[static_cast<std::size_t>(vehicle_ind)];
-    load->change_vehicle(usage.vehicle);
-    this->problem->eval_load(load);
-    const bool feasible = load->is_feasible();
+    bool feasible = ori_feasible;
+    double obj_val = ori_obj_val;
+    if (usage.vehicle != ori_vehicle) {
+      load->change_vehicle(usage.vehicle);
+      this->problem->eval_load(load);
+      feasible = load->is_feasible();
+      obj_val = load->constr_profile->obj_val;
+    }
     snapshots.push_back(VehicleInsertSnapshot{
         .vehicle = usage.vehicle,
         .vehicle_ind = vehicle_ind,
         .feasible = feasible,
-        .obj_val = feasible ? load->constr_profile->obj_val : std::numeric_limits<double>::max(),
+        .obj_val = feasible ? obj_val : std::numeric_limits<double>::max(),
         .has_resource = usage.has_available_vehicle(),
     });
   }
@@ -221,8 +229,7 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
         if (!snapshot.feasible) {
           continue;
         }
-        // 原车型即使已无空位也算可用
-        if (snapshot.has_resource || snapshot.vehicle == ori_vehicle) {
+        if (snapshot.has_resource) {
           chosen = snapshot.vehicle;
           break;
         }
@@ -230,7 +237,13 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
         // 位图按 vehicle_ind % 64 分桶, 车型数超过 64 时多个车型共用一位
         watched |= std::uint64_t{1} << (snapshot.vehicle_ind & 63);
       }
-      load->change_vehicle(chosen != nullptr ? chosen : ori_vehicle);
+      // 当前车型本次已判定不可行, 换不到有空位的车型时该槽位整体不可行: 直接回滚, 不再 eval
+      if (chosen == nullptr) {
+        load->remove_activities(inserted);
+        load->change_vehicle(ori_vehicle);
+        continue;
+      }
+      load->change_vehicle(chosen);
       problem->eval_load(load.get());
     }
     // 同分时优先保留原车型

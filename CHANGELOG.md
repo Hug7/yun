@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 减少LoadEditor::snapshot_vehicles的冗余计算。 (#83)
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
