@@ -24,7 +24,7 @@ class HcMaxPickNodeCount : public HardConstraint {
       : HardConstraint(HardConstrCode::MaxPickNodeCount, 0, false, false),
         max_pick_node_count(max_pick_node_count) {};
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck(const HcPrecheckInput& input) const override;
 };
@@ -43,7 +43,7 @@ class HcMaxDropNodeCount : public HardConstraint {
       : HardConstraint(HardConstrCode::MaxDropNodeCount, 0, false, false),
         max_drop_node_count(max_drop_node_count) {};
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck(const HcPrecheckInput& input) const override;
 };
@@ -55,7 +55,7 @@ class HcAvailableVehicle : public HardConstraint {
  public:
   HcAvailableVehicle() : HardConstraint(HardConstrCode::AvailableVehicle, 0, false, true) {};
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck(const HcPrecheckInput& input) const override;
 };
@@ -74,7 +74,7 @@ class HcTimeWindow : public HardConstraint {
   explicit HcTimeWindow(const std::vector<const DistMatrix*>& dist_matrices)
       : HardConstraint(HardConstrCode::TimeWindow, 0, true, true), dist_matrices(dist_matrices) {};
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck_slot(const HcSlotPrecheckInput& input) const override;
 };

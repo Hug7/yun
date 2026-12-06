@@ -20,8 +20,7 @@
  */
 class HardConstrScore {
  public:
-  using UPtr = std::unique_ptr<HardConstrScore>;
-  using VecUPtr = std::vector<UPtr>;
+  using Vec = std::vector<HardConstrScore>;
   /**
    * @brief unique encoding with constraints
    */
@@ -73,15 +72,6 @@ class HardConstrScore {
         vehicle_type(false),
         reason(InfeasibleReasonCollection::FEASIBLE) {}
 
-  explicit HardConstrScore(const UPtr& score)
-      : code(score->code),
-        feasible(score->feasible),
-        weight(score->weight),
-        value(score->value),
-        seq_type(score->seq_type),
-        vehicle_type(score->vehicle_type),
-        reason(score->reason) {};
-
   [[nodiscard]] double get_score() const { return this->weight * this->value; }
 
   [[nodiscard]] bool is_feasible() const { return this->feasible; }
@@ -98,8 +88,7 @@ class HardConstrScore {
  */
 class SoftConstrScore {
  public:
-  using UPtr = std::unique_ptr<SoftConstrScore>;
-  using VecUPtr = std::vector<UPtr>;
+  using Vec = std::vector<SoftConstrScore>;
   /**
    * @brief unique encoding with constraints
    */
@@ -118,9 +107,6 @@ class SoftConstrScore {
   explicit SoftConstrScore(const SoftConstrCode code, const double weight, const double value)
       : code(code), weight(weight), value(value) {}
 
-  explicit SoftConstrScore(const UPtr& score)
-      : code(score->code), weight(score->weight), value(score->value) {}
-
   [[nodiscard]] double get_score() const { return this->weight * this->value; }
 };
 
@@ -129,8 +115,7 @@ class SoftConstrScore {
  */
 class CostConstrScore {
  public:
-  using UPtr = std::unique_ptr<CostConstrScore>;
-  using VecUPtr = std::vector<UPtr>;
+  using Vec = std::vector<CostConstrScore>;
   /**
    * @brief unique encoding with constraints
    */
@@ -182,15 +167,6 @@ class CostConstrScore {
         seq_type(seq_type),
         vehicle_type(vehicle_type),
         reason(InfeasibleReasonCollection::FEASIBLE) {}
-
-  explicit CostConstrScore(const UPtr& score)
-      : code(score->code),
-        feasible(score->feasible),
-        weight(score->weight),
-        value(score->value),
-        seq_type(score->seq_type),
-        vehicle_type(score->vehicle_type),
-        reason(score->reason) {}
 
   [[nodiscard]] double get_score() const { return this->weight * this->value; }
 

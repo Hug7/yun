@@ -47,13 +47,13 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
         this->context->load_editor->build(orders, vehicle, &precheck_tw_buffer));
     // check feasibility
     if (cur_load->constr_profile->is_infeasible()) {
-      auto& cur_constr_profile = cur_load->constr_profile;
+      const auto& cur_constr_profile = cur_load->constr_profile;
       // record hard constr scores
-      for (auto& hard_score : cur_constr_profile->hard_constr_scores) {
+      for (const auto& hard_score : cur_constr_profile->hard_constr_scores) {
         infeasible_cargo_order->record_hard_score(hard_score, vehicle);
       }
       // record cost constr scores
-      for (auto& cost_score : cur_constr_profile->cost_constr_scores) {
+      for (const auto& cost_score : cur_constr_profile->cost_constr_scores) {
         infeasible_cargo_order->record_cost_score(cost_score, vehicle);
       }
     } else {

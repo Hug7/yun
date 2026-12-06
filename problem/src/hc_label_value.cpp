@@ -198,10 +198,10 @@ bool HcLabelValueExclusive::violates(const LabelsetValueBitset* bitset) const {
                         this->label_words_len_);
 }
 
-HardConstrScore::UPtr HcLabelValueExclusive::eval(Load* load) {
+HardConstrScore HcLabelValueExclusive::eval(Load* load) {
   const auto violation = [this](const InfeasibleReason& infeasible_reason) {
-    return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                             this->vehicle_type, infeasible_reason);
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           infeasible_reason);
   };
   if (this->scope.entity == LabelValueEntity::Order) {
     if (this->violates(load->get_order_labelset_value_bitset())) {
@@ -223,7 +223,7 @@ HardConstrScore::UPtr HcLabelValueExclusive::eval(Load* load) {
       return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_EXCLUSIVE);
     }
   }
-  return std::make_unique<HardConstrScore>(this->code);
+  return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcLabelValueExclusive::precheck(const HcPrecheckInput& input) const {
@@ -283,10 +283,10 @@ bool HcLabelValueCompatible::violates(const LabelsetValueBitset* bitset) const {
                         this->label_words_len_);
 }
 
-HardConstrScore::UPtr HcLabelValueCompatible::eval(Load* load) {
+HardConstrScore HcLabelValueCompatible::eval(Load* load) {
   const auto violation = [this](const InfeasibleReason& infeasible_reason) {
-    return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                             this->vehicle_type, infeasible_reason);
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           infeasible_reason);
   };
   if (this->scope.entity == LabelValueEntity::Order) {
     if (this->violates(load->get_order_labelset_value_bitset())) {
@@ -308,7 +308,7 @@ HardConstrScore::UPtr HcLabelValueCompatible::eval(Load* load) {
       return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_COMPATIBLE);
     }
   }
-  return std::make_unique<HardConstrScore>(this->code);
+  return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcLabelValueCompatible::precheck(const HcPrecheckInput& input) const {
@@ -373,10 +373,10 @@ bool HcLabelValueMaxCount::violates_union(const LabelsetValueBitset* pick_bitset
   return false;
 }
 
-HardConstrScore::UPtr HcLabelValueMaxCount::eval(Load* load) {
+HardConstrScore HcLabelValueMaxCount::eval(Load* load) {
   const auto violation = [this](const InfeasibleReason& infeasible_reason) {
-    return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                             this->vehicle_type, infeasible_reason);
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           infeasible_reason);
   };
   if (this->scope.entity == LabelValueEntity::Order) {
     if (this->violates(load->get_order_labelset_value_bitset())) {
@@ -396,7 +396,7 @@ HardConstrScore::UPtr HcLabelValueMaxCount::eval(Load* load) {
       return violation(InfeasibleReasonCollection::LOCATION_LABEL_VALUE_MAX_COUNT);
     }
   }
-  return std::make_unique<HardConstrScore>(this->code);
+  return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcLabelValueMaxCount::precheck(const HcPrecheckInput& input) const {

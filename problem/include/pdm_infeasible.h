@@ -5,36 +5,34 @@
 
 #pragma once
 
-#include <string>
+#include <string_view>
 
 /**
  * @brief 不可解原因
+ * @details 四个字段只引用预置常量的静态字面量, 不持有内存: 构造与拷贝都不分配。
  */
 class InfeasibleReason {
  public:
   /**
    * @brief 不可解原因编码
    */
-  const std::string code;
+  const std::string_view code;
   /**
    * @brief 约束编码
    */
-  const std::string constr_code;
+  const std::string_view constr_code;
   /**
    * @brief 中文不可解原因
    */
-  const std::string msg_cn;
+  const std::string_view msg_cn;
   /**
    * @brief 英文不可解原因
    */
-  const std::string msg_en;
+  const std::string_view msg_en;
 
-  InfeasibleReason(std::string code, std::string constr_code, std::string msg_cn,
-                   std::string msg_en)
-      : code(std::move(code)),
-        constr_code(std::move(constr_code)),
-        msg_cn(std::move(msg_cn)),
-        msg_en(std::move(msg_en)) {}
+  InfeasibleReason(std::string_view code, std::string_view constr_code, std::string_view msg_cn,
+                   std::string_view msg_en)
+      : code(code), constr_code(constr_code), msg_cn(msg_cn), msg_en(msg_en) {}
 
   bool operator==(const InfeasibleReason& other) const noexcept { return code == other.code; }
 

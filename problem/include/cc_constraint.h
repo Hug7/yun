@@ -44,5 +44,5 @@ class CostConstraint {
   /**
    * @brief 评价成本约束
    */
-  virtual CostConstrScore::UPtr eval(Load* load) = 0;
+  virtual CostConstrScore eval(Load* load) = 0;
 };

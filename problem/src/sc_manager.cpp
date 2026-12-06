@@ -46,10 +46,10 @@ void SoftConstraintManager::add_constr(SoftConstraint* constr) {
 void SoftConstraintManager::eval_constrs(Load* load,
                                          const LoadConstrProfile::UPtr& constr_profile) const {
   for (const auto& constr : this->constrs) {
-    auto soft_score = constr->eval(load);
-    if (soft_score->value > 0) {
-      constr_profile->total_soft_penalty += soft_score->get_score();
-      constr_profile->soft_constr_scores.push_back(std::move(soft_score));
+    const SoftConstrScore soft_score = constr->eval(load);
+    if (soft_score.value > 0) {
+      constr_profile->total_soft_penalty += soft_score.get_score();
+      constr_profile->soft_constr_scores.push_back(soft_score);
     }
   }
 }

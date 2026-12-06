@@ -59,25 +59,15 @@ void LoadRouteProfile::reset_dirty_mark(LoadRouteProfileField field) {
 }
 
 // ====== implement of LoadConstraintProfile ======
-LoadConstrProfile::LoadConstrProfile(const UPtr& other) {
-  this->total_hard_penalty = other->total_hard_penalty;
-  this->total_soft_penalty = other->total_soft_penalty;
-  this->total_cost = other->total_cost;
-  this->obj_val = other->obj_val;
-  this->infeasible = other->infeasible;
-  // copy hard constraint scores
-  for (const auto& score : other->hard_constr_scores) {
-    this->hard_constr_scores.push_back(std::make_unique<HardConstrScore>(score));
-  }
-  // copy soft constraint scores
-  for (const auto& score : other->soft_constr_scores) {
-    this->soft_constr_scores.push_back(std::make_unique<SoftConstrScore>(score));
-  }
-  // copy cost constraint scores
-  for (const auto& score : other->cost_constr_scores) {
-    this->cost_constr_scores.push_back(std::make_unique<CostConstrScore>(score));
-  }
-}
+LoadConstrProfile::LoadConstrProfile(const UPtr& other)
+    : total_hard_penalty(other->total_hard_penalty),
+      total_soft_penalty(other->total_soft_penalty),
+      total_cost(other->total_cost),
+      obj_val(other->obj_val),
+      infeasible(other->infeasible),
+      hard_constr_scores(other->hard_constr_scores),
+      soft_constr_scores(other->soft_constr_scores),
+      cost_constr_scores(other->cost_constr_scores) {}
 
 void LoadConstrProfile::reset() {
   this->total_hard_penalty = 0;

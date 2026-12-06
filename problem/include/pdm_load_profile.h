@@ -116,11 +116,11 @@ class LoadConstrProfile {
 
   bool infeasible{false};
 
-  HardConstrScore::VecUPtr hard_constr_scores;
+  HardConstrScore::Vec hard_constr_scores;
 
-  SoftConstrScore::VecUPtr soft_constr_scores;
+  SoftConstrScore::Vec soft_constr_scores;
 
-  CostConstrScore::VecUPtr cost_constr_scores;
+  CostConstrScore::Vec cost_constr_scores;
 
   LoadConstrProfile() = default;
 

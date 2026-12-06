@@ -41,5 +41,5 @@ class SoftConstraint {
   /**
    * @brief 评价软约束
    */
-  virtual SoftConstrScore::UPtr eval(Load* load) = 0;
+  virtual SoftConstrScore eval(Load* load) = 0;
 };

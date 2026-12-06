@@ -108,10 +108,10 @@ void HardConstraintManager::add_constr(HardConstraint* constr) {
 void HardConstraintManager::eval_constrs(Load* load,
                                          const LoadConstrProfile::UPtr& constr_profile) const {
   for (const auto& constr : this->constrs) {
-    auto hard_score = constr->eval(load);
-    constr_profile->infeasible |= hard_score->is_infeasible();
-    constr_profile->total_hard_penalty += hard_score->get_score();
-    constr_profile->hard_constr_scores.push_back(std::move(hard_score));
+    constr_profile->hard_constr_scores.push_back(constr->eval(load));
+    const HardConstrScore& hard_score = constr_profile->hard_constr_scores.back();
+    constr_profile->infeasible |= hard_score.is_infeasible();
+    constr_profile->total_hard_penalty += hard_score.get_score();
   }
 }
 

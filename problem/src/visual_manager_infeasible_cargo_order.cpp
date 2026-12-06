@@ -33,7 +33,8 @@ std::vector<VisualInfeasibleCargoOrder> build_visual_infeasible_cargo_orders(
     for (const auto& reason :
          infeasible_cargo_order->common_infeasible_reasons | std::views::values) {
       visual_infeasible_cargo_order.common_infeasible_reasons.emplace_back(
-          reason.code, reason.constr_code, reason.msg_cn, reason.msg_en);
+          std::string(reason.code), std::string(reason.constr_code), std::string(reason.msg_cn),
+          std::string(reason.msg_en));
     }
 
     // 记录-车辆维度不可解原因
@@ -43,7 +44,8 @@ std::vector<VisualInfeasibleCargoOrder> build_visual_infeasible_cargo_orders(
       visual_vehicle_infeasible_reason.vehicle_model_code = pair.first->vehicle_model->code;
       for (const auto& reason : pair.second | std::views::values) {
         visual_vehicle_infeasible_reason.infeasible_reasons.emplace_back(
-            reason.code, reason.constr_code, reason.msg_cn, reason.msg_en);
+            std::string(reason.code), std::string(reason.constr_code), std::string(reason.msg_cn),
+            std::string(reason.msg_en));
       }  // end for vehicle_infeasible_reasons->val
       visual_infeasible_cargo_order.vehicle_infeasible_reasons.emplace_back(
           visual_vehicle_infeasible_reason);

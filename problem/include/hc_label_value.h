@@ -56,7 +56,7 @@ class HcLabelValueExclusive : public HardConstraint {
   HcLabelValueExclusive(LabelValueScope scope,
                         const std::vector<std::vector<int>>& exclusive_groups);
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck(const HcPrecheckInput& input) const override;
 
@@ -94,7 +94,7 @@ class HcLabelValueCompatible : public HardConstraint {
   HcLabelValueCompatible(LabelValueScope scope,
                          const std::vector<std::vector<int>>& compatible_groups);
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck(const HcPrecheckInput& input) const override;
 
@@ -134,7 +134,7 @@ class HcLabelValueMaxCount : public HardConstraint {
 
   HcLabelValueMaxCount(LabelValueScope scope, int max_count);
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   [[nodiscard]] HcPrecheckVerdict precheck(const HcPrecheckInput& input) const override;
 

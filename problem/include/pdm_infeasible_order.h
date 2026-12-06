@@ -38,9 +38,9 @@ class InfeasibleCargoOrder {
 
   void record_vehicle_infeasible_reasons(const InfeasibleReason& reason, Vehicle* vehicle);
 
-  void record_hard_score(HardConstrScore::UPtr& hard_score, Vehicle* vehicle);
+  void record_hard_score(const HardConstrScore& hard_score, Vehicle* vehicle);
 
-  void record_cost_score(CostConstrScore::UPtr& cost_score, Vehicle* vehicle);
+  void record_cost_score(const CostConstrScore& cost_score, Vehicle* vehicle);
 };
 
 class InfeasibleOrder {

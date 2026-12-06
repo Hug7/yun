@@ -14,7 +14,7 @@ class HcLoadUnloadPolicyFILO : public HardConstraint {
  public:
   HcLoadUnloadPolicyFILO() : HardConstraint(HardConstrCode::LoadUnloadPolicyFILO, 0, true, false) {}
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 };
 
 /**
@@ -24,5 +24,5 @@ class HcLoadUnloadPolicyFIFO : public HardConstraint {
  public:
   HcLoadUnloadPolicyFIFO() : HardConstraint(HardConstrCode::LoadUnloadPolicyFIFO, 0, true, false) {}
 
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 };

@@ -20,5 +20,5 @@ class ScDistance : public SoftConstraint {
   explicit ScDistance(const double dist_factor)
       : SoftConstraint(SoftConstrCode::Distance, 0, true, false), dist_factor(dist_factor) {}
 
-  SoftConstrScore::UPtr eval(Load* load) override;
+  SoftConstrScore eval(Load* load) override;
 };

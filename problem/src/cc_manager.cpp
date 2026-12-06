@@ -35,9 +35,9 @@ void CostConstraintManager::add_constr(CostConstraint* constr) {
 void CostConstraintManager::eval_constrs(Load* load,
                                          const LoadConstrProfile::UPtr& constr_profile) const {
   for (const auto& constr : this->constrs) {
-    auto cost_score = constr->eval(load);
-    constr_profile->infeasible |= cost_score->is_infeasible();
-    constr_profile->total_cost += cost_score->get_score();
-    constr_profile->cost_constr_scores.push_back(std::move(cost_score));
+    const CostConstrScore cost_score = constr->eval(load);
+    constr_profile->infeasible |= cost_score.is_infeasible();
+    constr_profile->total_cost += cost_score.get_score();
+    constr_profile->cost_constr_scores.push_back(cost_score);
   }
 }

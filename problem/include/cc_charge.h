@@ -25,5 +25,5 @@ class CcCharge : public CostConstraint {
   /**
    * @brief 计算车次运费
    */
-  CostConstrScore::UPtr eval(Load* load) override;
+  CostConstrScore eval(Load* load) override;
 };

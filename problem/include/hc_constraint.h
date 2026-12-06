@@ -103,7 +103,7 @@ class HardConstraint {
   /**
    * @brief 评价硬约束
    */
-  virtual HardConstrScore::UPtr eval(Load* load) = 0;
+  virtual HardConstrScore eval(Load* load) = 0;
 
   /**
    * @brief 预检硬约束
