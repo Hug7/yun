@@ -10,6 +10,7 @@
 
 #include "bdm_time_window.h"
 #include "bdm_time_window_utils.h"
+#include "pdm_time_window_key.h"
 
 // ====== implement of Node ======
 
@@ -49,6 +50,7 @@ void Node::add_front_activity(Activity::UPtr activity) {
     this->first = std::move(activity);
     this->last = this->first.get();
   }
+  this->invalidate_derived_cache();
 }
 
 void Node::add_back_activity(Activity::UPtr activity) {
@@ -61,6 +63,7 @@ void Node::add_back_activity(Activity::UPtr activity) {
     this->first = std::move(activity);
     this->last = this->first.get();
   }
+  this->invalidate_derived_cache();
 }
 
 bool Node::remove_activity(Activity* activity) {
@@ -81,6 +84,7 @@ bool Node::remove_activity(Activity* activity) {
       this->last = prev_activity;
     }
   }
+  this->invalidate_derived_cache();
   return this->first == nullptr;
 }
 
@@ -124,18 +128,38 @@ void Node::get_orders(std::vector<const Order*>& out) const {
 void Node::get_time_window_pattern_ids(bool is_pick, std::vector<int>& out) const {
   out.clear();
   auto tail_activity = this->last;
-  while (tail_activity) {
-    const int pattern_id = is_pick ? tail_activity->order->pick_tw_pattern_id
-                                   : tail_activity->order->drop_tw_pattern_id;
-    if (pattern_id < 0) {
-      throw std::logic_error("Node: 订单缺少时间窗模式 id");
+  if (is_pick) {
+    while (tail_activity) {
+      const int pattern_id = tail_activity->order->pick_tw_pattern_id;
+      if (out.empty() || out.back() != pattern_id) {
+        out.push_back(pattern_id);
+      }
+      tail_activity = tail_activity->prev;
     }
-    // 相邻订单常共享同一时间窗模式, 跳过可少写一次缓冲
-    if (out.empty() || out.back() != pattern_id) {
-      out.push_back(pattern_id);
+  } else {
+    while (tail_activity) {
+      const int pattern_id = tail_activity->order->drop_tw_pattern_id;
+      if (out.empty() || out.back() != pattern_id) {
+        out.push_back(pattern_id);
+      }
+      tail_activity = tail_activity->prev;
     }
-    tail_activity = tail_activity->prev;
   }
+}
+
+void Node::invalidate_derived_cache() const { this->tw_pattern_ids_cache.dirty = true; }
+
+const TwPatternIdSet& Node::get_canonical_tw_pattern_ids() const {
+  TwPatternIdSet& cache = this->tw_pattern_ids_cache;
+  if (!cache.dirty) {
+    return cache;
+  }
+  // get_time_window_pattern_ids 会先清空缓冲, 容量在链接不变的多次取用之间复用
+  this->get_time_window_pattern_ids(this->is_pick(), cache.ids);
+  tw_key_canonicalize(cache.ids);
+  cache.hash_code = tw_key_hash_code(cache.ids.data(), static_cast<int>(cache.ids.size()));
+  cache.dirty = false;
+  return cache;
 }
 
 std::int64_t Node::get_work_time() const {

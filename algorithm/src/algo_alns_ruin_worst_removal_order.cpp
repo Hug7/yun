@@ -39,6 +39,8 @@ Activity::UPtr splice_out_activity(Node* node, Activity* activity) {
   }
   detached->prev = nullptr;
   detached->next = nullptr;
+  // 链已改动, 节点上按活动链派生的缓存作废
+  node->invalidate_derived_cache();
   return detached;
 }
 
@@ -57,6 +59,8 @@ void splice_in_activity_after(Node* node, Activity* prev_activity, Activity::UPt
     node->last = activity.get();
   }
   *slot = std::move(activity);
+  // 链已改动, 节点上按活动链派生的缓存作废
+  node->invalidate_derived_cache();
 }
 
 }  // namespace

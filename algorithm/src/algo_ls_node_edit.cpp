@@ -171,6 +171,8 @@ Activity::UPtr detach_activity(Node* node, Activity* activity) {
   owned->prev = nullptr;
   owned->next = nullptr;
   owned->owner_node = nullptr;
+  // 链已改动, 节点上按活动链派生的缓存作废
+  node->invalidate_derived_cache();
   return owned;
 }
 

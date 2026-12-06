@@ -226,21 +226,21 @@ const std::vector<TimeWindow>& NodeTimeWindowCache::lookup(
 
   const bool is_pick = node->is_pick();
   const bool exist_store_buffer = node_tw_store_buffer != nullptr;
-  std::vector<int>& patterns_scratch =
-      exist_store_buffer ? node_tw_store_buffer->patterns_scratch : this->serial_patterns_scratch;
 
-  // 直接收集模式 id, 排序去重后才是缓存键
-  collect_pattern_ids(node, is_pick, patterns_scratch);
+  // 模式 id 集合缓存在节点上, 活动链不变的多次查找只读缓存, 不重复遍历与排序
+  const TwPatternIdSet& tw_pattern_ids = node->get_canonical_tw_pattern_ids();
 
   // 冻结表只读查找走非持有视图, 命中路径零堆分配
-  const NodeTimeWindowKeyView node_tw_view(patterns_scratch);
+  const NodeTimeWindowKeyView node_tw_view(tw_pattern_ids.ids.data(),
+                                           static_cast<int>(tw_pattern_ids.ids.size()),
+                                           tw_pattern_ids.hash_code);
   auto& table = is_pick ? this->pick : this->drop;
   if (const auto it = table.find(node_tw_view); it != table.end()) {
     return it->second;
   }
 
   // 未命中才构造持有键, 并写入写缓冲(并行阶段)或直接入库(串行阶段)
-  const NodeTimeWindowKey node_tw_key(patterns_scratch);
+  const NodeTimeWindowKey node_tw_key(tw_pattern_ids.ids);
   if (exist_store_buffer) {
     return is_pick ? *node_tw_store_buffer->get_or_create_pick(node, node_tw_key)
                    : *node_tw_store_buffer->get_or_create_drop(node, node_tw_key);

@@ -7,6 +7,7 @@
 
 ### Changed
 
+- 优化`tw_pattern_ids`，缓存在Node dirty cache减少重复计算。 (#87)
 - InfeasibleReason和HardConstrScore去堆分配。 (#84)
 - 减少LoadEditor::snapshot_vehicles的冗余计算。 (#83)
 
