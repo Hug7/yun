@@ -169,24 +169,28 @@ HardConstrScore HcTimeWindow::eval(Load* load) {
   return HardConstrScore(this->code);
 }
 
-namespace {
-
-/**
- * @brief 两个节点之间的最短行驶时间
- * @details 取传入矩阵上的最小值, 保证对任一车型都成立; 矩阵集合由场景车型决定, 与占用无关
- * @return -1 表示没有可用的距离矩阵
- */
-std::int64_t min_travel_time(const std::span<const DistMatrix* const> dist_matrices,
-                             const int orig_ind, const int dest_ind) {
-  std::int64_t min_time = -1;
-  for (const DistMatrix* dist_matrix : dist_matrices) {
-    const std::int64_t cur_time = dist_matrix->get_time(orig_ind, dest_ind);
-    min_time = min_time < 0 ? cur_time : std::min(min_time, cur_time);
+std::int64_t HcTimeWindow::min_travel_time(const int orig_ind, const int dest_ind) const {
+  // 矩阵集合由场景车型决定, 与占用无关, 整张表只构建一次
+  if (this->dist_matrices.empty()) {
+    return -1;
   }
-  return min_time;
+  std::call_once(this->min_travel_time_once, [this] {
+    this->min_travel_time_matrix.assign(this->matrix_len * this->matrix_len, -1);
+    for (std::size_t orig = 0; orig < this->matrix_len; ++orig) {
+      for (std::size_t dest = 0; dest < this->matrix_len; ++dest) {
+        std::int64_t min_time = -1;
+        for (const DistMatrix* dist_matrix : this->dist_matrices) {
+          const std::int64_t cur_time =
+              dist_matrix->get_time(static_cast<int>(orig), static_cast<int>(dest));
+          min_time = min_time < 0 ? cur_time : std::min(min_time, cur_time);
+        }
+        this->min_travel_time_matrix[orig * this->matrix_len + dest] = min_time;
+      }
+    }
+  });
+  return this->min_travel_time_matrix[static_cast<std::size_t>(orig_ind) * this->matrix_len +
+                                      static_cast<std::size_t>(dest_ind)];
 }
-
-}  // namespace
 
 HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) const {
   for (const Node* node : input.changed_nodes) {
@@ -199,8 +203,7 @@ HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) 
     std::int64_t early = cur.early;
     if (node->prev != nullptr) {
       const TimeWindowEnvelope prev = input.load->node_time_window_envelope(node->prev);
-      const std::int64_t travel_time =
-          min_travel_time(this->dist_matrices, node->prev->loc->ind, node->loc->ind);
+      const std::int64_t travel_time = this->min_travel_time(node->prev->loc->ind, node->loc->ind);
       const std::int64_t arrival =
           travel_time < 0 ? prev.early : prev.early + node->prev->get_work_time() + travel_time;
       // 前驱最早出发也赶不上本节点的最晚开始: 服务时间无法不递减
@@ -213,8 +216,7 @@ HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) 
     }
     if (node->next != nullptr) {
       const TimeWindowEnvelope next = input.load->node_time_window_envelope(node->next.get());
-      const std::int64_t travel_time =
-          min_travel_time(this->dist_matrices, node->loc->ind, node->next->loc->ind);
+      const std::int64_t travel_time = this->min_travel_time(node->loc->ind, node->next->loc->ind);
       const std::int64_t arrival =
           travel_time < 0 ? early : early + node->get_work_time() + travel_time;
       // 本节点最早开始也赶不上后继的最晚开始: 后继必然超时

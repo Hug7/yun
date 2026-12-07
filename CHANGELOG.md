@@ -7,6 +7,7 @@
 
 ### Changed
 
+- 优化槽位预检：`HcTimeWindow::precheck_slot`跨车型最短行驶时间改为首次预检时构建一次、之后查表。 (#90)
 - 优化深拷贝：用扁平映射替换两张哈希表，`deep_copy_chain`。 (#89)
 - 优化时间窗推导：前推遇不可行即停、每节点原地写入，`HcTimeWindow` 去掉重复的反向扫描。 (#85)
 - 优化`work_time`，缓存在NodeCache减少重复计算。 (#88)

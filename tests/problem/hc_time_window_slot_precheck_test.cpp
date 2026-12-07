@@ -275,4 +275,30 @@ TEST_F(HcTimeWindowSlotPrecheckTest, ManagerTakesMatricesFromScenarioNotFromLoad
   delete load;
 }
 
+TEST_F(HcTimeWindowSlotPrecheckTest, PrunesBySmallestTravelTimeAcrossMatrices) {
+  Location* pick = this->MakeLocation("L0");
+  Location* drop1 = this->MakeLocation("L1");
+  Location* drop2 = this->MakeLocation("L2");
+  Location* drop3 = this->MakeLocation("L3");
+  Order* o1 = this->MakeOrder(0, pick, drop1, 0, 1000, 100, 200);
+  Order* o2 = this->MakeOrder(1, pick, drop2, 0, 1000, 300, 400);
+  Order* o3 = this->MakeOrder(2, pick, drop3, 0, 1000, 2000, 2100);
+  LoadSPMD* load = this->MakeLoad({o1, o2, o3});
+
+  const std::vector<Node*> nodes = load->unfold_node_linked();
+  ASSERT_EQ(nodes.size(), 6);
+  const std::vector<const Node*> changed = {nodes[3]};
+
+  // 只有 1000 的慢矩阵时, 前驱赶不上本节点
+  const HcTimeWindow slow_time_window({MakeDistMatrix(1000)});
+  EXPECT_EQ(slow_time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kInfeasible);
+
+  // 任一车型能跑完就不该被剪: 最短行驶时间取自全部矩阵
+  const HcTimeWindow mixed_time_window({MakeDistMatrix(1000), MakeDistMatrix(100)});
+  EXPECT_EQ(mixed_time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kUnknown);
+  delete load;
+}
+
 }  // namespace
