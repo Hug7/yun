@@ -5,15 +5,18 @@
 
 #include "pdm_node.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <functional>
 #include <stdexcept>
-#include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "bdm_time_window.h"
 #include "bdm_time_window_utils.h"
 #include "pdm_time_window_key.h"
 
 // ====== implement of Node ======
-
 Node::Node(const ActivityType activity_type, const Location* loc)
     : activity_type(activity_type), loc(loc) {
   this->first = nullptr;
@@ -287,14 +290,64 @@ Node::UPtr NodeOps::reverse_chain(Node::UPtr chain) {
   return prev_p;
 }
 
+namespace {
+
+/**
+ * @brief 单个车次的 activity 数常见量级; 超出时按 vector 的增长策略扩容
+ */
+constexpr std::size_t RemapInitialCapacity = 64;
+
+/**
+ * @brief 深拷贝时旧 activity 指针到克隆 activity 指针的映射
+ * @details 映射项先按旧指针排序, 查询走二分查找; 拷贝过程不再为每个 activity 单独插入哈希表
+ */
+class ActivityRemap {
+ public:
+  void add(const Activity* src, Activity* dst) { this->items.emplace_back(src, dst); }
+
+  void reserve(const std::size_t capacity) { this->items.reserve(capacity); }
+
+  void sort() {
+    std::ranges::sort(this->items, [](const Item& lhs, const Item& rhs) {
+      return std::less<>()(lhs.first, rhs.first);
+    });
+  }
+
+  /**
+   * @brief 逐项修正克隆 activity 的 related 指针
+   * @details related 指向链外 activity 时置空; 调用前必须先 sort()
+   */
+  void resolve_related() const {
+    for (const auto& [fst, snd] : this->items) {
+      if (fst->related != nullptr) {
+        snd->related = this->find(fst->related);
+      }
+    }
+  }
+
+ private:
+  using Item = std::pair<const Activity*, Activity*>;
+
+  [[nodiscard]] Activity* find(const Activity* src) const {
+    const auto it = std::lower_bound(
+        this->items.begin(), this->items.end(), src,
+        [](const Item& item, const Activity* key) { return std::less<>()(item.first, key); });
+    return (it != this->items.end() && it->first == src) ? it->second : nullptr;
+  }
+
+  std::vector<Item> items;
+};
+
+}  // namespace
+
 Node::UPtr NodeOps::deep_copy_chain(const Node* head) {
   if (head == nullptr) {
     return nullptr;
   }
-  std::unordered_map<const Node*, Node*> node_map;
-  std::unordered_map<const Activity*, Activity*> activity_map;
+  ActivityRemap remap;
+  remap.reserve(RemapInitialCapacity);
 
-  // 第一遍: 逐个克隆 node 及其 activity 子链, 并记录新旧指针的映射
+  // 第一遍: 逐个克隆 node 及其 activity 子链, 并记录新旧 activity 的映射
   Node::UPtr copy_head;
   Node* copy_tail = nullptr;
   for (const Node* src_node = head; src_node != nullptr; src_node = src_node->next.get()) {
@@ -304,7 +357,7 @@ Node::UPtr NodeOps::deep_copy_chain(const Node* head) {
          src_activity = src_activity->next.get()) {
       auto copy_activity =
           std::make_unique<Activity>(src_activity->activity_type, src_activity->order);
-      activity_map[src_activity] = copy_activity.get();
+      remap.add(src_activity, copy_activity.get());
       copy_node->add_back_activity(std::move(copy_activity));
     }
     copy_node->travel_dist = src_node->travel_dist;
@@ -318,21 +371,12 @@ Node::UPtr NodeOps::deep_copy_chain(const Node* head) {
       copy_tail->next = std::move(copy_node);
     }
     copy_tail = copy_node_ptr;
-    node_map[src_node] = copy_tail;
   }
 
   // 第二遍: 修正跨 node 的关联指针(取货 activity <-> 送货 activity)
-  for (const Node* src_node = head; src_node != nullptr; src_node = src_node->next.get()) {
-    for (const Activity* src_activity = src_node->first.get(); src_activity != nullptr;
-         src_activity = src_activity->next.get()) {
-      Activity* copy_activity = activity_map.at(src_activity);
-      if (src_activity->related != nullptr) {
-        const auto related_it = activity_map.find(src_activity->related);
-        copy_activity->related = related_it == activity_map.end() ? nullptr : related_it->second;
-      }
-      // owner_node 无需重映射: 第一遍的 add_back_activity 已指向克隆链上的 node
-    }
-  }
+  // owner_node 无需重映射: 第一遍的 add_back_activity 已指向克隆链上的 node
+  remap.sort();
+  remap.resolve_related();
 
   return copy_head;
 }
