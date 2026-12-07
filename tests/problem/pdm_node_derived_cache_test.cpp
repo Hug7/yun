@@ -20,6 +20,7 @@
 #include "bdm_label.h"
 #include "bdm_location.h"
 #include "bdm_time_window.h"
+#include "bdm_work_plan.h"
 #include "pdm_activity.h"
 #include "pdm_cache_time_window.h"
 #include "pdm_context.h"
@@ -33,7 +34,7 @@
 namespace {
 
 // 与 hc_precheck_test 同一套最小装配: 本测试只需要能构造出带时间窗模式 id 的订单
-class NodeTwPatternIdsTest : public ::testing::Test {
+class NodeDerivedCacheTest : public ::testing::Test {
  protected:
   void SetUp() override {
     this->scenario = new Scenario{};
@@ -52,7 +53,7 @@ class NodeTwPatternIdsTest : public ::testing::Test {
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     auto logger = std::make_shared<spdlog::logger>(
-        "node_tw_pattern_ids_test", std::make_shared<spdlog::sinks::null_sink_mt>());
+        "node_derived_cache_test", std::make_shared<spdlog::sinks::null_sink_mt>());
     this->parameter = new Parameter(logger);
     this->parameter->plan_datetime_range = new PlanDatetimeRange();
     this->context = new LoadContext(this->scenario, this->parameter);
@@ -83,16 +84,16 @@ class NodeTwPatternIdsTest : public ::testing::Test {
                                      this->scenario, &this->tw_pattern_registry);
   }
 
-  static Node::UPtr MakePickNode(const std::vector<Order*>& orders) {
-    auto node = std::make_unique<Node>(ActivityType::PICK, nullptr);
+  static Node::UPtr MakePickNode(const Location* loc, const std::vector<Order*>& orders) {
+    auto node = std::make_unique<Node>(ActivityType::PICK, loc);
     for (Order* order : orders) {
       node->add_back_activity(ActivityFactory::create_pair_activity(order).first);
     }
     return node;
   }
 
-  static Node::UPtr MakeDropNode(const Order* order) {
-    auto node = std::make_unique<Node>(ActivityType::DROP, nullptr);
+  static Node::UPtr MakeDropNode(const Location* loc, const Order* order) {
+    auto node = std::make_unique<Node>(ActivityType::DROP, loc);
     node->add_back_activity(ActivityFactory::create_pair_activity(order).second);
     return node;
   }
@@ -111,7 +112,7 @@ class NodeTwPatternIdsTest : public ::testing::Test {
 
 }  // namespace
 
-TEST_F(NodeTwPatternIdsTest, CanonicalIdsAreSortedAndDeduplicated) {
+TEST_F(NodeDerivedCacheTest, CanonicalTwPatternIdsAreSortedAndDeduplicated) {
   Location* pick = this->MakeLocation("P");
   Location* drop = this->MakeLocation("D");
   // a 与 c 提货窗口内容相同, 共享同一个模式 id
@@ -121,75 +122,124 @@ TEST_F(NodeTwPatternIdsTest, CanonicalIdsAreSortedAndDeduplicated) {
   ASSERT_EQ(a->pick_tw_pattern_id, c->pick_tw_pattern_id);
   ASSERT_NE(a->pick_tw_pattern_id, b->pick_tw_pattern_id);
 
-  const Node::UPtr node = this->MakePickNode({a, b, c});
-  const TwPatternIdSet& ids = node->get_canonical_tw_pattern_ids();
+  const Node::UPtr node = this->MakePickNode(pick, {a, b, c});
+  const NodeDerivedCache& cache = node->get_derived_cache();
 
   std::vector<int> expected = {a->pick_tw_pattern_id, b->pick_tw_pattern_id};
   std::ranges::sort(expected);
-  EXPECT_EQ(ids.ids, expected);
-  EXPECT_FALSE(ids.dirty);
+  EXPECT_EQ(cache.tw_pattern_ids, expected);
+  EXPECT_FALSE(cache.tw_pattern_ids_dirty);
 }
 
-TEST_F(NodeTwPatternIdsTest, DropNodeUsesDropPatternIds) {
+TEST_F(NodeDerivedCacheTest, DropNodeUsesDropPatternIds) {
   Location* pick = this->MakeLocation("P");
   Location* drop = this->MakeLocation("D");
   Order* order = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
   ASSERT_NE(order->pick_tw_pattern_id, order->drop_tw_pattern_id);
 
-  const Node::UPtr node = this->MakeDropNode(order);
-  const TwPatternIdSet& ids = node->get_canonical_tw_pattern_ids();
-  EXPECT_EQ(ids.ids, std::vector<int>{order->drop_tw_pattern_id});
+  const Node::UPtr node = this->MakeDropNode(drop, order);
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids,
+            std::vector<int>{order->drop_tw_pattern_id});
 }
 
-TEST_F(NodeTwPatternIdsTest, HashMatchesKeyView) {
+TEST_F(NodeDerivedCacheTest, HashMatchesKeyView) {
   Location* pick = this->MakeLocation("P");
   Location* drop = this->MakeLocation("D");
   Order* a = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
   Order* b = this->MakeOrder(1, pick, drop, TimeWindow(0, 200), TimeWindow(0, 100));
 
-  const Node::UPtr node = this->MakePickNode({a, b});
-  const TwPatternIdSet& ids = node->get_canonical_tw_pattern_ids();
+  const Node::UPtr node = this->MakePickNode(pick, {a, b});
+  const NodeDerivedCache& cache = node->get_derived_cache();
 
-  EXPECT_EQ(ids.hash_code,
-            tw_key_hash_code(ids.ids.data(), static_cast<int>(ids.ids.size())));
-  const NodeTimeWindowKeyView view(ids.ids);
-  EXPECT_EQ(view.hash_code, ids.hash_code);
+  EXPECT_EQ(cache.tw_pattern_hash_code,
+            tw_key_hash_code(cache.tw_pattern_ids.data(),
+                             static_cast<int>(cache.tw_pattern_ids.size())));
+  const NodeTimeWindowKeyView view(cache.tw_pattern_ids);
+  EXPECT_EQ(view.hash_code, cache.tw_pattern_hash_code);
 }
 
-TEST_F(NodeTwPatternIdsTest, AddAndRemoveActivityInvalidatesCache) {
+TEST_F(NodeDerivedCacheTest, AddAndRemoveActivityInvalidatesCanonicalIds) {
   Location* pick = this->MakeLocation("P");
   Location* drop = this->MakeLocation("D");
   Order* a = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
   Order* b = this->MakeOrder(1, pick, drop, TimeWindow(0, 200), TimeWindow(0, 100));
 
-  Node::UPtr node = this->MakePickNode({a});
-  EXPECT_EQ(node->get_canonical_tw_pattern_ids().ids,
+  Node::UPtr node = this->MakePickNode(pick, {a});
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids,
             std::vector<int>{a->pick_tw_pattern_id});
-  ASSERT_FALSE(node->tw_pattern_ids_cache.dirty);
+  ASSERT_FALSE(node->derived_cache.tw_pattern_ids_dirty);
 
   // 新增 activity: 缓存必须失效, 取到的是新链的结论
   node->add_back_activity(ActivityFactory::create_pair_activity(b).first);
   std::vector<int> both = {a->pick_tw_pattern_id, b->pick_tw_pattern_id};
   std::ranges::sort(both);
-  EXPECT_EQ(node->get_canonical_tw_pattern_ids().ids, both);
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids, both);
 
   // 摘除 activity: 同上
   ASSERT_FALSE(node->remove_activity(node->last));
-  EXPECT_EQ(node->get_canonical_tw_pattern_ids().ids,
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids,
             std::vector<int>{a->pick_tw_pattern_id});
 }
 
-TEST_F(NodeTwPatternIdsTest, DeepCopyRecomputesCanonicalIds) {
+TEST_F(NodeDerivedCacheTest, DeepCopyRecomputesCanonicalIds) {
   Location* pick = this->MakeLocation("P");
   Location* drop = this->MakeLocation("D");
   Order* a = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
   Order* b = this->MakeOrder(1, pick, drop, TimeWindow(0, 200), TimeWindow(0, 100));
 
-  const Node::UPtr node = this->MakePickNode({a, b});
-  const std::vector<int> expected = node->get_canonical_tw_pattern_ids().ids;
+  const Node::UPtr node = this->MakePickNode(pick, {a, b});
+  const std::vector<int> expected = node->get_derived_cache().tw_pattern_ids;
 
   const Node::UPtr copy = NodeOps::deep_copy_chain(node.get());
   ASSERT_NE(copy, nullptr);
-  EXPECT_TRUE(copy->tw_pattern_ids_cache.dirty);
-  EXPECT_EQ(copy->get_canonical_tw_pattern_ids().ids, expected);
+  EXPECT_TRUE(copy->derived_cache.tw_pattern_ids_dirty);
+  EXPECT_EQ(copy->get_derived_cache().tw_pattern_ids, expected);
+}
+
+TEST_F(NodeDerivedCacheTest, WorkTimeSumsFixedAndActivityTimes) {
+  Location* pick = this->MakeLocation("P");
+  Location* drop = this->MakeLocation("D");
+  drop->work_plan->set_fixed_drop_time(3);
+  Order* a = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
+  a->drop_work_time = 5;
+  Order* b = this->MakeOrder(1, pick, drop, TimeWindow(0, 200), TimeWindow(0, 100));
+  b->drop_work_time = 7;
+
+  Node::UPtr node = std::make_unique<Node>(ActivityType::DROP, drop);
+  node->add_back_activity(ActivityFactory::create_pair_activity(a).second);
+  EXPECT_EQ(node->get_work_time(), 3 + 5);
+  ASSERT_FALSE(node->derived_cache.work_time_dirty);
+
+  node->add_back_activity(ActivityFactory::create_pair_activity(b).second);
+  EXPECT_EQ(node->get_work_time(), 3 + 5 + 7);
+
+  ASSERT_FALSE(node->remove_activity(node->last));
+  EXPECT_EQ(node->get_work_time(), 3 + 5);
+}
+
+TEST_F(NodeDerivedCacheTest, PickNodeWorkTimeUsesPickTimes) {
+  Location* pick = this->MakeLocation("P");
+  Location* drop = this->MakeLocation("D");
+  pick->work_plan->set_fixed_pick_time(2);
+  Order* a = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
+  a->pick_work_time = 9;
+
+  const Node::UPtr node = this->MakePickNode(pick, {a});
+  EXPECT_EQ(node->get_work_time(), 2 + 9);
+}
+
+TEST_F(NodeDerivedCacheTest, DeepCopyRecomputesWorkTime) {
+  Location* pick = this->MakeLocation("P");
+  Location* drop = this->MakeLocation("D");
+  drop->work_plan->set_fixed_drop_time(4);
+  Order* a = this->MakeOrder(0, pick, drop, TimeWindow(0, 100), TimeWindow(0, 200));
+  a->drop_work_time = 6;
+
+  const Node::UPtr node = this->MakeDropNode(drop, a);
+  EXPECT_EQ(node->get_work_time(), 4 + 6);
+
+  const Node::UPtr copy = NodeOps::deep_copy_chain(node.get());
+  ASSERT_NE(copy, nullptr);
+  EXPECT_TRUE(copy->derived_cache.work_time_dirty);
+  EXPECT_EQ(copy->get_work_time(), 4 + 6);
 }

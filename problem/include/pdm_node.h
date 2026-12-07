@@ -40,23 +40,32 @@ struct TimeWindowEnvelope {
 };
 
 /**
- * @brief 节点上时间窗模式 id 集合的规范形式
- * @details ids 升序去重, 与哈希一并缓存, 供时间窗缓存直接构建查找键而不必每次遍历活动链。
- * 活动链变更后由 Node::invalidate_derived_cache() 置脏, 下次取用时重算。
+ * @brief 节点上由活动链派生的缓存
+ * @details 时间窗模式 id 升序去重后与其哈希一并缓存, 供时间窗缓存直接构建查找键;
+ * 节点作业时间(固定时长 + 链上各订单作业时长)同为链的派生值, 共用同一个失效时机。
+ * 活动链变更后由 Node::invalidate_derived_cache() 置脏, 下次取用时各自重算。
  */
-struct TwPatternIdSet {
+struct NodeDerivedCache {
   /**
-   * @brief 规范形式的时间窗模式 id
+   * @brief 升序去重后的时间窗模式 id
    */
-  std::vector<int> ids;
+  std::vector<int> tw_pattern_ids;
   /**
-   * @brief 对 ids 计算的哈希, 与缓存键视图的哈希口径一致
+   * @brief 对 tw_pattern_ids 计算的哈希, 与缓存键视图的哈希口径一致
    */
-  std::uint64_t hash_code{0};
+  std::uint64_t tw_pattern_hash_code{0};
   /**
-   * @brief true 表示缓存内容需要重算
+   * @brief 节点作业时间, 单位: s
    */
-  bool dirty{true};
+  std::int64_t work_time{0};
+  /**
+   * @brief true 表示 tw_pattern_ids 与 tw_pattern_hash_code 需要重算
+   */
+  bool tw_pattern_ids_dirty{true};
+  /**
+   * @brief true 表示 work_time 需要重算
+   */
+  bool work_time_dirty{true};
 };
 
 /**
@@ -79,9 +88,9 @@ class Node {
    */
   std::vector<TimeWindowPlan> ptws;
   /**
-   * @brief 时间窗模式 id 集合缓存, 链不变时读它代替遍历活动链
+   * @brief 活动链派生值缓存, 链不变时读它代替遍历活动链
    */
-  mutable TwPatternIdSet tw_pattern_ids_cache;
+  mutable NodeDerivedCache derived_cache;
   /**
    * @brief first activity in the node
    */
@@ -153,12 +162,13 @@ class Node {
   void get_time_window_pattern_ids(bool is_pick, std::vector<int>& out) const;
 
   /**
-   * @brief 取升序去重后的时间窗模式 id 集合, 结果缓存在本节点上
+   * @brief 取活动链派生出的时间窗模式 id 集合与哈希, 结果缓存在本节点上
    * @details 首次取用或 activity 链变更后遍历一遍活动链并排序去重, 其余取用只返回缓存。
    * 提货节点取提货时间窗模式, 其余节点取卸货时间窗模式。
+   * @returns 引用节点上的缓存, 只保证 tw_pattern_ids 与 tw_pattern_hash_code 已就绪
    * @throws std::logic_error 订单缺少时间窗模式 id
    */
-  [[nodiscard]] const TwPatternIdSet& get_canonical_tw_pattern_ids() const;
+  [[nodiscard]] const NodeDerivedCache& get_derived_cache() const;
 
   /**
    * @brief 使节点上的派生缓存失效

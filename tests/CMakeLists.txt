@@ -98,9 +98,9 @@ add_executable(pdm_node_test problem/pdm_node_test.cpp)
 target_link_libraries(pdm_node_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_node_test COMMAND pdm_node_test)
 
-add_executable(pdm_node_tw_pattern_ids_test problem/pdm_node_tw_pattern_ids_test.cpp)
-target_link_libraries(pdm_node_tw_pattern_ids_test PRIVATE yun_problem GTest::gtest_main)
-add_test(NAME pdm_node_tw_pattern_ids_test COMMAND pdm_node_tw_pattern_ids_test)
+add_executable(pdm_node_derived_cache_test problem/pdm_node_derived_cache_test.cpp)
+target_link_libraries(pdm_node_derived_cache_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_node_derived_cache_test COMMAND pdm_node_derived_cache_test)
 
 add_executable(pdm_parameter_test problem/pdm_parameter_test.cpp)
 target_link_libraries(pdm_parameter_test PRIVATE yun_problem GTest::gtest_main)

@@ -147,22 +147,30 @@ void Node::get_time_window_pattern_ids(bool is_pick, std::vector<int>& out) cons
   }
 }
 
-void Node::invalidate_derived_cache() const { this->tw_pattern_ids_cache.dirty = true; }
+void Node::invalidate_derived_cache() const {
+  this->derived_cache.tw_pattern_ids_dirty = true;
+  this->derived_cache.work_time_dirty = true;
+}
 
-const TwPatternIdSet& Node::get_canonical_tw_pattern_ids() const {
-  TwPatternIdSet& cache = this->tw_pattern_ids_cache;
-  if (!cache.dirty) {
+const NodeDerivedCache& Node::get_derived_cache() const {
+  NodeDerivedCache& cache = this->derived_cache;
+  if (!cache.tw_pattern_ids_dirty) {
     return cache;
   }
   // get_time_window_pattern_ids 会先清空缓冲, 容量在链接不变的多次取用之间复用
-  this->get_time_window_pattern_ids(this->is_pick(), cache.ids);
-  tw_key_canonicalize(cache.ids);
-  cache.hash_code = tw_key_hash_code(cache.ids.data(), static_cast<int>(cache.ids.size()));
-  cache.dirty = false;
+  this->get_time_window_pattern_ids(this->is_pick(), cache.tw_pattern_ids);
+  tw_key_canonicalize(cache.tw_pattern_ids);
+  cache.tw_pattern_hash_code =
+      tw_key_hash_code(cache.tw_pattern_ids.data(), static_cast<int>(cache.tw_pattern_ids.size()));
+  cache.tw_pattern_ids_dirty = false;
   return cache;
 }
 
 std::int64_t Node::get_work_time() const {
+  NodeDerivedCache& cache = this->derived_cache;
+  if (!cache.work_time_dirty) {
+    return cache.work_time;
+  }
   std::int64_t work_time = 0;
   if (this->activity_type == ActivityType::DROP) {
     work_time += this->loc->work_plan->fixed_drop_time;
@@ -179,6 +187,8 @@ std::int64_t Node::get_work_time() const {
       tail_activity = tail_activity->prev;
     }
   }
+  cache.work_time = work_time;
+  cache.work_time_dirty = false;
   return work_time;
 }
 
