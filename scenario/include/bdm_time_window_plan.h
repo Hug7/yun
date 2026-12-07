@@ -73,4 +73,11 @@ namespace TimeWindowPlanFactory {
  */
 [[nodiscard]] std::vector<TimeWindowPlan> create_time_window_plans(
     const std::vector<TimeWindow>& time_windows);
+
+/**
+ * @brief 根据时间窗构造时间窗计划列表并写入 out
+ * @details 复用 out 已分配的容量; 返回后 out 只含有本次构造的计划
+ */
+void fill_time_window_plans(const std::vector<TimeWindow>& time_windows,
+                            std::vector<TimeWindowPlan>& out);
 }  // namespace TimeWindowPlanFactory

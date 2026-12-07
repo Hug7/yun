@@ -160,16 +160,10 @@ HcPrecheckVerdict HcAvailableVehicle::precheck(const HcPrecheckInput& input) con
 HardConstrScore HcTimeWindow::eval(Load* load) {
   // 更新站点间距离和时间
   load->update_node_dist_time();
-  // 更新并时间窗
-  load->update_time_window();
-
-  auto tail_node = load->last_node;
-  while (tail_node != nullptr) {
-    if (tail_node->ptws.empty() || tail_node->ptws[0].over_time > 0) {
-      return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                             InfeasibleReasonCollection::TIME_WINDOW);
-    }
-    tail_node = tail_node->prev;
+  // 前推时间窗, 并就地判定不可行
+  if (!load->update_time_window()) {
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           InfeasibleReasonCollection::TIME_WINDOW);
   }
 
   return HardConstrScore(this->code);

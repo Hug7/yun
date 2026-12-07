@@ -63,9 +63,17 @@ std::vector<TimeWindowPlan> TimeWindowPlanFactory::default_time_window_plans() {
 std::vector<TimeWindowPlan> TimeWindowPlanFactory::create_time_window_plans(
     const std::vector<TimeWindow>& time_windows) {
   std::vector<TimeWindowPlan> res;
-  res.reserve(time_windows.size());
-  for (const auto& time_window : time_windows) {
-    res.emplace_back(time_window);
-  }
+  fill_time_window_plans(time_windows, res);
   return res;
+}
+
+void TimeWindowPlanFactory::fill_time_window_plans(const std::vector<TimeWindow>& time_windows,
+                                                   std::vector<TimeWindowPlan>& out) {
+  out.clear();
+  if (out.capacity() < time_windows.size()) {
+    out.reserve(time_windows.size());
+  }
+  for (const auto& time_window : time_windows) {
+    out.emplace_back(time_window);
+  }
 }

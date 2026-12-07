@@ -117,7 +117,13 @@ class Load {
 
   void update_end_node_dist_time() const;
 
-  void update_time_window() const;
+  /**
+   * @brief 沿节点链前推时间窗
+   * @details 逐节点前推, 任一节点的窗口集合为空或首个计划已超时即返回 false;
+   * 此时该节点之后的节点保留上一次推导写入的 ptws。
+   * @return false 表示时间窗已不可行
+   */
+  [[nodiscard]] bool update_time_window() const;
 
   /**
    * @brief 节点的时间窗口包络
@@ -193,6 +199,13 @@ class Load {
   [[nodiscard]] LabelsetValueBitset* get_order_labelset_value_bitset_sd() const;
 
   [[nodiscard]] LabelsetValueBitset* get_order_labelset_value_bitset_mp() const;
+
+  /**
+   * @brief 沿节点链前推时间窗
+   * @param stop_on_infeasible 为 true 时在首个不可行节点处返回, 其后节点的 ptws 保持原值
+   * @return 链上全部节点都可行时返回 true
+   */
+  [[nodiscard]] bool propagate_time_window(bool stop_on_infeasible) const;
 };
 
 /**

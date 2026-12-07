@@ -130,6 +130,10 @@ add_executable(hc_time_window_slot_precheck_test problem/hc_time_window_slot_pre
 target_link_libraries(hc_time_window_slot_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_time_window_slot_precheck_test COMMAND hc_time_window_slot_precheck_test)
 
+add_executable(hc_time_window_eval_test problem/hc_time_window_eval_test.cpp)
+target_link_libraries(hc_time_window_eval_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME hc_time_window_eval_test COMMAND hc_time_window_eval_test)
+
 add_executable(prob_pattern_spmd_test problem/prob_pattern_spmd_test.cpp)
 target_link_libraries(prob_pattern_spmd_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME prob_pattern_spmd_test COMMAND prob_pattern_spmd_test)
