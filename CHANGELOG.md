@@ -7,6 +7,7 @@
 
 ### Changed
 
+- 归并ruin算子的提卸动作追加与 Shaw 补选尾段，并将 Shaw 补选的参数、随机数等上提为 `AlnsRuinOperator` 基类成员。
 - 抽出ruin算子的公共参数校验、格式化与随机取数辅助函数（`algo_alns_ruin_common`），参数越界统一抛 `std::invalid_argument`。
 - 简化ruin算子的代码，减少冗余的`pick_activities`代码。
 - 优化槽位预检：`HcTimeWindow::precheck_slot`跨车型最短行驶时间改为首次预检时构建一次、之后查表。 (#90)

@@ -94,19 +94,15 @@ std::vector<std::size_t> select_worst_removal_indices(const std::vector<double>&
 AlnsRuinWorstRemovalOrder::AlnsRuinWorstRemovalOrder(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinWorstRemovalOrderParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context,
-                       _order_relationship_graph),
+    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context, _parameter.shaw,
+                       _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
-  this->random = std::make_unique<RandomUtils>(this->parameter.seed);
-
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
   // p < 1 会把选择偏向收益最低者, 与"最差移除"语义相反
   if (this->parameter.noise_exponent < 1.0) {
     throw std::invalid_argument(this->code + ": `noise_exponent` must be >= 1, got " +
                                 std::to_string(this->parameter.noise_exponent));
   }
-
-  this->parameter.shaw.validate(this->code);
 }
 
 std::string AlnsRuinWorstRemovalOrder::format_parameters() const {
@@ -254,24 +250,13 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
   select_pick_activities.reserve(selected.size());
   for (const std::size_t local_ind : selected) {
     const WorstCandidate& candidate = candidates[local_ind];
-    auto& load_activities = select_order_res[candidate.load_ind];
-    if (load_activities == nullptr) {
-      load_activities = std::make_unique<AlnsRuinLoadActivity>(candidate.load_ind);
-    }
-    // 提卸成对移除
-    load_activities->activities.emplace_back(candidate.pick);
-    load_activities->activities.emplace_back(candidate.pick->related);
+    append_ruin_order(select_order_res, candidate.load_ind, candidate.pick);
 
     select_pick_activities.emplace_back(candidate.pick);
   }
 
   // Shaw 补选: 从算子自身选出的订单出发, 按相近度补足额外要移除的订单
-  if (this->parameter.shaw.enabled()) {
-    const auto pick_activities = collect_pick_activities(sol);
-    std::vector<int> seed_indices = find_pick_indices(pick_activities, select_pick_activities);
-    append_shaw_removal(pick_activities, seed_indices, this->parameter.shaw,
-                        this->order_relationship_graph, *this->random, select_order_res);
-  }
+  append_shaw_removal(sol, select_pick_activities, select_order_res);
 
   return select_order_res;
 }

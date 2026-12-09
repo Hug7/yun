@@ -55,19 +55,15 @@ RuinNodeSpan select_ruin_node_span(const int node_count, RandomUtils& random) {
 AlnsRuinRandomSegmentRemoval::AlnsRuinRandomSegmentRemoval(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinRandomSegmentRemovalParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomSegmentRemoval, _context,
-                       _order_relationship_graph),
+    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomSegmentRemoval, _context, _parameter.shaw,
+                       _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
-  this->random = std::make_unique<RandomUtils>(this->parameter.seed);
-
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
   // 少于一条车次时算子不会破坏任何车次, 无法参与搜索
   if (this->parameter.max_ruin_load_count < 1) {
     throw std::invalid_argument(this->code + ": `max_ruin_load_count` must be >= 1, got " +
                                 std::to_string(this->parameter.max_ruin_load_count));
   }
-
-  this->parameter.shaw.validate(this->code);
 }
 
 std::string AlnsRuinRandomSegmentRemoval::format_parameters() const {
@@ -132,21 +128,13 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomSegmentRemoval
     if (segment_activities.empty()) {
       continue;
     }
-    auto& load_activities = select_load_res[load_ind];
-    if (load_activities == nullptr) {
-      load_activities = std::make_unique<AlnsRuinLoadActivity>(load_ind);
-    }
-    load_activities->activities = std::move(segment_activities);
+    ensure_ruin_load_activities(select_load_res, load_ind).activities =
+        std::move(segment_activities);
     removed_order_count += segment_order_count;
     ++ruined_load_count;
   }
   // Shaw 补选: 从片段移除的订单出发, 按相近度补足额外要移除的订单
-  if (this->parameter.shaw.enabled()) {
-    const std::vector<std::pair<int, Activity*>> pick_activities = collect_pick_activities(sol);
-    const std::vector<int> seed_indices = find_pick_indices(pick_activities, removed_picks);
-    append_shaw_removal(pick_activities, seed_indices, this->parameter.shaw,
-                        this->order_relationship_graph, *this->random, select_load_res);
-  }
+  append_shaw_removal(sol, removed_picks, select_load_res);
 
   return select_load_res;
 }

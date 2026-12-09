@@ -9,13 +9,21 @@
 
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
+#include "algo_alns_repair_fixture.h"
+#include "algo_alns_ruin_fixture.h"
 #include "algo_alns_ruin_random_removal_load.h"
 #include "algo_alns_ruin_random_removal_order.h"
 #include "algo_alns_ruin_random_segment_removal.h"
 #include "algo_alns_ruin_worst_removal_order.h"
 #include "c_random_utils.h"
+#include "pdm_activity.h"
+#include "pdm_load.h"
+#include "pdm_solution.h"
+
+using algo_alns_ruin_test::make_solution_with_loads;
 
 namespace {
 
@@ -77,6 +85,35 @@ TEST(RandomRankPositionTest, SameSeedProducesSamePosition) {
   for (int u = 0; u < 50; ++u) {
     EXPECT_EQ(random_rank_position(9, 3.0, random_a), random_rank_position(9, 3.0, random_b));
   }
+}
+
+// ====== 移除结果按 load 归集, 订单的提卸动作成对追加 ======
+TEST(RuinCommonTest, AppendRuinOrderGroupsPickAndDropPerLoad) {
+  const AlnsRepairFixture fixture;
+  auto solution = make_solution_with_loads(
+      fixture, {{fixture.orders()[0], fixture.orders()[1]}, {fixture.orders()[2]}});
+  const std::vector<Activity*> first_load_picks = solution->loads[0]->get_pick_activities();
+  const std::vector<Activity*> second_load_picks = solution->loads[1]->get_pick_activities();
+  ASSERT_EQ(first_load_picks.size(), 2U);
+  ASSERT_EQ(second_load_picks.size(), 1U);
+
+  std::unordered_map<int, AlnsRuinLoadActivity::UPtr> result;
+  append_ruin_order(result, 0, first_load_picks[0]);
+  append_ruin_order(result, 1, second_load_picks[0]);
+  append_ruin_order(result, 0, first_load_picks[1]);
+
+  ASSERT_EQ(result.size(), 2U);
+  const auto& first_activities = result.at(0)->activities;
+  ASSERT_EQ(first_activities.size(), 4U);
+  EXPECT_EQ(first_activities[0], first_load_picks[0]);
+  EXPECT_EQ(first_activities[1], first_load_picks[0]->related);
+  EXPECT_EQ(first_activities[2], first_load_picks[1]);
+  EXPECT_EQ(first_activities[3], first_load_picks[1]->related);
+
+  const auto& second_activities = result.at(1)->activities;
+  ASSERT_EQ(second_activities.size(), 2U);
+  EXPECT_EQ(second_activities[0], second_load_picks[0]);
+  EXPECT_EQ(second_activities[1], second_load_picks[0]->related);
 }
 
 // ====== 四个 ruin 算子的公共参数校验与格式化 ======

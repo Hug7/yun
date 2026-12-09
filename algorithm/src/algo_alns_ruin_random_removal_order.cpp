@@ -16,13 +16,10 @@
 AlnsRuinRandomRemovalOrder::AlnsRuinRandomRemovalOrder(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinRandomRemovalOrderParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalOrder, _context,
-                       _order_relationship_graph),
+    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalOrder, _context, _parameter.shaw,
+                       _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
-  this->random = std::make_unique<RandomUtils>(this->parameter.seed);
-
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
-  this->parameter.shaw.validate(this->code);
 }
 
 std::string AlnsRuinRandomRemovalOrder::format_parameters() const {
@@ -47,27 +44,16 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomRemovalOrder::
                                                    this->parameter.max_rate, *this->random);
   // 随机打乱后取前 select_order_count 个订单, 按所属load归集待移除的activity
   this->random->shuffle(pick_activities);
+  std::vector<Activity*> seed_picks;
+  seed_picks.reserve(static_cast<std::size_t>(select_order_count));
   for (int u = 0; u < select_order_count; ++u) {
     const auto [load_ind, pick_activity] = pick_activities[u];
-    auto& load_activities = select_order_res[load_ind];
-    if (load_activities == nullptr) {
-      load_activities = std::make_unique<AlnsRuinLoadActivity>(load_ind);
-    }
-    // 提卸成对移除
-    load_activities->activities.emplace_back(pick_activity);
-    load_activities->activities.emplace_back(pick_activity->related);
+    append_ruin_order(select_order_res, load_ind, pick_activity);
+    seed_picks.push_back(pick_activity);
   }
 
   // Shaw 补选: 以自身选出的订单为种子, 从其余订单中补选相近订单
-  if (this->parameter.shaw.enabled()) {
-    std::vector<int> seed_indices;
-    seed_indices.reserve(static_cast<std::size_t>(select_order_count));
-    for (int u = 0; u < select_order_count; ++u) {
-      seed_indices.push_back(u);
-    }
-    append_shaw_removal(pick_activities, seed_indices, this->parameter.shaw,
-                        this->order_relationship_graph, *this->random, select_order_res);
-  }
+  append_shaw_removal(pick_activities, seed_picks, select_order_res);
 
   return select_order_res;
 }

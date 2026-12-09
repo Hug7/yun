@@ -29,7 +29,9 @@ constexpr double kMinWeight = 0.05;
  */
 class FakeRuin final : public AlnsRuinOperator {
  public:
-  FakeRuin() : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, nullptr) {}
+  FakeRuin()
+      : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, nullptr,
+                         AlnsRuinShawRemovalParam{}) {}
 
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> execute(Solution* /*sol*/) override {
     return {};

@@ -7,8 +7,15 @@
 
 #include <cstddef>
 #include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
+#include "algo_alns_ruin.h"
+
+class Activity;
 class RandomUtils;
+class Solution;
 
 /**
  * @brief 校验 ruin 算子的移除比例参数
@@ -44,3 +51,27 @@ int sample_ruin_count(int count, double min_rate, double max_rate, RandomUtils& 
  * @param random 随机源
  */
 std::size_t random_rank_position(std::size_t size, double noise_exponent, RandomUtils& random);
+
+/**
+ * @brief 收集解中全部已分配订单的 (load 下标, 提货 activity)
+ * @param sol 当前解
+ */
+[[nodiscard]] std::vector<std::pair<int, Activity*>> collect_pick_activities(const Solution* sol);
+
+/**
+ * @brief 取或创建某个 load 的移除容器
+ * @param result 移除结果, 按 load 归并
+ * @param load_ind load 索引
+ * @return 该 load 的移除容器, 不存在时先创建再返回
+ */
+AlnsRuinLoadActivity& ensure_ruin_load_activities(
+    std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result, int load_ind);
+
+/**
+ * @brief 把订单的提货与卸货动作一起追加到移除结果
+ * @param result 移除结果, 按 load 归并
+ * @param load_ind 订单所属 load 索引
+ * @param pick 订单的提货 activity
+ */
+void append_ruin_order(std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result, int load_ind,
+                       Activity* pick);

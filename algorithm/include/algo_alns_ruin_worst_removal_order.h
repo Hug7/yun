@@ -65,10 +65,7 @@ class AlnsRuinWorstRemovalOrder : public AlnsRuinOperator {
    * @brief 结构化参数
    */
   const AlnsRuinWorstRemovalOrderParam parameter;
-  /**
-   * @brief 随机数
-   */
-  RandomUtils::UPtr random;
+
   explicit AlnsRuinWorstRemovalOrder(const SolverContext* _context,
                                      const OrderRelationshipGraph* _order_relationship_graph,
                                      const AlnsRuinWorstRemovalOrderParam& _parameter);

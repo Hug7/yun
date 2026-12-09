@@ -5,10 +5,33 @@
 
 #include "algo_alns_ruin.h"
 
+#include <algorithm>
+#include <magic_enum/magic_enum.hpp>
+#include <memory>
 #include <ranges>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
+#include "algo_alns_ruin_common.h"
+#include "algo_alns_ruin_related_order.h"
+#include "pdm_activity.h"
+#include "pdm_load.h"
+
 // ====== implement of AlnsRuinOperator ======
+AlnsRuinOperator::AlnsRuinOperator(const AlnsRuinOperatorCode operator_code,
+                                   const SolverContext* _context,
+                                   const AlnsRuinShawRemovalParam& _shaw,
+                                   const OrderRelationshipGraph* _order_relationship_graph,
+                                   const int random_seed)
+    : code(std::string(magic_enum::enum_name(operator_code))),
+      context(_context),
+      order_relationship_graph(_order_relationship_graph),
+      shaw(_shaw),
+      random(std::make_unique<RandomUtils>(random_seed)) {
+  this->shaw.validate(this->code);
+}
+
 void AlnsRuinOperator::call(Solution* sol) {
   // 执行算子获取要移除的 load->activities 列表
   auto ruin_load_activities_map = this->execute(sol);
@@ -68,4 +91,74 @@ void AlnsRuinOperator::call(Solution* sol) {
       this->context->problem->eval_load(cur_load);
     }
   }
+}
+
+// ====== implement of shaw removal helpers ======
+namespace {
+
+std::vector<int> find_pick_indices(const std::vector<std::pair<int, Activity*>>& pick_activities,
+                                   const std::vector<Activity*>& picks) {
+  const std::unordered_set<Activity*> pick_set(picks.begin(), picks.end());
+  std::vector<int> indices;
+  for (std::size_t u = 0; u < pick_activities.size(); ++u) {
+    if (pick_set.contains(pick_activities[u].second)) {
+      indices.push_back(static_cast<int>(u));
+    }
+  }
+  return indices;
+}
+
+std::vector<int> select_shaw_removal_indices(
+    const std::vector<std::pair<int, Activity*>>& pick_activities,
+    const std::vector<int>& seed_indices, const int shaw_order_count,
+    const OrderRelationshipGraph* graph, const AlnsRuinShawRemovalParam& shaw,
+    RandomUtils& random) {
+  if (shaw_order_count <= 0) {
+    return seed_indices;
+  }
+  // 相近度函数按局部下标访问订单: 下标即 pick_activities 的下标
+  std::vector<const Order*> order_of_pick;
+  order_of_pick.reserve(pick_activities.size());
+  for (const auto& activity : pick_activities | std::views::values) {
+    order_of_pick.push_back(activity->order);
+  }
+  const int target_count = static_cast<int>(seed_indices.size()) + shaw_order_count;
+  return select_related_removal_order_indices(static_cast<int>(pick_activities.size()),
+                                              make_shaw_order_distance_func(graph, order_of_pick),
+                                              seed_indices, target_count, shaw.spatial_weight,
+                                              shaw.time_weight, shaw.noise_exponent, random);
+}
+
+}  // namespace
+
+void AlnsRuinOperator::append_shaw_removal(
+    const std::vector<std::pair<int, Activity*>>& pick_activities,
+    const std::vector<Activity*>& seed_picks,
+    std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result) const {
+  if (!this->shaw.enabled() || pick_activities.empty()) {
+    return;
+  }
+  // 找到种子订单的索引列表
+  const std::vector<int> seed_indices = find_pick_indices(pick_activities, seed_picks);
+  // 获取要关联的订单数量
+  const int shaw_order_count = this->random->random_int(static_cast<int>(pick_activities.size()),
+                                                        this->shaw.min_rate, this->shaw.max_rate);
+  // 获取关联扩展后的订单索引
+  const std::vector<int> expanded =
+      select_shaw_removal_indices(pick_activities, seed_indices, shaw_order_count,
+                                  this->order_relationship_graph, this->shaw, *this->random);
+  // 结果中的前 seed_indices.size() 个是种子, 已归集
+  for (std::size_t u = seed_indices.size(); u < expanded.size(); ++u) {
+    const auto& [load_ind, pick] = pick_activities[static_cast<std::size_t>(expanded[u])];
+    append_ruin_order(result, load_ind, pick);
+  }
+}
+
+void AlnsRuinOperator::append_shaw_removal(
+    const Solution* sol, const std::vector<Activity*>& seed_picks,
+    std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result) const {
+  if (!this->shaw.enabled()) {
+    return;
+  }
+  this->append_shaw_removal(collect_pick_activities(sol), seed_picks, result);
 }

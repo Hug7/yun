@@ -8,7 +8,6 @@
 #include "algo_alns_ruin.h"
 #include "algo_alns_ruin_shaw_removal.h"
 #include "c_constant.h"
-#include "c_random_utils.h"
 
 /**
  * @brief alns ruin算子`RuinRandomRemovalLoad`的参数
@@ -42,10 +41,6 @@ class AlnsRuinRandomRemovalLoad : public AlnsRuinOperator {
    * @brief 结构化参数
    */
   const AlnsRuinRandomRemovalLoadParam parameter;
-  /**
-   * @brief 随机数
-   */
-  RandomUtils::UPtr random;
 
   explicit AlnsRuinRandomRemovalLoad(const SolverContext* _context,
                                      const OrderRelationshipGraph* _order_relationship_graph,

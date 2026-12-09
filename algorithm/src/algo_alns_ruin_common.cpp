@@ -8,9 +8,13 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <memory>
 #include <stdexcept>
 
 #include "c_random_utils.h"
+#include "pdm_activity.h"
+#include "pdm_load.h"
+#include "pdm_solution.h"
 
 void validate_ruin_rate(const std::string& operator_code, const double min_rate,
                         const double max_rate) {
@@ -42,4 +46,31 @@ std::size_t random_rank_position(const std::size_t size, const double noise_expo
   const double scaled =
       std::pow(random.random_double(), noise_exponent) * static_cast<double>(size);
   return std::min(size - 1, static_cast<std::size_t>(scaled));
+}
+
+AlnsRuinLoadActivity& ensure_ruin_load_activities(
+    std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result, const int load_ind) {
+  auto& load_activities = result[load_ind];
+  if (load_activities == nullptr) {
+    load_activities = std::make_unique<AlnsRuinLoadActivity>(load_ind);
+  }
+  return *load_activities;
+}
+
+void append_ruin_order(std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result,
+                       const int load_ind, Activity* const pick) {
+  auto& load_activities = ensure_ruin_load_activities(result, load_ind);
+  load_activities.activities.emplace_back(pick);
+  load_activities.activities.emplace_back(pick->related);
+}
+
+std::vector<std::pair<int, Activity*>> collect_pick_activities(const Solution* sol) {
+  std::vector<std::pair<int, Activity*>> pick_activities;
+  pick_activities.reserve(sol->orders_view.size());
+  for (int load_ind = 0; load_ind < static_cast<int>(sol->loads.size()); ++load_ind) {
+    for (Activity* pick : sol->loads[static_cast<std::size_t>(load_ind)]->get_pick_activities()) {
+      pick_activities.emplace_back(load_ind, pick);
+    }
+  }
+  return pick_activities;
 }
