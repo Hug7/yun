@@ -270,6 +270,8 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
   const std::vector<std::size_t> selected = select_worst_removal_indices(
       gains, select_count, this->parameter.noise_exponent, *this->select_order_random);
 
+  std::vector<Activity*> select_pick_activities;
+  select_pick_activities.reserve(selected.size());
   for (const std::size_t local_ind : selected) {
     const WorstCandidate& candidate = candidates[local_ind];
     auto& load_activities = select_order_res[candidate.load_ind];
@@ -279,21 +281,15 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     // 提卸成对移除
     load_activities->activities.emplace_back(candidate.pick);
     load_activities->activities.emplace_back(candidate.pick->related);
+
+    select_pick_activities.emplace_back(candidate.pick);
   }
 
   // Shaw 补选: 从算子自身选出的订单出发, 按相近度补足额外要移除的订单
   if (this->parameter.shaw.enabled()) {
-    std::vector<std::pair<int, Activity*>> candidate_picks;
-    candidate_picks.reserve(candidates.size());
-    for (const auto& candidate : candidates) {
-      candidate_picks.emplace_back(candidate.load_ind, candidate.pick);
-    }
-    std::vector<int> seed_indices;
-    seed_indices.reserve(selected.size());
-    for (const std::size_t local_ind : selected) {
-      seed_indices.push_back(static_cast<int>(local_ind));
-    }
-    append_shaw_removal(candidate_picks, seed_indices, this->parameter.shaw,
+    const auto pick_activities = collect_pick_activities(sol);
+    std::vector<int> seed_indices = find_pick_indices(pick_activities, select_pick_activities);
+    append_shaw_removal(pick_activities, seed_indices, this->parameter.shaw,
                         this->order_relationship_graph, *this->select_order_random,
                         select_order_res);
   }

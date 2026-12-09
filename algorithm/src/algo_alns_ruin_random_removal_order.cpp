@@ -52,14 +52,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomRemovalOrder::
     Solution* sol) {
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> select_order_res;
   // 遍历解中所有的activity, 收集每个订单的提货activity: (所属load索引, pick activity)
-  std::vector<std::pair<int, Activity*>> pick_activities;
-  pick_activities.reserve(sol->orders_view.size());
-  const int load_count = static_cast<int>(sol->loads.size());
-  for (int load_ind = 0; load_ind < load_count; ++load_ind) {
-    for (const auto& activity : sol->loads[load_ind]->get_pick_activities()) {
-      pick_activities.emplace_back(load_ind, activity);
-    }
-  }
+  std::vector<std::pair<int, Activity*>> pick_activities = collect_pick_activities(sol);
   // 没有要处理的订单
   const int order_count = static_cast<int>(pick_activities.size());
   if (order_count == 0) {

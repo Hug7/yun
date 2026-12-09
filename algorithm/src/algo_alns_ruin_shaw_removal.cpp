@@ -67,6 +67,7 @@ std::string AlnsRuinShawRemovalParam::format_parameters() const {
 // ====== implement of shaw removal helpers ======
 std::vector<std::pair<int, Activity*>> collect_pick_activities(const Solution* sol) {
   std::vector<std::pair<int, Activity*>> pick_activities;
+  pick_activities.reserve(sol->orders_view.size());
   for (int load_ind = 0; load_ind < static_cast<int>(sol->loads.size()); ++load_ind) {
     for (Activity* pick : sol->loads[static_cast<std::size_t>(load_ind)]->get_pick_activities()) {
       pick_activities.emplace_back(load_ind, pick);
