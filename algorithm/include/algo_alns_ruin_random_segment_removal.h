@@ -73,7 +73,7 @@ class AlnsRuinRandomSegmentRemoval : public AlnsRuinOperator {
   /**
    * @brief 随机数
    */
-  RandomUtils::UPtr segment_random;
+  RandomUtils::UPtr random;
   explicit AlnsRuinRandomSegmentRemoval(const SolverContext* _context,
                                         const OrderRelationshipGraph* _order_relationship_graph,
                                         const AlnsRuinRandomSegmentRemovalParam& _parameter);

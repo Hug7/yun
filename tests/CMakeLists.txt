@@ -34,6 +34,11 @@ target_link_libraries(algo_alns_ruin_random_segment_removal_test PRIVATE
 add_test(NAME algo_alns_ruin_random_segment_removal_test
     COMMAND algo_alns_ruin_random_segment_removal_test)
 
+add_executable(algo_alns_ruin_common_test algorithm/algo_alns_ruin_common_test.cpp)
+target_link_libraries(algo_alns_ruin_common_test PRIVATE
+    yun_algorithm GTest::gtest_main)
+add_test(NAME algo_alns_ruin_common_test COMMAND algo_alns_ruin_common_test)
+
 add_executable(algo_ls_knn_prune_test algorithm/algo_ls_knn_prune_test.cpp)
 target_link_libraries(algo_ls_knn_prune_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_knn_prune_test COMMAND algo_ls_knn_prune_test)

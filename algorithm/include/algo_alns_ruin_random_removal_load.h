@@ -45,7 +45,7 @@ class AlnsRuinRandomRemovalLoad : public AlnsRuinOperator {
   /**
    * @brief 随机数
    */
-  RandomUtils::UPtr select_load_random;
+  RandomUtils::UPtr random;
 
   explicit AlnsRuinRandomRemovalLoad(const SolverContext* _context,
                                      const OrderRelationshipGraph* _order_relationship_graph,

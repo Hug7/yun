@@ -13,6 +13,7 @@
 #include <numeric>
 #include <vector>
 
+#include "algo_alns_ruin_common.h"
 #include "bdm_time_window_utils.h"
 #include "pdm_graph_order.h"
 #include "pdm_order.h"
@@ -147,11 +148,7 @@ std::vector<int> select_related_removal_order_indices(
       }
       return pool[lhs] < pool[rhs];
     });
-    // 按 `pos = floor(|pool| * y^p)` 取位: p 越大越集中在最相近者
-    const double random_value = random.random_double();
-    const double scaled =
-        static_cast<double>(ranked.size()) * std::pow(random_value, noise_exponent);
-    const std::size_t pos = std::min(ranked.size() - 1, static_cast<std::size_t>(scaled));
+    const std::size_t pos = random_rank_position(ranked.size(), noise_exponent, random);
     const std::size_t chosen_pos = ranked[pos];
     const int chosen_order = pool[chosen_pos];
     selected.push_back(chosen_order);

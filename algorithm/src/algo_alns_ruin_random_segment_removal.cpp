@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "algo_alns_ruin_common.h"
 #include "algo_alns_ruin_shaw_removal.h"
 
 namespace {
@@ -57,22 +58,9 @@ AlnsRuinRandomSegmentRemoval::AlnsRuinRandomSegmentRemoval(
     : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomSegmentRemoval, _context,
                        _order_relationship_graph),
       parameter(_parameter) {
-  this->segment_random = std::make_unique<RandomUtils>(this->parameter.seed);
+  this->random = std::make_unique<RandomUtils>(this->parameter.seed);
 
-  // 校验参数
-  if (this->parameter.min_rate < 0.0 || this->parameter.min_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `min_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.min_rate));
-  }
-  if (this->parameter.max_rate < 0.0 || this->parameter.max_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `max_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.max_rate));
-  }
-  if (this->parameter.min_rate > this->parameter.max_rate) {
-    throw std::invalid_argument(
-        this->code + ": `min_rate` (" + std::to_string(this->parameter.min_rate) +
-        ") must not exceed `max_rate` (" + std::to_string(this->parameter.max_rate) + ")");
-  }
+  validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
   // 少于一条车次时算子不会破坏任何车次, 无法参与搜索
   if (this->parameter.max_ruin_load_count < 1) {
     throw std::invalid_argument(this->code + ": `max_ruin_load_count` must be >= 1, got " +
@@ -84,9 +72,8 @@ AlnsRuinRandomSegmentRemoval::AlnsRuinRandomSegmentRemoval(
 
 std::string AlnsRuinRandomSegmentRemoval::format_parameters() const {
   return std::format(
-      "seed={}, min_rate={}, max_rate={}, "
-      "max_ruin_load_count={}, {}",
-      this->parameter.seed, this->parameter.min_rate, this->parameter.max_rate,
+      "{}, max_ruin_load_count={}, {}",
+      format_ruin_rate(this->parameter.seed, this->parameter.min_rate, this->parameter.max_rate),
       this->parameter.max_ruin_load_count, this->parameter.shaw.format_parameters());
 }
 
@@ -103,15 +90,14 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomSegmentRemoval
     return select_load_res;
   }
   // 目标移除量按比例区间随机, 至少 1 单
-  const int target_order_count =
-      std::max(1, this->segment_random->random_int(assigned_order_count, this->parameter.min_rate,
-                                                   this->parameter.max_rate));
+  const int target_order_count = sample_ruin_count(assigned_order_count, this->parameter.min_rate,
+                                                   this->parameter.max_rate, *this->random);
   int removed_order_count = 0;
   int ruined_load_count = 0;
   // 片段内被移除的提货 activity, 作为 Shaw 补选的种子
   std::vector<Activity*> removed_picks;
   // 车次随机排序后逐条破坏, 每条车次至多破坏一次
-  for (const int load_ind : this->segment_random->shuffled_range(load_count)) {
+  for (const int load_ind : this->random->shuffled_range(load_count)) {
     if (removed_order_count >= target_order_count ||
         ruined_load_count >= this->parameter.max_ruin_load_count) {
       break;
@@ -129,7 +115,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomSegmentRemoval
       continue;
     }
     const RuinNodeSpan span =
-        select_ruin_node_span(static_cast<int>(side_nodes.size()), *this->segment_random);
+        select_ruin_node_span(static_cast<int>(side_nodes.size()), *this->random);
     std::vector<Activity*> segment_activities;
     int segment_order_count = 0;
     for (int node_ind = span.start; node_ind < span.start + span.length; ++node_ind) {
@@ -159,7 +145,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomSegmentRemoval
     const std::vector<std::pair<int, Activity*>> pick_activities = collect_pick_activities(sol);
     const std::vector<int> seed_indices = find_pick_indices(pick_activities, removed_picks);
     append_shaw_removal(pick_activities, seed_indices, this->parameter.shaw,
-                        this->order_relationship_graph, *this->segment_random, select_load_res);
+                        this->order_relationship_graph, *this->random, select_load_res);
   }
 
   return select_load_res;
