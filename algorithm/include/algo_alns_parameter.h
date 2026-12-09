@@ -29,6 +29,7 @@ class AlnsParameter {
   int max_sub_iter{10};
   /**
    * @brief 最大无改进次数
+   * @details 为 0 时不做无改进提前终止
    */
   int max_unimproved_iter{100};
   /**

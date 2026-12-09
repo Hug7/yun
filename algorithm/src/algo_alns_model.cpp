@@ -101,7 +101,8 @@ Solution* AlnsModel::solve() const {
                                this->sol_manager->cur_sol->total_obj_val(),
                                this->sol_manager->tmp_sol->total_obj_val()));
     }
-    if (iter - pre_update_best_sol_iter > this->parameter->max_unimproved_iter) {
+    if (this->parameter->max_unimproved_iter > 0 &&
+        iter - pre_update_best_sol_iter > this->parameter->max_unimproved_iter) {
       logger->info(
           "Early termination, out of maximum unimproved iterations={}, current iterations={}",
           this->parameter->max_unimproved_iter, iter);

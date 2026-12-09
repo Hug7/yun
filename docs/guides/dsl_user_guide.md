@@ -114,7 +114,7 @@ alns({
 | `worker_count` | int | `-1` | 开启执行器的并行数。`-1` 表示自动使用默认硬件并发，其余取值必须为正整数，`0` 与其他负数会抛异常。 |
 | `max_iter` | int | `200` | 最大迭代次数（外层 ALNS 主循环），取值范围[1,10000]。 |
 | `max_sub_iter` | int | `10` | 最大子迭代次数，取值范围[1,40]。 |
-| `max_unimproved_iter` | int | `100` | 连续无改进次数达到该值时提前终止搜索，取值范围>=1。 |
+| `max_unimproved_iter` | int | `100` | 连续无改进次数达到该值时提前终止搜索，取值范围>=0；为 `0` 时不做该提前终止。 |
 | `max_stagnate_iter` | int | `20` | 最优解超过`最大停滞迭代次数`没有更新，则触发重置当前解，取值范围>=1。 |
 | `print_log_interval_iter` | int | `10` | 打印日志的间隔迭代次数，取值范围>=1。 |
 | `max_running_time_sec` | int | `600` | 最大运行时长（秒），到时终止搜索，取值范围>=1。 |
@@ -131,7 +131,7 @@ alns({
 | `repair_operator_params` | table | 无 | repair 算子配置数组，详见下文。 |
 | `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；写出该子表即开启，详见「alns 内嵌 local search」。 |
 
-终止条件：满足`max_iter`、`max_unimproved_iter`、`max_running_time_sec`三者之一即停止。
+终止条件：满足`max_iter`、`max_running_time_sec`，或`max_unimproved_iter`大于`0`且连续无改进次数达到该值时停止。
 
 `seed` 可在全局参数中显式配置；各 ruin 算子的 `seed` 与 repair 算子的 `random_seed`
 未显式配置时使用它，而全局 `seed` 在 `Parameter.yaml` 设置了 `global_seed` 时使用
