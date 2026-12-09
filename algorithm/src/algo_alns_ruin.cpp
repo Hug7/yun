@@ -110,30 +110,29 @@ std::vector<int> find_pick_indices(const std::vector<std::pair<int, Activity*>>&
 
 std::vector<int> select_shaw_removal_indices(
     const std::vector<std::pair<int, Activity*>>& pick_activities,
-    const std::vector<int>& seed_indices, const int shaw_order_count,
-    const OrderRelationshipGraph* graph, const AlnsRuinShawRemovalParam& shaw,
-    RandomUtils& random) {
+    const std::vector<int>& seed_indices, const std::vector<const Order*>& anchor_orders,
+    const int shaw_order_count, const OrderRelationshipGraph* graph,
+    const AlnsRuinShawRemovalParam& shaw, RandomUtils& random) {
   if (shaw_order_count <= 0) {
     return seed_indices;
   }
-  // 相近度函数按局部下标访问订单: 下标即 pick_activities 的下标
-  std::vector<const Order*> order_of_pick;
-  order_of_pick.reserve(pick_activities.size());
+  // 候选订单的下标即 pick_activities 的下标
+  std::vector<const Order*> candidate_orders;
+  candidate_orders.reserve(pick_activities.size());
   for (const auto& activity : pick_activities | std::views::values) {
-    order_of_pick.push_back(activity->order);
+    candidate_orders.push_back(activity->order);
   }
   const int target_count = static_cast<int>(seed_indices.size()) + shaw_order_count;
-  return select_related_removal_order_indices(static_cast<int>(pick_activities.size()),
-                                              make_shaw_order_distance_func(graph, order_of_pick),
-                                              seed_indices, target_count, shaw.spatial_weight,
-                                              shaw.time_weight, shaw.noise_exponent, random);
+  return select_related_removal_order_indices(
+      candidate_orders, seed_indices, anchor_orders, make_shaw_order_distance_func(graph),
+      target_count, shaw.spatial_weight, shaw.time_weight, shaw.noise_exponent, random);
 }
 
 }  // namespace
 
 void AlnsRuinOperator::append_shaw_removal(
     const std::vector<std::pair<int, Activity*>>& pick_activities,
-    const std::vector<Activity*>& seed_picks,
+    const std::vector<Activity*>& seed_picks, const std::vector<const Order*>& anchor_orders,
     std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result) const {
   if (!this->shaw.enabled() || pick_activities.empty()) {
     return;
@@ -145,7 +144,7 @@ void AlnsRuinOperator::append_shaw_removal(
                                                         this->shaw.min_rate, this->shaw.max_rate);
   // 获取关联扩展后的订单索引
   const std::vector<int> expanded =
-      select_shaw_removal_indices(pick_activities, seed_indices, shaw_order_count,
+      select_shaw_removal_indices(pick_activities, seed_indices, anchor_orders, shaw_order_count,
                                   this->order_relationship_graph, this->shaw, *this->random);
   // 结果中的前 seed_indices.size() 个是种子, 已归集
   for (std::size_t u = seed_indices.size(); u < expanded.size(); ++u) {
@@ -160,5 +159,6 @@ void AlnsRuinOperator::append_shaw_removal(
   if (!this->shaw.enabled()) {
     return;
   }
-  this->append_shaw_removal(collect_pick_activities(sol), seed_picks, result);
+  this->append_shaw_removal(collect_pick_activities(sol), seed_picks, sol->unassigned_orders_view(),
+                            result);
 }

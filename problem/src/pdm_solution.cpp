@@ -121,6 +121,15 @@ void Solution::remove_unassigned_order_by_key(const int order_ind) {
   this->unassigned_orders.erase(order_ind);
 }
 
+std::vector<const Order*> Solution::unassigned_orders_view() const {
+  std::vector<const Order*> view;
+  view.reserve(this->unassigned_orders.size());
+  for (const Order* order : this->unassigned_orders | std::views::values) {
+    view.push_back(order);
+  }
+  return view;
+}
+
 void Solution::occupy_vehicle_resource(const Load* load) const {
   this->vehicle_resource->occupy(load->vehicle);
 }

@@ -7,6 +7,8 @@
 
 ### Changed
 
+- Shaw 补选纳入未指派订单作为锚点：补选时把未指派订单的距离并入已选集合的最小空间/时间距离，
+  锚点本身不会被移除，也不占用补选数，未指派订单会影响四个 ruin 算子的补选结果。 (#64)
 - 归并ruin算子的提卸动作追加与 Shaw 补选尾段，并将 Shaw 补选的参数、随机数等上提为 `AlnsRuinOperator` 基类成员。
 - 抽出ruin算子的公共参数校验、格式化与随机取数辅助函数（`algo_alns_ruin_common`），参数越界统一抛 `std::invalid_argument`。
 - 简化ruin算子的代码，减少冗余的`pick_activities`代码。

@@ -6,6 +6,7 @@
 #include "algo_alns_ruin_related_order.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -59,11 +60,8 @@ std::vector<double> min_max_normalize(const std::vector<double>& values) {
 }
 
 // ====== implement of make_shaw_order_distance_func ======
-ShawOrderDistanceFunc make_shaw_order_distance_func(
-    const OrderRelationshipGraph* graph, const std::vector<const Order*>& order_of_pick) {
-  return [graph, &order_of_pick](const int local_a, const int local_b) {
-    const Order* order_a = order_of_pick[local_a];
-    const Order* order_b = order_of_pick[local_b];
+ShawOrderDistanceFunc make_shaw_order_distance_func(const OrderRelationshipGraph* graph) {
+  return [graph](const Order* order_a, const Order* order_b) {
     const std::int64_t time_dist =
         TimeWindowUntils::gap(order_a->pick_time_windows, order_b->pick_time_windows) +
         TimeWindowUntils::gap(order_a->drop_time_windows, order_b->drop_time_windows);
@@ -100,36 +98,46 @@ ShawOrderDistanceFunc make_shaw_order_distance_func(
 
 // ====== implement of select_related_removal_order_indices ======
 std::vector<int> select_related_removal_order_indices(
-    const int order_count, const ShawOrderDistanceFunc& order_distance,
-    const std::vector<int>& seed_indices, const int count, const double spatial_weight,
-    const double time_weight, const double noise_exponent, RandomUtils& random) {
+    const std::vector<const Order*>& candidate_orders, const std::vector<int>& seed_indices,
+    const std::vector<const Order*>& anchor_orders, const ShawOrderDistanceFunc& order_distance,
+    const int count, const double spatial_weight, const double time_weight,
+    const double noise_exponent, RandomUtils& random) {
   std::vector<int> selected;
-  if (order_count <= 0 || count <= 0 || seed_indices.empty()) {
+  const int order_count = static_cast<int>(candidate_orders.size());
+  if (order_count <= 0 || count <= 0 || (seed_indices.empty() && anchor_orders.empty())) {
     return selected;
   }
   selected.reserve(static_cast<std::size_t>(std::min(count, order_count)));
   std::vector<bool> is_seed(static_cast<std::size_t>(order_count), false);
   for (const int seed_order : seed_indices) {
+    assert(seed_order >= 0 && seed_order < order_count);
     is_seed[static_cast<std::size_t>(seed_order)] = true;
     selected.push_back(seed_order);
   }
   // 候选池: 初始化后按局部下标升序, 同时作为同距离时的可复现次序
   std::vector<int> pool;
   pool.reserve(static_cast<std::size_t>(order_count) - seed_indices.size());
-  for (int order = 0; order < order_count; ++order) {
-    if (!is_seed[static_cast<std::size_t>(order)]) {
-      pool.push_back(order);
+  for (int u = 0; u < order_count; ++u) {
+    if (!is_seed[static_cast<std::size_t>(u)]) {
+      pool.push_back(u);
     }
   }
 
-  // 每个候选到已选集合的最小空间/时间距离
+  // 每个候选到「种子 + 锚点」的最小空间/时间距离
   std::vector<double> spatial_dists(pool.size(), std::numeric_limits<double>::infinity());
   std::vector<double> time_dists(pool.size(), std::numeric_limits<double>::infinity());
+  const auto update_min_distance = [&](const std::size_t u, const Order* other) {
+    const auto [spatial_dist, time_dist] =
+        order_distance(candidate_orders[static_cast<std::size_t>(pool[u])], other);
+    spatial_dists[u] = std::min(spatial_dists[u], spatial_dist);
+    time_dists[u] = std::min(time_dists[u], time_dist);
+  };
   for (std::size_t u = 0; u < pool.size(); ++u) {
     for (const int seed_order : seed_indices) {
-      const auto [spatial_dist, time_dist] = order_distance(pool[u], seed_order);
-      spatial_dists[u] = std::min(spatial_dists[u], spatial_dist);
-      time_dists[u] = std::min(time_dists[u], time_dist);
+      update_min_distance(u, candidate_orders[static_cast<std::size_t>(seed_order)]);
+    }
+    for (const Order* anchor_order : anchor_orders) {
+      update_min_distance(u, anchor_order);
     }
   }
 
@@ -151,6 +159,7 @@ std::vector<int> select_related_removal_order_indices(
     const std::size_t pos = random_rank_position(ranked.size(), noise_exponent, random);
     const std::size_t chosen_pos = ranked[pos];
     const int chosen_order = pool[chosen_pos];
+    const Order* chosen = candidate_orders[static_cast<std::size_t>(chosen_order)];
     selected.push_back(chosen_order);
 
     // 从候选池移除已选订单, 并把新成员的距离并入每个候选的最小距离
@@ -158,13 +167,7 @@ std::vector<int> select_related_removal_order_indices(
     spatial_dists.erase(spatial_dists.begin() + static_cast<std::ptrdiff_t>(chosen_pos));
     time_dists.erase(time_dists.begin() + static_cast<std::ptrdiff_t>(chosen_pos));
     for (std::size_t u = 0; u < pool.size(); ++u) {
-      const auto [spatial_dist, time_dist] = order_distance(pool[u], chosen_order);
-      if (spatial_dist < spatial_dists[u]) {
-        spatial_dists[u] = spatial_dist;
-      }
-      if (time_dist < time_dists[u]) {
-        time_dists[u] = time_dist;
-      }
+      update_min_distance(u, chosen);
     }
   }
 

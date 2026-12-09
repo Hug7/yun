@@ -53,7 +53,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomRemovalOrder::
   }
 
   // Shaw 补选: 以自身选出的订单为种子, 从其余订单中补选相近订单
-  append_shaw_removal(pick_activities, seed_picks, select_order_res);
+  append_shaw_removal(pick_activities, seed_picks, sol->unassigned_orders_view(), select_order_res);
 
   return select_order_res;
 }

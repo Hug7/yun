@@ -3,21 +3,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "pdm_load_profile.h"
+
 #include <gtest/gtest.h>
 
 #include <memory>
-
-#include "pdm_load_profile.h"
 
 namespace {
 
 LoadConstrProfile::UPtr MakeProfile() {
   auto profile = std::make_unique<LoadConstrProfile>();
-  profile->hard_constr_scores.push_back(HardConstrScore(
-      HardConstrCode::TimeWindow, false, 1, 1, true, true, InfeasibleReasonCollection::TIME_WINDOW));
-  profile->soft_constr_scores.push_back(SoftConstrScore(SoftConstrCode::Distance, 2, 3));
-  profile->cost_constr_scores.push_back(
-      CostConstrScore(CostConstrCode::Charge, 1, 4.5, true, true));
+  profile->hard_constr_scores.emplace_back(HardConstrCode::TimeWindow, false, 1, 1, true, true,
+                                           InfeasibleReasonCollection::TIME_WINDOW);
+  profile->soft_constr_scores.emplace_back(SoftConstrCode::Distance, 2, 3);
+  profile->cost_constr_scores.emplace_back(CostConstrCode::Charge, 1, 4.5, true, true);
   profile->total_hard_penalty = 1;
   profile->total_soft_penalty = 6;
   profile->total_cost = 4.5;

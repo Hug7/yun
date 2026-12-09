@@ -62,6 +62,12 @@ class Solution {
 
   void remove_unassigned_order_by_key(int order_ind);
 
+  /**
+   * @brief 未指派订单的指针视图
+   * @remark 顺序由 `unassigned_orders` 的哈希序决定, 不保证稳定
+   */
+  [[nodiscard]] std::vector<const Order*> unassigned_orders_view() const;
+
   void occupy_vehicle_resource(const Load* load) const;
 
   void release_vehicle_resource(const Load* load) const;

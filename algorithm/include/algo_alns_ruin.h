@@ -98,16 +98,18 @@ class AlnsRuinOperator {
    * 未启用 Shaw 补选时直接返回
    * @param pick_activities 解中全部已分配订单的 (load 下标, 提货 activity)
    * @param seed_picks 充当种子的提货 activity, 必须都出现在 `pick_activities` 中
+   * @param anchor_orders 未指派订单, 只参与相近度计算, 不会被移除
    * @param result 移除结果, 按 load 归并
    */
   void append_shaw_removal(const std::vector<std::pair<int, Activity*>>& pick_activities,
                            const std::vector<Activity*>& seed_picks,
+                           const std::vector<const Order*>& anchor_orders,
                            std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result) const;
 
   /**
-   * @brief 同 `append_shaw_removal`, 自行从解中收集 `pick_activities`
+   * @brief 同 `append_shaw_removal`, 自行从解中收集 `pick_activities` 与未指派订单
    * @details 未启用 Shaw 补选时不收集
-   * @param sol 当前解
+   * @param sol 当前解, 不能为空
    * @param seed_picks 充当种子的提货 activity
    * @param result 移除结果, 按 load 归并
    */

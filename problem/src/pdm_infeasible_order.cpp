@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <string>
-
 #include "pdm_infeasible_order.h"
+
+#include <string>
 
 // ====== implement of InfeasibleCargoOrder ======
 void InfeasibleCargoOrder::record_common_infeasible_reasons(const InfeasibleReason& reason) {
