@@ -13,6 +13,8 @@
 #include "pdm_resource.h"
 #include "pdm_segment.h"
 
+class Problem;
+
 class Solution {
  public:
   /**
@@ -72,3 +74,10 @@ class Solution {
 
   void release_vehicle_resource(const Load* load) const;
 };
+
+/**
+ * @brief 深拷贝解
+ * @details 车次经 problem 的 pattern 深拷贝, 车辆资源、未指派表与订单视图各自独立;
+ *          返回解的 Order* 仍指向 problem 的订单集合, 由调用方 delete
+ */
+[[nodiscard]] Solution* deep_copy_solution(const Problem* problem, const Solution* input);

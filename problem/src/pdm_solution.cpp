@@ -8,6 +8,21 @@
 #include <ranges>
 #include <stdexcept>
 
+#include "prob_problem.h"
+
+// ====== free functions ======
+Solution* deep_copy_solution(const Problem* problem, const Solution* input) {
+  const auto sol = new Solution();
+  sol->vehicle_resource = input->vehicle_resource->deep_copy();
+  sol->loads.reserve(input->loads.size());
+  for (const Load* load : input->loads) {
+    sol->loads.push_back(problem->pd_pattern->deep_copy_load(load));
+  }
+  sol->unassigned_orders = input->unassigned_orders;
+  sol->orders_view = input->orders_view;
+  return sol;
+}
+
 // ====== implement of Solution ======
 Solution::~Solution() {
   for (const auto& load : this->loads) {
