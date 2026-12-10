@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增 `route_elimination` 策略步骤：逐条尝试删除车次，把订单按 LIFO 弹入池插回其它车次，单次插入用有界
+  多弹出束搜索，插不回的订单退回未指派；。配置见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#91)
+
 ### Changed
 
 - `max_unimproved_iter` 允许取 `0`：取 `0` 时关闭「连续无改进」提前终止。 (#93)

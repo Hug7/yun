@@ -134,6 +134,9 @@ class AlnsRepairFixture {
     return this->managed_locations_;
   }
 
+  /** @brief 承运商(测试用: 用于 ResourceFactory::create_vehicle_resource) */
+  [[nodiscard]] CarrierManager* carrier_manager() const { return this->carrier_manager_; }
+
  private:
   /** @brief 构造一个 weight=weight 的单明细订单 */
   [[nodiscard]] Order* make_order(int order_ind, Location* pick_loc, Location* drop_loc,

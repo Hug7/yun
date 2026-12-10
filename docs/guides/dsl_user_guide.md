@@ -420,3 +420,48 @@ local_search: obj 3402554.00 -> 3396398.00 (delta -6156.00), passes=3, generated
 - 参数不是`table`、`operators`不是数组、`params`不是`table`、字段类型错误、或`code`不是已注册算子时，抛异常并中断脚本。
 - 算子参数取值非法（如`min_chain_len < 1`、`max_chain_len < min_chain_len`、`min_span_len < 2`、`min_tail_len < 1`、`max_tail_len` 非 0 且小于 `min_tail_len`）、`epsilon`为负/非有限数、或`improvement`不是`"first"`/`"best"`时抛异常。
 - `workspace`中存在空车次或不可行车次、或当前装卸模式不是 SPMD 时抛异常并中断脚本（应先跑`construct_knn`等构造/修复方法）。
+
+### route_elimination
+
+在 `workspace` 当前解上搜索「删除一条车次，把它的订单（连同当前未指派订单）插回其它车次；普通插入不可行时，允许累计抽出少量客户后再插入」，按严格字典序比较候选，只有严格改进时才写回。
+
+```lua
+construct_knn()
+route_elimination()                 -- 默认参数
+route_elimination({ max_eject_per_insert = 2, beam_width = 8 })
+```
+
+比较键是 `(未指派 Order 单元数, 车次数, total_obj_val())`，逐项比较：未指派订单数不增是硬前提（可减少：删车次时当前未指派订单也会被一并插回），其次才比车次数与目标值。
+
+#### 参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `max_eject_per_insert` | int | `3` | 单次插入尝试内最多累计抽出的客户数，取值 `1..3` |
+| `beam_width` | int | `12` | 束搜索每层保留的候选状态数，`>= 1` |
+| `gls_alpha` | double | `1` | 束评分中弹出客户数的权重，`>= 0` |
+| `gls_beta` | double | `1` | 束评分中被弹出客户惩罚和的权重，`>= 0`；`0` 关闭 GLS 惩罚项 |
+| `max_delete_routes` | int | `0` | 最多尝试删除的车次数，`0` 表示不限制（多起点时每个起点独立计数） |
+| `starts` | int | `1` | 独立随机化搜索次数，`>= 1`；`1` 为确定性单趟 |
+| `max_pool_retries` | int | `2` | 池订单插回失败后放回池底重试的次数上限，`>= 0` |
+| `eps` | double | `1e-9` | 目标值比较的绝对阈值，必须为正 |
+
+#### 语义与保证
+
+- 只在字典序严格改进时写回 `workspace`；未改进时 `workspace` 保持原状。
+- 写回后每条车次都通过 `Problem::eval_load`；不会用「增加未指派订单」换取更少车次。
+- 抽出客户最终都会插回其它车次，插不回的一律退回未指派，因此未改进的候选会被拒绝。
+- 插回失败的池订单会放回池底重试，同一订单重试不超过 `max_pool_retries` 次；用尽仍插不回才退回未指派。
+- 束搜索评分 = `gls_alpha × 本次弹出客户数 + gls_beta × Σ惩罚`，同分再比目标值；惩罚 `p[v]` 每次删除尝试重置为 `1`，订单走弹出路径插入成功时 `p[v] += 1`，只影响束内候选排序，不参与可行性与写回判定。
+- 单次删除车次的累计抽出客户数不超过池初始订单数（被删车次订单 + 当前未指派订单），搜索必然终止。
+- `starts > 1` 时从同一输入独立跑 `starts` 趟：起点 0 为标准单趟（与 `starts = 1` 一致），其余起点随机打乱车次尝试顺序，按比较键取各起点最优，因此结果不会比单趟差。随机种子 = `global_seed`（`Parameter.yaml` 配置时）+ 起点下标，未配置时只用起点下标，同输入结果可复现。每轮仍对候选取字典序最优，所以随机起点只有配合 `max_delete_routes` 截断时才会探索出不同组合。
+
+#### 报告与错误
+
+成功执行后日志输出一行报告，例如：
+
+```
+route_elimination: loads 12 -> 10, unassigned 0 -> 0, obj 5230.10 -> 5102.75, rounds=2, deleted_routes=2, elapsed=35ms, improvement=true
+```
+
+参数类型错误、取值越界或出现未知字段时抛 `std::invalid_argument` 并中断脚本，错误消息带 `route_elimination:` / `route_elimination.<field>` 前缀。

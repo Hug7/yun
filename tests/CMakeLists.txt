@@ -178,3 +178,12 @@ add_test(NAME algo_alns_repair_rank_test COMMAND algo_alns_repair_rank_test)
 add_executable(algo_alns_repair_matrix_test algorithm/algo_alns_repair_matrix_test.cpp)
 target_link_libraries(algo_alns_repair_matrix_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_alns_repair_matrix_test COMMAND algo_alns_repair_matrix_test)
+
+add_executable(algo_route_elimination_test algorithm/algo_route_elimination_test.cpp)
+target_link_libraries(algo_route_elimination_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_route_elimination_test COMMAND algo_route_elimination_test)
+
+add_executable(stra_route_elimination_config_test solver/stra_route_elimination_config_test.cpp)
+target_link_libraries(stra_route_elimination_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_route_elimination_config_test COMMAND stra_route_elimination_config_test)

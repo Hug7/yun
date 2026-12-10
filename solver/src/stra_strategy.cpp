@@ -16,10 +16,12 @@
 #include "algo_alns_operator.h"
 #include "algo_construct.h"
 #include "algo_ls.h"
+#include "algo_route_elimination.h"
 #include "pdm_func_timing.h"
 #include "stra_alns_config.h"
 #include "stra_construct_config.h"
 #include "stra_ls_config.h"
+#include "stra_route_elimination_config.h"
 #include "visual_manager.h"
 
 // ====== implement of StrategyManager::Private ======
@@ -124,6 +126,22 @@ void StrategyManager::register_local_search_func(Workspace* workspace) {
   });
 }
 
+void StrategyManager::register_route_elimination_func(Workspace* workspace) {
+  // 注册-车次消除: 独立策略步, 在 workspace 当前解上搜索, 严格改进时写回
+  this->lua.set_function(StrategyKey::ROUTE_ELIMINATION, [workspace](const sol::object& cfg) {
+    const auto logger = workspace->context->logger;
+    // 统计 route_elimination 函数计时
+    auto route_elimination_func_timing =
+        std::make_unique<FuncTiming>(StrategyKey::ROUTE_ELIMINATION);
+    // lua 参数一次性转换成结构化参数
+    const RouteEliminationParam param = parse_route_elimination_strategy_config(cfg, logger);
+    const RouteEliminationReport report = run_route_elimination(workspace, param);
+    logger->info("{}", report.format());
+    // 归档 route_elimination 函数计时
+    workspace->add_func_timing(std::move(route_elimination_func_timing));
+  });
+}
+
 void StrategyManager::load_script() {
   // safe_script_file + pass_on_error：脚本出错时不抛异常，统一在下面判断
   const sol::protected_function_result load_result =
@@ -166,6 +184,8 @@ StrategyManager::StrategyManager(Workspace* workspace) {
   this->register_alns_func(workspace);
   // 注册-邻域搜索
   this->register_local_search_func(workspace);
+  // 注册-车次消除方法
+  this->register_route_elimination_func(workspace);
   // 加载脚本
   this->load_script();
 }

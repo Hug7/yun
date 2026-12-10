@@ -17,6 +17,7 @@ constexpr char SNAPSHOT[] = "snapshot";
 constexpr char CONSTRUCT_KNN[] = "construct_knn";
 constexpr char ALNS[] = "alns";
 constexpr char LOCAL_SEARCH[] = "local_search";
+constexpr char ROUTE_ELIMINATION[] = "route_elimination";
 }  // namespace StrategyKey
 
 /**
@@ -67,6 +68,11 @@ class StrategyManager {
    * @param workspace 工作空间
    */
   void register_local_search_func(Workspace* workspace);
+  /**
+   * @brief 注册-车次消除方法
+   * @param workspace 工作空间
+   */
+  void register_route_elimination_func(Workspace* workspace);
   /**
    * @brief 加载脚本
    */
