@@ -6,11 +6,28 @@
 #include "prob_problem.h"
 
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 
+#include "pdm_solution.h"
 #include "prob_policy.h"
 
 // ====== implement of Problem ======
+double Problem::total_obj_val(const Solution& sol, const SolutionConstraints& constraints) {
+  double obj_val = 0.0;
+  for (const auto& load : sol.loads) {
+    obj_val += load->constr_profile->obj_val;
+  }
+  for (const auto& order : sol.unassigned_orders | std::views::values) {
+    obj_val += static_cast<int>(order->cargo_orders.size()) * constraints.unassigned_order_penalty;
+  }
+  return obj_val;
+}
+
+double Problem::total_obj_val(const Solution& sol) const {
+  return total_obj_val(sol, this->parameter->solution_constraints);
+}
+
 Problem::Problem(const Scenario* scenario, Parameter* parameter)
     : scenario(scenario), parameter(parameter) {
   this->lu_policy = LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy);

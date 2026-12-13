@@ -182,8 +182,9 @@ void StrategyManager::register_spp_func(Workspace* workspace) {
       logger->info("spp: unassigned orders {} -> {}", current->unassigned_orders.size(),
                    best->unassigned_orders.size());
       logger->info("spp: loads {} -> {}", current->loads.size(), best->loads.size());
-      logger->info("spp: total object value {:.2f} -> {:.2f}", current->total_obj_val(),
-                   best->total_obj_val());
+      const Problem* problem = workspace->context->problem;
+      logger->info("spp: total object value {:.2f} -> {:.2f}", problem->total_obj_val(*current),
+                   problem->total_obj_val(*best));
       // move_solution 接管并释放 best
       workspace->move_solution(best.release());
     }

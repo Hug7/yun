@@ -111,6 +111,10 @@ add_executable(pdm_parameter_test problem/pdm_parameter_test.cpp)
 target_link_libraries(pdm_parameter_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_parameter_test COMMAND pdm_parameter_test)
 
+add_executable(pdm_solution_test problem/pdm_solution_test.cpp)
+target_link_libraries(pdm_solution_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_solution_test COMMAND pdm_solution_test)
+
 add_executable(pdm_order_builder_test problem/pdm_order_builder_test.cpp)
 target_link_libraries(pdm_order_builder_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_order_builder_test COMMAND pdm_order_builder_test)

@@ -29,6 +29,9 @@ constexpr char KEY_CARGO_ORDER_GROUP_RULE_LABEL_VALUE_GROUP[] = "label_value_gro
 constexpr char KEY_HARD_CONSTRAINTS[] = "hard_constraints";
 constexpr char KEY_HARD_CONSTR_PRECHECK[] = "hard_constr_precheck";
 constexpr char KEY_SOFT_CONSTRAINTS[] = "soft_constraints";
+constexpr char KEY_SOLUTION_CONSTRAINTS[] = "solution_constraints";
+constexpr char KEY_UNASSIGNED_ORDER_PENALTY[] = "unassigned_order_penalty";
+constexpr double MAX_UNASSIGNED_ORDER_PENALTY = 1'000'000'000.0;
 
 [[noreturn]] void fail(const std::string& path, const std::string& reason,
                        const std::shared_ptr<spdlog::logger>& logger) {
@@ -182,6 +185,21 @@ void Parameter::parse_soft_constraints(const YamlNode& param_node) {
   this->soft_constr_items = parse_soft_constr_items(soft_constr_nodes);
 }
 
+void Parameter::parse_solution_constraints(const YamlNode& param_node) {
+  if (!param_node.contains_key(KEY_SOLUTION_CONSTRAINTS)) {
+    return;
+  }
+  const auto solution_constraints_node = param_node.parse_map(KEY_SOLUTION_CONSTRAINTS);
+  if (solution_constraints_node.contains_key(KEY_UNASSIGNED_ORDER_PENALTY)) {
+    const double penalty = solution_constraints_node.parse_double(KEY_UNASSIGNED_ORDER_PENALTY);
+    if (!(penalty >= 0.0 && penalty <= MAX_UNASSIGNED_ORDER_PENALTY)) {
+      fail(std::format("{}.{}", KEY_SOLUTION_CONSTRAINTS, KEY_UNASSIGNED_ORDER_PENALTY),
+           std::format("必须在 [0, {:.0f}] 范围内", MAX_UNASSIGNED_ORDER_PENALTY), this->logger);
+    }
+    this->solution_constraints.unassigned_order_penalty = penalty;
+  }
+}
+
 void Parameter::post_process(const Scenario* scenario) {}
 
 Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
@@ -202,6 +220,8 @@ Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
   parameter->parse_hard_constr_precheck(param_node);
   // 解析-软约束项
   parameter->parse_soft_constraints(param_node);
+  // 解析-solution级约束项
+  parameter->parse_solution_constraints(param_node);
   // 参数后处理
   parameter->post_process(scenario);
 

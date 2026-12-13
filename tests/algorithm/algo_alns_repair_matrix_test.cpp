@@ -59,7 +59,7 @@ RepairRun run_repair(const AlnsRepairFixture& fixture,
   matrix.commit_trace = &run.commits;
   execute(&matrix, &executor);
 
-  run.obj_val = sol->total_obj_val();
+  run.obj_val = fixture.problem()->total_obj_val(*sol);
   run.cost = sol->total_cost();
   run.penalty = sol->total_penalty();
   run.load_count = sol->loads.size();

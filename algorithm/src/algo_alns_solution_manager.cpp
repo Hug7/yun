@@ -12,7 +12,9 @@ AlnsSolutionManager::AlnsSolutionManager(const Workspace* _workspace,
   this->best_sol = this->workspace->generate_sol();
   this->cur_sol = this->workspace->deep_copy_sol(this->best_sol);
   this->tmp_sol = this->workspace->deep_copy_sol(this->best_sol);
-  this->sa = new AlnsSimulatedAnnealing(_parameter, this->best_sol, _workspace->context->logger);
+  this->sa =
+      new AlnsSimulatedAnnealing(_parameter, this->best_sol, _workspace->context->logger,
+                                 _workspace->context->problem->parameter->solution_constraints);
 }
 
 AlnsSolutionManager::~AlnsSolutionManager() {

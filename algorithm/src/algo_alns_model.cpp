@@ -11,6 +11,7 @@
 #include "algo_vehicle_assign.h"
 #include "c_chrono_util.h"
 #include "pdm_load_pool.h"
+#include "prob_problem.h"
 
 // ====== implement of AlnsModel ======
 AlnsModel::AlnsModel(Workspace* _workspace, const AlnsParameter* _parameter,
@@ -41,7 +42,8 @@ Solution* AlnsModel::solve() const {
   int stagnate_iter = 0;                                                // 最优解停滞的迭代次数
   int last_iter = 0;                                                    // 最后一次迭代次数
   const auto start_ts = chrono_util::to_timestamp(chrono_util::now());  // 开始时间戳
-  const VehicleAssigner assigner(this->workspace->context->problem);
+  const Problem* problem = this->workspace->context->problem;
+  const VehicleAssigner assigner(problem);
   for (int iter = 1; iter <= this->parameter->max_iter; ++iter) {
     last_iter = iter;
     // 转动轮盘 max_sub_iter 次
@@ -57,8 +59,8 @@ Solution* AlnsModel::solve() const {
       // repair 之后按全局最优重新分配车型
       assigner.call(this->sol_manager->tmp_sol);
       // 可选: 在 repair 之后、SA 判定之前对 tmp_sol 做邻域搜索
-      const bool opt_suc = this->sol_manager->tmp_sol->total_obj_val() <
-                           this->sol_manager->best_sol->total_obj_val();
+      const bool opt_suc = problem->total_obj_val(*this->sol_manager->tmp_sol) <
+                           problem->total_obj_val(*this->sol_manager->best_sol);
       if (this->ls_search.has_value() && opt_suc) {
         try {
           const LsReport report = this->ls_search->run(this->sol_manager->tmp_sol);
@@ -104,9 +106,9 @@ Solution* AlnsModel::solve() const {
     // 打印日志
     if (iter % this->parameter->print_log_interval_iter == 0) {
       logger->info(std::format("iter={}, best_obj={:.2f}, cur_obj={:.2f}, tmp_obj={:.2f}", iter,
-                               this->sol_manager->best_sol->total_obj_val(),
-                               this->sol_manager->cur_sol->total_obj_val(),
-                               this->sol_manager->tmp_sol->total_obj_val()));
+                               problem->total_obj_val(*this->sol_manager->best_sol),
+                               problem->total_obj_val(*this->sol_manager->cur_sol),
+                               problem->total_obj_val(*this->sol_manager->tmp_sol)));
     }
     if (this->parameter->max_unimproved_iter > 0 &&
         iter - pre_update_best_sol_iter > this->parameter->max_unimproved_iter) {
@@ -120,10 +122,11 @@ Solution* AlnsModel::solve() const {
   auto running_time_sec = chrono_util::to_timestamp(chrono_util::now()) - start_ts;
   logger->info("The alns calculation has been completed.");
   logger->info(std::format("execute iterations={}, running time={}s", last_iter, running_time_sec));
-  logger->info(std::format(
-      "obj={:.2f}, cost={:.2f}, penalty={:.2f}, load count={}",
-      this->sol_manager->best_sol->total_obj_val(), this->sol_manager->best_sol->total_cost(),
-      this->sol_manager->best_sol->total_penalty(), this->sol_manager->best_sol->loads.size()));
+  logger->info(std::format("obj={:.2f}, cost={:.2f}, penalty={:.2f}, load count={}",
+                           problem->total_obj_val(*this->sol_manager->best_sol),
+                           this->sol_manager->best_sol->total_cost(),
+                           this->sol_manager->best_sol->total_penalty(),
+                           this->sol_manager->best_sol->loads.size()));
   // 输出算子统计
   if (this->parameter->print_operator_statistics) {
     logger->info("{}", this->operator_manager->format_statistics());

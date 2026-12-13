@@ -330,15 +330,14 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
 
 // 按选中列构造候选解; 构造失败时返回 nullptr 并写 error
 [[nodiscard]] std::unique_ptr<Solution> build_candidate(const Problem* problem,
+                                                        const Solution& current,
                                                         const SppInput& input,
                                                         const std::vector<std::size_t>& selected,
                                                         std::string& error) {
-  auto candidate = std::make_unique<Solution>();
-  candidate->vehicle_resource =
-      ResourceFactory::create_vehicle_resource(problem->scenario->carrier_manager);
-  // 先全部记为未指派, 选中列覆盖的订单在 add_load 时移除
-  for (const Order* order : input.orders) {
-    candidate->add_unassigned_order(order);
+  // 以当前解为模板, 保留其车辆资源与订单视图; 先释放全部车次, 再按选中列重建
+  std::unique_ptr<Solution> candidate(deep_copy_solution(problem, &current));
+  for (int i = static_cast<int>(candidate->loads.size()) - 1; i >= 0; --i) {
+    candidate->remove_load_by_ind(i);
   }
   for (const std::size_t col : selected) {
     Load* load = input.columns[col].load;
@@ -427,13 +426,13 @@ Solution* run_spp(const Problem* problem, LoadPool& pool, const Solution& curren
   pool.mark_selected(pool_selected);
 
   std::string error;
-  auto candidate = build_candidate(problem, input, outcome.selected, error);
+  auto candidate = build_candidate(problem, current, input, outcome.selected, error);
   if (candidate == nullptr) {
     result.message = std::move(error);
     return finish(nullptr);
   }
-  // 只按 total_obj_val 判断: 严格更小才写回
-  if (candidate->total_obj_val() >= current.total_obj_val() - kSppEps) {
+  // 只按目标值判断: 严格更小才写回
+  if (problem->total_obj_val(*candidate) >= problem->total_obj_val(current) - kSppEps) {
     return finish(nullptr);
   }
 

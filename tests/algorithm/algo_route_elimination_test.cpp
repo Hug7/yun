@@ -128,7 +128,7 @@ TEST_F(AlgoRouteEliminationTest, KeepsInputWhenNoStrictImprovement) {
   input->remove_load_by_ind(1);
   ASSERT_EQ(input->loads.size(), 1U);
   ASSERT_EQ(input->unassigned_orders.size(), 4U);
-  const double input_obj = input->total_obj_val();
+  const double input_obj = this->fixture.problem()->total_obj_val(*input);
 
   const RouteEliminationParam param;
   RouteEliminationReport report;
@@ -137,7 +137,7 @@ TEST_F(AlgoRouteEliminationTest, KeepsInputWhenNoStrictImprovement) {
 
   EXPECT_EQ(result->loads.size(), 1U);
   EXPECT_EQ(result->unassigned_orders.size(), 4U);
-  EXPECT_DOUBLE_EQ(result->total_obj_val(), input_obj);
+  EXPECT_DOUBLE_EQ(this->fixture.problem()->total_obj_val(*result), input_obj);
   EXPECT_FALSE(report.improved);
 }
 
@@ -406,8 +406,8 @@ TEST_F(AlgoRouteEliminationTest, MultiStartRandomOrderKeepsInvariants) {
   std::unique_ptr<Solution> single(eliminate_routes(
       this->fixture.problem(), this->fixture.load_editor(), input.get(), single_param, &report));
   ASSERT_NE(single, nullptr);
-  EXPECT_FALSE(
-      solution_key_less(make_solution_key(*result), make_solution_key(*single), param.eps));
+  EXPECT_FALSE(solution_key_less(make_solution_key(*result, *this->fixture.problem()),
+                                 make_solution_key(*single, *this->fixture.problem()), param.eps));
 
   // global_seed + 起点种子固定 -> 同输入重复调用结果一致
   std::unique_ptr<Solution> again(eliminate_routes(
@@ -415,5 +415,6 @@ TEST_F(AlgoRouteEliminationTest, MultiStartRandomOrderKeepsInvariants) {
   ASSERT_NE(again, nullptr);
   EXPECT_EQ(again->loads.size(), result->loads.size());
   EXPECT_EQ(again->unassigned_orders.size(), result->unassigned_orders.size());
-  EXPECT_DOUBLE_EQ(again->total_obj_val(), result->total_obj_val());
+  EXPECT_DOUBLE_EQ(this->fixture.problem()->total_obj_val(*again),
+                   this->fixture.problem()->total_obj_val(*result));
 }

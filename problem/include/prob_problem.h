@@ -15,6 +15,8 @@
 #include "sc_manager.h"
 #include "se_scenario.h"
 
+class Solution;
+
 /**
  * @brief 问题定义
  * @details 场景与参数下的一套约束与偏好：对一个 Load 求值，得到它是否可行、代价多少。
@@ -46,6 +48,19 @@ class Problem {
   Problem(const Scenario* scenario, Parameter* parameter);
 
   ~Problem();
+
+  /**
+   * @brief 计算解的目标值
+   * @details 车次目标值之和 + 未指派订单惩罚; 惩罚系数取自 parameter。
+   */
+  [[nodiscard]] double total_obj_val(const Solution& sol) const;
+
+  /**
+   * @brief 用指定系数计算解的目标值
+   * @details 供不持有 Problem 实例的调用方复用同一公式。
+   */
+  [[nodiscard]] static double total_obj_val(const Solution& sol,
+                                            const SolutionConstraints& constraints);
 
   /**
    * @brief 评价约束并写回 load->constr_profile

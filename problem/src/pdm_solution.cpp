@@ -30,20 +30,6 @@ Solution::~Solution() {
   }
 }
 
-double Solution::total_obj_val() const {
-  // 统计目标值(hard score + soft score + cost score)
-  double total_obj_val = 0;
-  for (const auto& load : this->loads) {
-    total_obj_val += load->constr_profile->obj_val;
-  }
-  // 未指派的订单(固定惩罚)
-  for (const auto& order : this->unassigned_orders | std::views::values) {
-    total_obj_val += static_cast<int>(order->cargo_orders.size()) * 1000;
-  }
-
-  return total_obj_val;
-}
-
 double Solution::total_cost() const {
   double total_cost = 0;
   for (const auto& load : this->loads) {

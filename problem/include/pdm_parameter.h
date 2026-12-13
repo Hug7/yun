@@ -91,6 +91,22 @@ class CargoOrderGroupRule {
 };
 
 /**
+ * @brief solution级约束参数
+ */
+class SolutionConstraints {
+ public:
+  /**
+   * @brief 未指派订单惩罚系数的默认值
+   */
+  static constexpr double DEFAULT_UNASSIGNED_ORDER_PENALTY = 10000.0;
+  /**
+   * @brief 未指派订单的惩罚系数
+   * @details 每个cargo order计一次
+   */
+  double unassigned_order_penalty{DEFAULT_UNASSIGNED_ORDER_PENALTY};
+};
+
+/**
  * @brief parameter configuration
  */
 class Parameter {
@@ -142,6 +158,11 @@ class Parameter {
    */
   std::vector<SoftConstrItem> soft_constr_items{};
 
+  /**
+   * @brief solution级约束参数
+   */
+  SolutionConstraints solution_constraints{};
+
   explicit Parameter(const std::shared_ptr<spdlog::logger>& logger) : logger{logger} {};
 
   ~Parameter();
@@ -169,6 +190,12 @@ class Parameter {
   void parse_hard_constr_precheck(const YamlNode& param_node);
 
   void parse_soft_constraints(const YamlNode& param_node);
+
+  /**
+   * @brief 解析solution级约束参数
+   */
+  void parse_solution_constraints(const YamlNode& param_node);
+
   /**
    * @brief 后处理
    * @details 根据场景数据更新参数

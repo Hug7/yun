@@ -233,7 +233,7 @@ LsReport LsSearch::run(Solution* sol) const {
   }
 
   LsReport report;
-  report.initial_obj = sol->total_obj_val();
+  report.initial_obj = this->impl_->context->problem->total_obj_val(*sol);
   report.improvement =
       this->impl_->parameter.improvement == LsImprovement::First ? "first" : "best";
   report.operator_stats.resize(operators.size());
@@ -363,7 +363,7 @@ LsReport LsSearch::run(Solution* sol) const {
     }
   }
 
-  report.final_obj = sol->total_obj_val();
+  report.final_obj = this->impl_->context->problem->total_obj_val(*sol);
   report.delta_obj = report.final_obj - report.initial_obj;
   report.termination_reason = termination_reason;
   report.elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(

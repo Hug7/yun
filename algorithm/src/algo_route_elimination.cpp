@@ -243,8 +243,8 @@ using Clock = std::chrono::steady_clock;
 }  // namespace
 
 // ====== implement of free functions ======
-SolutionKey make_solution_key(const Solution& sol) {
-  return SolutionKey{sol.unassigned_orders.size(), sol.loads.size(), sol.total_obj_val()};
+SolutionKey make_solution_key(const Solution& sol, const Problem& problem) {
+  return SolutionKey{sol.unassigned_orders.size(), sol.loads.size(), problem.total_obj_val(sol)};
 }
 
 bool solution_key_less(const SolutionKey& lhs, const SolutionKey& rhs, const double eps) {
@@ -273,11 +273,11 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
   RouteEliminationReport result;
   result.initial_unassigned = input->unassigned_orders.size();
   result.initial_loads = input->loads.size();
-  result.initial_cost = input->total_obj_val();
-  const SolutionKey input_key = make_solution_key(*input);
+  result.initial_cost = problem->total_obj_val(*input);
+  const SolutionKey input_key = make_solution_key(*input, *problem);
 
   std::unique_ptr<Solution> best(deep_copy_solution(problem, input));
-  SolutionKey best_key = make_solution_key(*best);
+  SolutionKey best_key = make_solution_key(*best, *problem);
   int best_rounds = 0;
   const int starts = std::max(param.starts, 1);
   // 种子 = global_seed(配置时) + 起点下标; global_seed 未配置时退化为起点下标, 同一输入结果可复现
@@ -286,7 +286,7 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
 
   for (int start_index = 0; start_index < starts; ++start_index) {
     std::unique_ptr<Solution> current(deep_copy_solution(problem, input));
-    SolutionKey current_key = make_solution_key(*current);
+    SolutionKey current_key = make_solution_key(*current, *problem);
     int rounds = 0;
     int delete_tries = 0;
     std::mt19937 rng(static_cast<std::mt19937::result_type>(global_seed) +
@@ -323,7 +323,7 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
         ++delete_tries;
         std::unique_ptr<Solution> cand(
             attempt_delete_route(problem, load_editor, *current, route_ind, param));
-        const SolutionKey cand_key = make_solution_key(*cand);
+        const SolutionKey cand_key = make_solution_key(*cand, *problem);
         if (!solution_key_less(cand_key, current_key, param.eps)) {
           continue;
         }
@@ -351,7 +351,7 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
   result.deleted_routes = static_cast<int>(result.initial_loads - best->loads.size());
   result.final_unassigned = best->unassigned_orders.size();
   result.final_loads = best->loads.size();
-  result.final_cost = best->total_obj_val();
+  result.final_cost = problem->total_obj_val(*best);
   result.elapsed_ms = elapsed_ms(start_time);
   result.improved = solution_key_less(best_key, input_key, param.eps);
   if (report != nullptr) {

@@ -99,6 +99,8 @@ TEST(SppTest, ReplacesUnassignedOrdersWithPoolColumns) {
   EXPECT_EQ(report.status, "Optimal");
   EXPECT_EQ(result->loads.size(), 3u);
   EXPECT_EQ(result->unassigned_orders.size(), 0u);
+  // 候选解基于当前解构造, 订单视图随之保留
+  EXPECT_EQ(result->orders_view.size(), current->orders_view.size());
   // 每个订单恰好被覆盖一次
   std::vector<int> covered;
   for (Load* load : result->loads) {
@@ -108,6 +110,27 @@ TEST(SppTest, ReplacesUnassignedOrdersWithPoolColumns) {
   }
   std::sort(covered.begin(), covered.end());
   EXPECT_EQ(covered, (std::vector<int>{0, 1, 2, 3, 4}));
+}
+
+TEST(SppTest, KeepsCurrentVehicleResourceWhenRebuildingCandidate) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  std::unique_ptr<Solution> only = make_solution_on(fixture, v[2], {o[4]});
+  ASSERT_EQ(pool.add_batch(only.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+  // 当前解之外仍占用 V2: 候选解必须继承当前解的车辆资源, 不能从空资源重建
+  current->vehicle_resource->occupy(v[2]);
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  EXPECT_EQ(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_EQ(report.message, "selected columns exceed vehicle availability");
 }
 
 TEST(SppTest, EqualObjectiveReturnsNull) {
@@ -163,7 +186,7 @@ TEST(SppTest, CoversUnassignedOrdersWithCurrentLoadsAsColumns) {
   const auto& v = fixture.vehicles();
   LoadPool pool(fixture.problem(), make_order_index(fixture));
   // 池只覆盖 O2: 当前解的两条车次也作为列, SPP 用它们加池列覆盖 O0、O1、O2,
-  // 未指派订单从 3 个降到 2 个; 每个未指派订单按 1000 计惩罚, total_obj_val 严格下降
+  // 未指派订单从 3 个降到 2 个; 每个未指派订单按默认系数计惩罚, total_obj_val 严格下降
   std::unique_ptr<Solution> only = make_solution_on(fixture, v[2], {o[2]});
   ASSERT_EQ(pool.add_batch(only.get()), 1u);
 

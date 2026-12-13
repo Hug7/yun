@@ -104,7 +104,7 @@ TEST(AlnsSaTest, CoolingIsMonotonicAndNeverBelowMin) {
   AlnsParameter param;
   param.annealing_factor = 0.97;  // 显式指定, 走固定冷却系数
   Solution sol;
-  AlnsSimulatedAnnealing sa(&param, &sol, nullptr);
+  AlnsSimulatedAnnealing sa(&param, &sol, nullptr, SolutionConstraints{});
 
   double previous = sa.current_temperature();
   EXPECT_DOUBLE_EQ(previous, param.initial_temperature);
@@ -126,7 +126,7 @@ TEST(AlnsSaTest, AutoAnnealingFactorReachesMinTemperatureExactly) {
   AlnsParameter param;
   ASSERT_LE(param.annealing_factor, 0.0);
   Solution sol;
-  AlnsSimulatedAnnealing sa(&param, &sol, nullptr);
+  AlnsSimulatedAnnealing sa(&param, &sol, nullptr, SolutionConstraints{});
   for (int i = 0; i < param.max_iter; ++i) {
     sa.update_temperature();
   }
@@ -138,17 +138,19 @@ TEST(AlnsSaTest, RejectsInvalidTemperatureParameters) {
   Solution sol;
 
   param.initial_temperature = 0.0;
-  EXPECT_THROW(AlnsSimulatedAnnealing(&param, &sol, nullptr), std::invalid_argument);
+  EXPECT_THROW(AlnsSimulatedAnnealing(&param, &sol, nullptr, SolutionConstraints{}),
+               std::invalid_argument);
 
   param.initial_temperature = 1e-2;
   param.min_temperature = 1.0;  // 高于初温
-  EXPECT_THROW(AlnsSimulatedAnnealing(&param, &sol, nullptr), std::invalid_argument);
+  EXPECT_THROW(AlnsSimulatedAnnealing(&param, &sol, nullptr, SolutionConstraints{}),
+               std::invalid_argument);
 }
 
 // ====== 接受判定 ======
 TEST(AlnsSaTest, EqualSolutionIsAccepted) {
   AlnsParameter param;
   Solution sol;
-  AlnsSimulatedAnnealing sa(&param, &sol, nullptr);
+  AlnsSimulatedAnnealing sa(&param, &sol, nullptr, SolutionConstraints{});
   EXPECT_EQ(sa.cal_accept_status(&sol, &sol, &sol), AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT);
 }

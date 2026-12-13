@@ -7,6 +7,8 @@
 
 ### Added
 
+- `Parameter.yaml` 新增 `solution_constraints.unassigned_order_penalty`：未指派订单的惩罚系数，默认 `10000`，
+  每个 cargo order 计一次，取值范围 `[0, 1000000000]`。
 - 新增 `load_pool` DSL 步骤：由脚本创建车次池对象（`local pool = load_pool({...})`），作为 `alns`/`spp`
   的输入；池的生命周期由脚本变量持有，提供 `pool:size()`。配置见
   [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#80)
@@ -31,6 +33,10 @@
 - 优化`tw_pattern_ids`，缓存在Node dirty cache减少重复计算。 (#87)
 - InfeasibleReason和HardConstrScore去堆分配。 (#84)
 - 减少LoadEditor::snapshot_vehicles的冗余计算。 (#83)
+
+### Fixed
+
+- `spp` 候选解改为基于当前解构造，继承当前解的车辆资源与订单视图；释放当前车次后再按选中列占用车辆。
 
 ## [0.5.0] - 2026-12-03
 

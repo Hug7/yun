@@ -146,13 +146,13 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithThreeLoads) {
   const double optimum =
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
-  const double old_total = solution->total_obj_val();
+  const double old_total = problem->total_obj_val(*solution);
   ASSERT_GT(old_total, optimum + 1.0) << "场景必须从次优解出发";
 
   VehicleAssigner assigner(problem);
   const double delta = assigner.call(solution.get());
 
-  const double new_total = solution->total_obj_val();
+  const double new_total = problem->total_obj_val(*solution);
   EXPECT_NEAR(new_total, optimum, 1e-9);
   EXPECT_NEAR(delta, old_total - new_total, 1e-9);
   EXPECT_GT(delta, 0.0);
@@ -172,13 +172,13 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithIdleVehicle) {
   const double optimum =
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
-  const double old_total = solution->total_obj_val();
+  const double old_total = problem->total_obj_val(*solution);
   ASSERT_GT(old_total, optimum + 1.0) << "场景必须从次优解出发";
 
   VehicleAssigner assigner(problem);
   const double delta = assigner.call(solution.get());
 
-  EXPECT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  EXPECT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   EXPECT_NEAR(delta, old_total - optimum, 1e-9);
   expect_resource_consistent(*solution);
 }
@@ -197,7 +197,7 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
   apply_assignment(solution.get(), problem, best);
-  ASSERT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  ASSERT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   expect_resource_consistent(*solution);
 
   std::vector<const Vehicle*> vehicles_before;
@@ -209,7 +209,7 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
   const double delta = assigner.call(solution.get());
 
   EXPECT_DOUBLE_EQ(delta, 0.0);
-  EXPECT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  EXPECT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   for (std::size_t i = 0; i < solution->loads.size(); ++i) {
     EXPECT_EQ(solution->loads[i]->vehicle, vehicles_before[i]);
   }
@@ -230,13 +230,13 @@ TEST(VehicleReassign, ResolvesCapacityContentionByAssignment) {
   const double optimum =
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
-  const double old_total = solution->total_obj_val();
+  const double old_total = problem->total_obj_val(*solution);
   ASSERT_GT(old_total, optimum + 1.0) << "场景必须从次优解出发";
 
   VehicleAssigner assigner(problem);
   const double delta = assigner.call(solution.get());
 
-  EXPECT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  EXPECT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   EXPECT_NEAR(delta, old_total - optimum, 1e-9);
   // 无冲突的 O0 直接被锁定到最优车型
   EXPECT_EQ(solution->loads[0]->vehicle, vehicle_of(0));

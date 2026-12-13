@@ -9,6 +9,7 @@
 
 #include "algo_alns_parameter.h"
 #include "c_random_utils.h"
+#include "pdm_parameter.h"
 #include "pdm_solution.h"
 
 /**
@@ -74,6 +75,10 @@ class AlnsSimulatedAnnealing {
    */
   const RandomUtils::UPtr accept_random;
   /**
+   * @brief 目标值中的未指派订单惩罚系数
+   */
+  const SolutionConstraints constraints;
+  /**
    * @brief 目标值尺度 f_ref = |f0|
    * @details 引入初解的总目标值作为归一化基准，使温度不依赖目标函数的量级
    */
@@ -90,7 +95,8 @@ class AlnsSimulatedAnnealing {
 
  public:
   explicit AlnsSimulatedAnnealing(const AlnsParameter* alns_parameter, const Solution* init_sol,
-                                  std::shared_ptr<spdlog::logger> _logger);
+                                  std::shared_ptr<spdlog::logger> _logger,
+                                  const SolutionConstraints& _constraints);
 
   ~AlnsSimulatedAnnealing() = default;
   /**

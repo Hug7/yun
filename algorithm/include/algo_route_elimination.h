@@ -76,7 +76,7 @@ struct RouteEliminationReport {
 
 /**
  * @brief 解的字典序排序键
- * @details 未指派 Order 单元数 -> 车次数 -> total_obj_val
+ * @details 未指派 Order 单元数 -> 车次数 -> Problem::total_obj_val
  */
 struct SolutionKey {
   std::size_t unassigned{0};
@@ -84,7 +84,7 @@ struct SolutionKey {
   double cost{0.0};
 };
 
-[[nodiscard]] SolutionKey make_solution_key(const Solution& sol);
+[[nodiscard]] SolutionKey make_solution_key(const Solution& sol, const Problem& problem);
 
 /**
  * @brief 严格字典序比较: lhs 仅在某一项严格更优时才算更优, 目标值差异需超过 eps

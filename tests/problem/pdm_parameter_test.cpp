@@ -52,3 +52,62 @@ TEST(ParameterGlobalSeedTest, NullGlobalSeedThrows) {
 
   EXPECT_THROW(parameter.parse_global_seed(MakeYamlNode("global_seed:\n")), std::runtime_error);
 }
+
+TEST(ParameterSolutionConstraintsTest, MissingSectionKeepsDefaultPenalty) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_solution_constraints(MakeYamlNode("strategy_file: Strategy.lua\n"));
+
+  EXPECT_DOUBLE_EQ(parameter.solution_constraints.unassigned_order_penalty, 10000.0);
+}
+
+TEST(ParameterSolutionConstraintsTest, ParsesUnassignedOrderPenalty) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_solution_constraints(
+      MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: 1234.5\n"));
+
+  EXPECT_DOUBLE_EQ(parameter.solution_constraints.unassigned_order_penalty, 1234.5);
+}
+
+TEST(ParameterSolutionConstraintsTest, AcceptsZeroPenalty) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_solution_constraints(
+      MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: 0\n"));
+
+  EXPECT_DOUBLE_EQ(parameter.solution_constraints.unassigned_order_penalty, 0.0);
+
+  parameter.parse_solution_constraints(
+      MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: 1000000000\n"));
+
+  EXPECT_DOUBLE_EQ(parameter.solution_constraints.unassigned_order_penalty, 1'000'000'000.0);
+}
+
+TEST(ParameterSolutionConstraintsTest, RejectsPenaltyOutsideRange) {
+  Parameter negative(MakeLogger());
+  EXPECT_THROW(negative.parse_solution_constraints(
+                   MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: -1\n")),
+               std::runtime_error);
+
+  Parameter too_large(MakeLogger());
+  EXPECT_THROW(too_large.parse_solution_constraints(
+                   MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: 1000000001\n")),
+               std::runtime_error);
+}
+
+TEST(ParameterSolutionConstraintsTest, RejectsNonFinitePenalty) {
+  Parameter parameter(MakeLogger());
+
+  EXPECT_THROW(parameter.parse_solution_constraints(
+                   MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: .nan\n")),
+               std::runtime_error);
+}
+
+TEST(ParameterSolutionConstraintsTest, NonNumericUnassignedOrderPenaltyThrows) {
+  Parameter parameter(MakeLogger());
+
+  EXPECT_THROW(parameter.parse_solution_constraints(
+                   MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: abc\n")),
+               std::runtime_error);
+}
