@@ -10,14 +10,16 @@ endif()
 
 list(APPEND _yun_conan_args "-s" "compiler.cppstd=20")
 
-if(WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+# 本文件在 project() 内、语言启用之前被 include，此时 CMAKE_CXX_COMPILER_ID 还没有值，
+# 不能按编译器判断；Windows 只支持 clang-cl，因此按目标系统判断。
+if(WIN32)
   # clang-cl：使用 MSVC 的 STL/ABI，运行时必须是动态 CRT（与 Python / pybind11 一致）
   list(APPEND _yun_conan_args "-s" "compiler.runtime=dynamic")
   if(CMAKE_CONFIGURATION_TYPES)
     message(WARNING
       "clang-cl + 多配置生成器：compiler.runtime_type 无法按配置自动设置；"
       "请使用 Ninja/Unix Makefiles 单配置生成器。")
-  elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  elseif(NOT CMAKE_BUILD_TYPE OR CMAKE_BUILD_TYPE STREQUAL "Debug")
     list(APPEND _yun_conan_args "-s" "compiler.runtime_type=Debug")
   else()
     list(APPEND _yun_conan_args "-s" "compiler.runtime_type=Release")
