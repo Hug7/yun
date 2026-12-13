@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
 ### Added
 
 - `Parameter.yaml` 新增 `solution_constraints.unassigned_order_penalty`：未指派订单的惩罚系数，默认 `10000`，
