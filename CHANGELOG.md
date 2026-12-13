@@ -8,7 +8,7 @@
 ### Added
 
 - `Parameter.yaml` 新增 `solution_constraints.unassigned_order_penalty`：未指派订单的惩罚系数，默认 `10000`，
-  每个 cargo order 计一次，取值范围 `[0, 1000000000]`。
+  每个 cargo order 计一次，取值范围 `[0, 1000000000]`。 (#66)
 - 新增 `load_pool` DSL 步骤：由脚本创建车次池对象（`local pool = load_pool({...})`），作为 `alns`/`spp`
   的输入；池的生命周期由脚本变量持有，提供 `pool:size()`。配置见
   [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#80)
