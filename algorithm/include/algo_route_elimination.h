@@ -4,15 +4,17 @@
  */
 
 /**
-初版设计借鉴 Lim & Zhang [1] 与 Nagata & Bräysy [2] 的 Ejection Pool + Guided Local Search（GLS）做 VRPTW 车次最小化：
+初版设计借鉴 Lim & Zhang [1] 与 Nagata & Bräysy [2] 的 Ejection Pool + Guided Local Search（GLS）
+做 VRPTW 车次最小化：
 DeleteRoute 把整条车次的客户弹入一个 LIFO ejection pool，再用 insert-eject（弹出 0~3 个客户）
-把客户塞回其它车次，每Iteration重置惩罚 `p[v]`，局部评分 `score = α·|S| + β·Σp[v] + γ·TWviolation`；"简化版"只弹出 1 个客户。
+把客户塞回其它车次，每Iteration重置惩罚 `p[v]`，局部评分
+`score = α·|S| + β·Σp[v] + γ·TWviolation`；"简化版"只弹出 1 个客户。
 
-- [1] Lim A, Zhang X. A two-stage heuristic with ejection pools and generalized ejection chains for the vehicle
-  routing problem with time windows[J]. INFORMS Journal on Computing, 2007, 19(3): 443-457.
-  DOI: [10.1287/ijoc.1060.0186](https://doi.org/10.1287/ijoc.1060.0186).
-- [2] Nagata Y, Bräysy O. A powerful route minimization heuristic for the vehicle routing problem with time
-  windows[J]. Operations Research Letters, 2009, 37(5): 333-338.
+- [1] Lim A, Zhang X. A two-stage heuristic with ejection pools and generalized ejection chains for
+  the vehicle routing problem with time windows[J]. INFORMS Journal on Computing, 2007, 19(3):
+  443-457. DOI: [10.1287/ijoc.1060.0186](https://doi.org/10.1287/ijoc.1060.0186).
+- [2] Nagata Y, Bräysy O. A powerful route minimization heuristic for the vehicle routing problem
+  with time windows[J]. Operations Research Letters, 2009, 37(5): 333-338.
   DOI: [10.1016/j.orl.2009.04.006](https://doi.org/10.1016/j.orl.2009.04.006).
  */
 

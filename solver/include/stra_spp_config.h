@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include <memory>
-
-#include <sol/sol.hpp>
 #include <spdlog/spdlog.h>
+
+#include <memory>
+#include <sol/sol.hpp>
 
 #include "algo_spp.h"
 

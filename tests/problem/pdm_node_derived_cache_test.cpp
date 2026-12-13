@@ -52,8 +52,8 @@ class NodeDerivedCacheTest : public ::testing::Test {
     this->scenario->set_cargo_order_manager(this->cargo_order_manager);
     this->dim_manager->create_dimension("weight", "weight", 0);
 
-    auto logger = std::make_shared<spdlog::logger>(
-        "node_derived_cache_test", std::make_shared<spdlog::sinks::null_sink_mt>());
+    auto logger = std::make_shared<spdlog::logger>("node_derived_cache_test",
+                                                   std::make_shared<spdlog::sinks::null_sink_mt>());
     this->parameter = new Parameter(logger);
     this->parameter->plan_datetime_range = new PlanDatetimeRange();
     this->context = new LoadContext(this->scenario, this->parameter);
@@ -70,7 +70,7 @@ class NodeDerivedCacheTest : public ::testing::Test {
   Order* MakeOrder(int ind, Location* pick_loc, Location* drop_loc, const TimeWindow& pick_tw,
                    const TimeWindow& drop_tw) {
     auto* cargo_order = this->cargo_order_manager->create_cargo_order("CO" + std::to_string(ind),
-                                                                     "co", pick_loc, drop_loc);
+                                                                      "co", pick_loc, drop_loc);
     cargo_order->set_pick_time_window(pick_tw);
     cargo_order->set_drop_time_window(drop_tw);
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
@@ -138,8 +138,7 @@ TEST_F(NodeDerivedCacheTest, DropNodeUsesDropPatternIds) {
   ASSERT_NE(order->pick_tw_pattern_id, order->drop_tw_pattern_id);
 
   const Node::UPtr node = this->MakeDropNode(drop, order);
-  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids,
-            std::vector<int>{order->drop_tw_pattern_id});
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids, std::vector<int>{order->drop_tw_pattern_id});
 }
 
 TEST_F(NodeDerivedCacheTest, HashMatchesKeyView) {
@@ -151,9 +150,9 @@ TEST_F(NodeDerivedCacheTest, HashMatchesKeyView) {
   const Node::UPtr node = this->MakePickNode(pick, {a, b});
   const NodeDerivedCache& cache = node->get_derived_cache();
 
-  EXPECT_EQ(cache.tw_pattern_hash_code,
-            tw_key_hash_code(cache.tw_pattern_ids.data(),
-                             static_cast<int>(cache.tw_pattern_ids.size())));
+  EXPECT_EQ(
+      cache.tw_pattern_hash_code,
+      tw_key_hash_code(cache.tw_pattern_ids.data(), static_cast<int>(cache.tw_pattern_ids.size())));
   const NodeTimeWindowKeyView view(cache.tw_pattern_ids);
   EXPECT_EQ(view.hash_code, cache.tw_pattern_hash_code);
 }
@@ -165,8 +164,7 @@ TEST_F(NodeDerivedCacheTest, AddAndRemoveActivityInvalidatesCanonicalIds) {
   Order* b = this->MakeOrder(1, pick, drop, TimeWindow(0, 200), TimeWindow(0, 100));
 
   Node::UPtr node = this->MakePickNode(pick, {a});
-  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids,
-            std::vector<int>{a->pick_tw_pattern_id});
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids, std::vector<int>{a->pick_tw_pattern_id});
   ASSERT_FALSE(node->derived_cache.tw_pattern_ids_dirty);
 
   // 新增 activity: 缓存必须失效, 取到的是新链的结论
@@ -177,8 +175,7 @@ TEST_F(NodeDerivedCacheTest, AddAndRemoveActivityInvalidatesCanonicalIds) {
 
   // 摘除 activity: 同上
   ASSERT_FALSE(node->remove_activity(node->last));
-  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids,
-            std::vector<int>{a->pick_tw_pattern_id});
+  EXPECT_EQ(node->get_derived_cache().tw_pattern_ids, std::vector<int>{a->pick_tw_pattern_id});
 }
 
 TEST_F(NodeDerivedCacheTest, DeepCopyRecomputesCanonicalIds) {
