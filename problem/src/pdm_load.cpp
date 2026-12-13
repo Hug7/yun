@@ -208,10 +208,12 @@ bool Load::propagate_time_window(const bool stop_on_infeasible) const {
   Node* pre_node = this->first_node.get();
   TimeWindowPlanFactory::fill_time_window_plans(
       tw_cache->lookup(this->get_node_tw_store_buffer(), pre_node), pre_node->ptws);
-  if (!stop_on_infeasible) {
-    if (pre_node->ptws.empty() || pre_node->ptws[0].over_time > 0) {
+  bool feasible = true;
+  if (pre_node->ptws.empty() || pre_node->ptws[0].over_time > 0) {
+    if (stop_on_infeasible) {
       return false;
     }
+    feasible = false;
   }
   // 冻结表 →写缓冲→ 重算并写入写缓冲; 返回的引用在本次推导内有效
   for (Node* head_node = pre_node->next.get(); head_node != nullptr;
@@ -222,14 +224,15 @@ bool Load::propagate_time_window(const bool stop_on_infeasible) const {
     // 原地写入 ptws, 复用上一次推导分配的容量
     TimeWindowInfer::forward_into(pre_node->ptws, head_node->travel_time, work_time, cur_tws,
                                   head_node->ptws);
-    if (stop_on_infeasible) {
-      if (head_node->ptws.empty() || head_node->ptws[0].over_time > 0) {
+    if (head_node->ptws.empty() || head_node->ptws[0].over_time > 0) {
+      if (stop_on_infeasible) {
         return false;
       }
+      feasible = false;
     }
     pre_node = head_node;
   }
-  return true;
+  return feasible;
 }
 
 TimeWindowEnvelope Load::node_time_window_envelope(const Node* node) const {
