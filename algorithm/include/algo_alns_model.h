@@ -16,12 +16,14 @@
 #include "pdm_solution.h"
 #include "pdm_workspace.h"
 
+class LoadPool;
+
 class AlnsModel {
  public:
   /**
    * @brief 工作台
    */
-  const Workspace* workspace;
+  Workspace* workspace;
   /**
    * @brief alns 算法参数
    */
@@ -43,10 +45,14 @@ class AlnsModel {
    * @details 搜索器持有 KNN 剪枝图, 整个 solve() 里只建一次图并复用
    */
   mutable std::optional<LsSearch> ls_search;
+  /**
+   * @brief 归档目标车次池, 为空时不归档
+   */
+  LoadPool* load_pool;
 
-  explicit AlnsModel(const Workspace* _workspace, const AlnsParameter* _parameter,
-                     AlnsOperatorManager* operator_manager,
-                     std::optional<LsSearchConfig> ls_config);
+  explicit AlnsModel(Workspace* _workspace, const AlnsParameter* _parameter,
+                     AlnsOperatorManager* operator_manager, std::optional<LsSearchConfig> ls_config,
+                     LoadPool* load_pool);
 
   ~AlnsModel();
 

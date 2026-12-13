@@ -7,6 +7,12 @@
 
 ### Added
 
+- 新增 `load_pool` DSL 步骤：由脚本创建车次池对象（`local pool = load_pool({...})`），作为 `alns`/`spp`
+  的输入；池的生命周期由脚本变量持有，提供 `pool:size()`。配置见
+  [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#80)
+- 新增 `spp` 求解步骤：在 `workspace` 当前解上求解集合划分，列取自 `load_pool` 创建的车次池与当前解的车次，
+  有未指派订单时先最小化未指派订单数、再最小化所选车次的 `total_obj_val()` 之和，只在严格改进时写回；
+  池覆盖不完整时订单保持未指派。基于 HiGHS MIP，配置见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#80)
 - 新增 `route_elimination` 策略步骤：逐条尝试删除车次，把订单按 LIFO 弹入池插回其它车次，单次插入用有界
   多弹出束搜索，插不回的订单退回未指派；。配置见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#91)
 

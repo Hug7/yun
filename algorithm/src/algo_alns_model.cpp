@@ -10,15 +10,18 @@
 
 #include "algo_vehicle_assign.h"
 #include "c_chrono_util.h"
+#include "pdm_load_pool.h"
 
 // ====== implement of AlnsModel ======
-AlnsModel::AlnsModel(const Workspace* _workspace, const AlnsParameter* _parameter,
-                     AlnsOperatorManager* operator_manager, std::optional<LsSearchConfig> ls_config)
+AlnsModel::AlnsModel(Workspace* _workspace, const AlnsParameter* _parameter,
+                     AlnsOperatorManager* operator_manager, std::optional<LsSearchConfig> ls_config,
+                     LoadPool* _load_pool)
     : workspace(_workspace),
       parameter(_parameter),
       operator_manager(operator_manager),
       sol_manager(new AlnsSolutionManager(workspace, _parameter)),
-      segment_builder(new SegmentBuilder()) {
+      segment_builder(new SegmentBuilder()),
+      load_pool(_load_pool) {
   if (ls_config.has_value()) {
     this->ls_search.emplace(this->workspace->context, ls_config->parameter, ls_config->operators,
                             this->workspace->order_relationship_graph.get());
@@ -65,6 +68,10 @@ Solution* AlnsModel::solve() const {
           logger->warn("local search disabled: {}", e.what());
           this->ls_search.reset();
         }
+      }
+      // 归档本轮候选解: 必须在 update_sol() 之前, 否则 SA 拒绝分支会用 cur_sol 覆盖 tmp_sol
+      if (this->load_pool != nullptr) {
+        (void)this->load_pool->add_batch(this->sol_manager->tmp_sol);
       }
       // 更新 solution, 使用 sa 判断 tmp_sol 是否被接受
       auto status_code = this->sol_manager->update_sol();

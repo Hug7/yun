@@ -1,0 +1,258 @@
+/**
+ * Copyright (c) 2026 Qi Li
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include "algo_spp.h"
+
+#include <gtest/gtest.h>
+#include <spdlog/sinks/ostream_sink.h>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <vector>
+
+#include "algo_alns_repair_fixture.h"
+#include "pdm_load_pool.h"
+#include "pdm_solution.h"
+
+namespace {
+
+std::vector<const Order*> make_order_index(const AlnsRepairFixture& fixture) {
+  std::vector<const Order*> index(fixture.orders().begin(), fixture.orders().end());
+  return index;
+}
+
+void fill_order_view(Solution& sol) {
+  for (Load* load : sol.loads) {
+    for (const Order* order : load->get_orders()) {
+      sol.orders_view.emplace(order->ind, order);
+    }
+  }
+  for (const auto& [ind, order] : sol.unassigned_orders) {
+    sol.orders_view.emplace(ind, order);
+  }
+}
+
+Load* build_load_on(AlnsRepairFixture& fixture, const Vehicle* vehicle,
+                    const std::vector<const Order*>& orders) {
+  Load* load = fixture.load_editor()->build(orders, vehicle);
+  if (load == nullptr || load->is_infeasible()) {
+    delete load;
+    throw std::runtime_error("fixture load is infeasible");
+  }
+  return load;
+}
+
+std::unique_ptr<Solution> make_solution_on(AlnsRepairFixture& fixture, const Vehicle* vehicle,
+                                           const std::vector<const Order*>& orders) {
+  auto sol = std::make_unique<Solution>();
+  sol->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  sol->add_load(build_load_on(fixture, vehicle, orders), orders);
+  fill_order_view(*sol);
+  return sol;
+}
+
+std::unique_ptr<Solution> make_three_load_solution(AlnsRepairFixture& fixture) {
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  auto sol = std::make_unique<Solution>();
+  sol->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  sol->add_load(build_load_on(fixture, v[0], {o[0], o[1]}), {o[0], o[1]});
+  sol->add_load(build_load_on(fixture, v[1], {o[2], o[3]}), {o[2], o[3]});
+  sol->add_load(build_load_on(fixture, v[2], {o[4]}), {o[4]});
+  fill_order_view(*sol);
+  return sol;
+}
+
+}  // namespace
+
+TEST(SppTest, ReplacesUnassignedOrdersWithPoolColumns) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 列: {O0,O1}(V0,111), {O2,O3}(V1), {O4}(V2) —— 唯一精确覆盖
+  std::unique_ptr<Solution> c1 = make_solution_on(fixture, v[0], {o[0], o[1]});
+  std::unique_ptr<Solution> c2 = make_solution_on(fixture, v[1], {o[2], o[3]});
+  std::unique_ptr<Solution> c3 = make_solution_on(fixture, v[2], {o[4]});
+  ASSERT_EQ(pool.add_batch(c1.get()), 1u);
+  ASSERT_EQ(pool.add_batch(c2.get()), 1u);
+  ASSERT_EQ(pool.add_batch(c3.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+  ASSERT_EQ(current->unassigned_orders.size(), 3u);
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(report.rows, 5u);
+  EXPECT_EQ(report.columns, 3u);
+  EXPECT_EQ(report.selected_columns, 3);
+  EXPECT_EQ(report.status, "Optimal");
+  EXPECT_EQ(result->loads.size(), 3u);
+  EXPECT_EQ(result->unassigned_orders.size(), 0u);
+  // 每个订单恰好被覆盖一次
+  std::vector<int> covered;
+  for (Load* load : result->loads) {
+    for (const Order* order : load->get_orders()) {
+      covered.push_back(order->ind);
+    }
+  }
+  std::sort(covered.begin(), covered.end());
+  EXPECT_EQ(covered, (std::vector<int>{0, 1, 2, 3, 4}));
+}
+
+TEST(SppTest, EqualObjectiveReturnsNull) {
+  AlnsRepairFixture fixture;
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  std::unique_ptr<Solution> current = make_three_load_solution(fixture);
+  // 池里恰好是当前解的三条车次
+  for (Load* load : current->loads) {
+    std::unique_ptr<Solution> single = std::make_unique<Solution>();
+    single->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+    Load* copy = fixture.problem()->pd_pattern->deep_copy_load(load);
+    single->add_load(copy);
+    ASSERT_EQ(pool.add_batch(single.get()), 1u);
+  }
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  EXPECT_EQ(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_FALSE(report.improved);
+  EXPECT_EQ(report.status, "Optimal");
+  EXPECT_DOUBLE_EQ(report.mip_gap, 0.0);
+}
+
+TEST(SppTest, PartialCoverKeepsUncoveredOrdersUnassigned) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 池只覆盖 O0、O1: 其余订单保持未指派, 仍可用一条车次替换当前两条单单车次
+  std::unique_ptr<Solution> only = make_solution_on(fixture, v[0], {o[0], o[1]});
+  ASSERT_EQ(pool.add_batch(only.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+  ASSERT_EQ(current->unassigned_orders.size(), 3u);
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(report.selected_columns, 1);
+  EXPECT_EQ(result->loads.size(), 1u);
+  EXPECT_EQ(result->unassigned_orders.size(), 3u);
+}
+
+TEST(SppTest, CoversUnassignedOrdersWithCurrentLoadsAsColumns) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 池只覆盖 O2: 当前解的两条车次也作为列, SPP 用它们加池列覆盖 O0、O1、O2,
+  // 未指派订单从 3 个降到 2 个; 每个未指派订单按 1000 计惩罚, total_obj_val 严格下降
+  std::unique_ptr<Solution> only = make_solution_on(fixture, v[2], {o[2]});
+  ASSERT_EQ(pool.add_batch(only.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+  ASSERT_EQ(current->unassigned_orders.size(), 3u);
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(report.selected_columns, 3);
+  EXPECT_EQ(result->loads.size(), 3u);
+  EXPECT_EQ(result->unassigned_orders.size(), 2u);
+}
+
+TEST(SppTest, SinglePhaseWhenInputHasNoUnassignedOrders) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 池列 {O0,O1} 的目标值低于当前两条单单车次之和
+  std::unique_ptr<Solution> merged = make_solution_on(fixture, v[0], {o[0], o[1]});
+  ASSERT_EQ(pool.add_batch(merged.get()), 1u);
+
+  std::unique_ptr<Solution> current = std::make_unique<Solution>();
+  current->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  current->add_load(build_load_on(fixture, v[0], {o[0]}), {o[0]});
+  current->add_load(build_load_on(fixture, v[1], {o[1]}), {o[1]});
+  fill_order_view(*current);
+  ASSERT_TRUE(current->unassigned_orders.empty());
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(report.rows, 2u);
+  EXPECT_EQ(report.selected_columns, 1);
+  EXPECT_EQ(result->loads.size(), 1u);
+}
+
+TEST(SppTest, ForwardsHighsLogToLogger) {
+  AlnsRepairFixture fixture;
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  std::unique_ptr<Solution> current = make_three_load_solution(fixture);
+  for (Load* load : current->loads) {
+    std::unique_ptr<Solution> single = std::make_unique<Solution>();
+    single->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+    single->add_load(fixture.problem()->pd_pattern->deep_copy_load(load));
+    ASSERT_EQ(pool.add_batch(single.get()), 1u);
+  }
+
+  std::ostringstream captured;
+  const auto logger = std::make_shared<spdlog::logger>(
+      "spp_test", std::make_shared<spdlog::sinks::ostream_sink_mt>(captured));
+  SppParam param;
+  param.log = true;
+  SppReport report;
+  std::unique_ptr<Solution> result(
+      run_spp(fixture.problem(), pool, *current, param, &report, logger));
+
+  EXPECT_EQ(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_NE(captured.str().find("Presolving model"), std::string::npos);
+}
+
+TEST(SppTest, IgnoresPoolColumnsOutsideOrderView) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 池列只含 O2, 不在输入解的 orders_view 内, 不能作为规划列
+  std::unique_ptr<Solution> outside = make_solution_on(fixture, v[2], {o[2]});
+  ASSERT_EQ(pool.add_batch(outside.get()), 1u);
+
+  std::unique_ptr<Solution> current = std::make_unique<Solution>();
+  current->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  current->add_load(build_load_on(fixture, v[0], {o[0]}), {o[0]});
+  fill_order_view(*current);
+
+  SppReport report;
+  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+
+  EXPECT_EQ(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_EQ(report.rows, 1u);
+  EXPECT_EQ(report.columns, 0u);
+}

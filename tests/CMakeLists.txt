@@ -187,3 +187,21 @@ add_executable(stra_route_elimination_config_test solver/stra_route_elimination_
 target_link_libraries(stra_route_elimination_config_test PRIVATE
     yun_solver sol2::sol2 GTest::gtest_main)
 add_test(NAME stra_route_elimination_config_test COMMAND stra_route_elimination_config_test)
+
+add_executable(pdm_load_pool_test problem/pdm_load_pool_test.cpp)
+target_link_libraries(pdm_load_pool_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_load_pool_test COMMAND pdm_load_pool_test)
+
+add_executable(algo_spp_test algorithm/algo_spp_test.cpp)
+target_link_libraries(algo_spp_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_spp_test COMMAND algo_spp_test)
+
+add_executable(stra_spp_config_test solver/stra_spp_config_test.cpp)
+target_link_libraries(stra_spp_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_spp_config_test COMMAND stra_spp_config_test)
+
+add_executable(stra_load_pool_config_test solver/stra_load_pool_config_test.cpp)
+target_link_libraries(stra_load_pool_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_load_pool_config_test COMMAND stra_load_pool_config_test)

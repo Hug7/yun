@@ -14,10 +14,12 @@
 namespace StrategyKey {
 constexpr char LOG[] = "log";
 constexpr char SNAPSHOT[] = "snapshot";
+constexpr char LOAD_POOL[] = "load_pool";
 constexpr char CONSTRUCT_KNN[] = "construct_knn";
 constexpr char ALNS[] = "alns";
 constexpr char LOCAL_SEARCH[] = "local_search";
 constexpr char ROUTE_ELIMINATION[] = "route_elimination";
+constexpr char SPP[] = "spp";
 }  // namespace StrategyKey
 
 /**
@@ -73,6 +75,11 @@ class StrategyManager {
    * @param workspace 工作空间
    */
   void register_route_elimination_func(Workspace* workspace);
+  /**
+   * @brief 注册-集合划分方法
+   * @param workspace 工作空间
+   */
+  void register_spp_func(Workspace* workspace);
   /**
    * @brief 加载脚本
    */

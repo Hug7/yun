@@ -36,3 +36,5 @@ class YunConan(ConanFile):
         self.requires("sol2/3.5.0", transitive_headers=True, transitive_libs=True)
         self.requires("pybind11/2.13.6", transitive_headers=True)
         self.requires("libfork/3.8.0", transitive_headers=True)
+        # HiGHS: 集合划分 MIP 求解器
+        self.requires("highs/1.16.1", transitive_headers=True, transitive_libs=True)

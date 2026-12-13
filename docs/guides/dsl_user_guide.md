@@ -68,7 +68,7 @@ construct_knn({ neighbor_count = 12 })
 
 ### alns
 
-ALNS（Adaptive Large Neighborhood Search，自适应大邻域搜索）是项目提供的元启发式优化接口。`alns(cfg)` 读取当前`workspace`中的车次与未指派订单作为初始解，在 DSL 配置的算法参数与 ruin/repair 算子组合下搜索更优解，搜索结束后用最优解**覆盖当前`workspace`**，方法无返回值。
+ALNS（Adaptive Large Neighborhood Search，自适应大邻域搜索）是项目提供的元启发式优化接口。`alns(cfg)` 读取当前`workspace`中的车次与未指派订单作为初始解，在 DSL 配置的算法参数与 ruin/repair 算子组合下搜索更优解，搜索结束后用最优解**覆盖当前`workspace`**，方法无返回值。配置表的 `load_pool` 字段可填 `load_pool` 创建的车次池：传入时把每个子迭代在 SA 判定前的候选解归档进池，供后续 `spp` 复用；不传时只搜索、不归档。
 
 `alns` 应在脚本的`solve()`内调用，通常放在`construct_knn`等构造启发式之后作为提升阶段。
 
@@ -103,6 +103,11 @@ alns({
   max_iter = 500,
   local_search = { },  -- 使用 ALNS profile 默认值
 })
+
+-- 可选：归档进车次池，供 spp 复用
+local pool = load_pool({ max_size = 3000 })
+alns({ max_iter = 500, load_pool = pool })
+spp({ time_limit = 60, load_pool = pool })
 ```
 
 `alns` 的入参必须是`table`（对应 C++ 的`AlnsStrategyConfig`）；不传任何字段（如`alns({})`）时使用全部默认值。
@@ -127,6 +132,7 @@ alns({
 | `annealing_factor` | double | `0.0` | 冷却系数 α，需满足 `0 < α < 1`；置为 `<= 0` 时由 `α = (τ_end / τ₀) ^ (1 / max_iter)` 自动推导，保证最后一轮恰好降到 τ_end。 |
 | `seed` | int | `37` | 默认随机种子。未配置时若 `Parameter.yaml` 设置了 `global_seed`，则使用 `global_seed`。 |
 | `print_operator_statistics` | bool | `false` | 运行结束后是否打印 ruin×repair 二维算子统计。 |
+| `load_pool` | `LoadPool` | 无 | 由 `load_pool({...})` 创建的车次池；传入时把每个子迭代在 SA 判定前的候选解归档进池，供 `spp` 复用。 |
 | `ruin_operator_params` | table | 无 | ruin 算子配置数组，详见下文。 |
 | `repair_operator_params` | table | 无 | repair 算子配置数组，详见下文。 |
 | `local_search` | table | 无 | 内嵌邻域搜索配置，**默认关闭**；写出该子表即开启，详见「alns 内嵌 local search」。 |
@@ -465,3 +471,80 @@ route_elimination: loads 12 -> 10, unassigned 0 -> 0, obj 5230.10 -> 5102.75, ro
 ```
 
 参数类型错误、取值越界或出现未知字段时抛 `std::invalid_argument` 并中断脚本，错误消息带 `route_elimination:` / `route_elimination.<field>` 前缀。
+
+### load_pool
+
+创建车次池对象，池的生命周期由脚本变量持有：脚本结束或变量被覆盖后释放。池保存历史车次的深拷贝，供 `alns` 归档、`spp` 读取；`spp` 只读池，不写池。
+
+```lua
+local pool = load_pool({ max_size = 3000 })
+alns({ max_iter = 500, load_pool = pool })
+log(string.format("pool size = %d", pool:size()))
+spp({ time_limit = 60, load_pool = pool })
+```
+
+`load_pool` 的入参必须是 `table`（字段可全部省略），返回的池对象提供 `pool:size()` 读取当前条目数。
+
+#### 参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `max_size` | int | `3000` | 池条目上限，必须为正整数。达到阈值后按「订单覆盖」保护规则裁剪，实际规模可能略高于上限。 |
+| `prune_threshold_ratio` | int | `80` | 触发裁剪的规模阈值，取 `max_size` 的百分比，范围 `[0, 100]`。 |
+| `prune_check_period` | int | `20` | 每多少次 `add_batch` 检查一次是否触发裁剪，`0` 表示不触发。 |
+| `prune_fraction` | double | `0.2` | 每次裁剪淘汰的目标比例，范围 `(0, 1]`。 |
+| `jaccard_threshold` | double | `0.8` | 近似重复列合并的 Jaccard 阈值，范围 `[0, 1]`。 |
+| `value_used_bonus` | double | `1.0` | 价值评分中「被 SPP 选中过」的奖励系数，`>= 0`。 |
+| `value_recent_bonus` | double | `0.5` | 价值评分中「近期被选中」的奖励系数，`>= 0`。 |
+| `value_recent_window` | int | `50` | 「近期」的窗口（epoch 数），`>= 0`。 |
+
+裁剪保证：只要池中曾有某个订单被覆盖，裁剪后该订单至少保留一条候选车次；因此池规模可能略高于 `max_size`，所有条目都不可省略时提前停止。
+
+参数类型错误、取值越界或出现未知字段时抛 `std::invalid_argument`，错误消息带 `load_pool:` / `load_pool.<field>` 前缀。池只能在创建它的 `solve()` 脚本内使用：`workspace` 与 `Problem` 释放后池即失效，不要跨 `solve()` 复用。
+
+### spp
+
+在 `workspace` 当前解上求解集合划分：行是输入解的 `orders_view`（已指派与未指派订单），列是订单全部落在该范围内的历史车次，再加当前解的车次（临时借用，不写入池）；每个订单要么被恰好一列覆盖，要么保持未指派（每行带一个松弛列），因此池覆盖不完整时仍可求解。输入解存在未指派订单时求解两阶段：先最小化未指派 Order 单元数，再固定该值最小化所选车次的 `total_obj_val()` 之和；输入解没有未指派订单时所有行都能被当前车次覆盖，跳过第一阶段直接最小化目标值。写回仍按 `(未指派 Order 单元数, 车次数, total_obj_val())` 严格比较。配置表的 `load_pool` 字段必须是 `load_pool` 创建的车次池，缺失时抛 `std::invalid_argument`。
+
+```lua
+local pool = load_pool({ max_size = 3000 })
+alns({ max_iter = 100, load_pool = pool })
+spp({ time_limit = 10, presolve = true, load_pool = pool })
+```
+
+池内车次按「订单覆盖集合」去重，保留目标值更低的一条；规模超限时按价值（目标值 × (1 + 使用次数奖励 + 近期使用奖励)）排序，先合并 Jaccard 相似度超过 0.8 的近似重复列，再淘汰低价值列。因此池里的车次可能来自同一个解的片段，SPP 求出的组合不一定占用互不相同的车辆：若选中的列需要同一辆车的次数超过可用数量，本次 `spp` 放弃且不写回。
+
+#### 参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `time_limit` | double | `60.0` | HiGHS 求解时间上限（秒），`> 0` |
+| `presolve` | bool | `true` | 是否开启 HiGHS presolve |
+| `log` | bool | `false` | 是否把 HiGHS 求解日志写入本次运行的 logger（控制台与日志文件，带 logger 格式） |
+| `mip_rel_gap` | double | `0.0` | MIP 相对 gap 终止阈值，`0.0` 表示求到最优；必须 `>= 0` |
+| `load_pool` | `LoadPool` | 无 | 必填，由 `load_pool({...})` 创建的车次池；缺失时抛 `std::invalid_argument`。 |
+
+#### 语义与保证
+
+- 行覆盖 `workspace` 的全部订单（含当前未指派订单），每行约束为 `选中列 + 松弛列 = 1`；未被任何池列覆盖的订单保持未指派，不会导致问题不可行。
+- 两阶段字典序求解：先最小化未指派订单数，再固定该值最小化所选车次的 `obj_val` 之和；得到的组合再按 `total_obj_val()` 做严格判定，只有严格更小才写回，未改进时 `workspace` 保持原状。
+- 写回前按顺序占用选中车次的车辆，任一车辆不可用则放弃本次结果。
+- 当前解的车次作为临时列参与求解，保证模型至少能复现当前解，池列可与当前车次互相替换；只有选中的池列会记录使用次数与最近选择时间，影响后续裁剪时的价值评分。
+- 池内没有可用的池列时跳过本次求解，`workspace` 保持原状。
+
+#### 报告与错误
+
+成功或失败都会输出一行报告；`improved=true` 时在这行之后追加三行变化，例如：
+
+```
+spp: rows=57, columns=100, selected=43, obj=5102.75, solved=true, status=Optimal, gap=0.0000%, improved=true, elapsed=35ms
+spp: unassigned orders 6 -> 0
+spp: loads 43 -> 41
+spp: cost 11102.75 -> 5102.75
+```
+
+`status` 是 HiGHS 最后一次 run 的模型状态（`Optimal`、`Time limit reached` 等），`gap` 是该次 run 的 MIP 相对 gap；关闭 `log` 时据此判断是否求得最优解、time limit 停下时还差多少（无可行解时 gap 为 `inf`）。
+
+失败原因出现在 `message` 字段（`empty pool`、HiGHS 求解失败、`selected columns exceed vehicle availability` 等）。
+
+参数类型错误、取值越界或出现未知字段时抛 `std::invalid_argument` 并中断脚本，错误消息带 `spp:` / `spp.<field>` 前缀。
