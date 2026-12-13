@@ -268,7 +268,8 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
 }
 
 [[nodiscard]] SppSolveOutcome solve_partition(const SppInput& input, SppModel& model,
-                                              const Clock::time_point deadline) {
+                                              const Clock::time_point deadline,
+                                              spdlog::logger* logger) {
   SppSolveOutcome outcome;
   const auto snapshot = [&] {
     outcome.selected.clear();
@@ -325,6 +326,12 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
   outcome.solved = true;
   record_run_status();
   snapshot();
+  // 目标值阶段即使未证最优也可能带回可行解, 输出该次 run 的 incumbent、gap 与对偶界
+  if (logger != nullptr) {
+    const auto& info = model.highs.getInfo();
+    logger->info("spp: status={}, best_solution={:.2f}, gap={:.4f}%, bound={:.2f}", outcome.status,
+                 info.objective_function_value, info.mip_gap * 100.0, info.mip_dual_bound);
+  }
   return outcome;
 }
 
@@ -405,7 +412,7 @@ Solution* run_spp(const Problem* problem, LoadPool& pool, const Solution& curren
 
   SppModel model;
   build_model(input, param, model, logger);
-  SppSolveOutcome outcome = solve_partition(input, model, deadline);
+  SppSolveOutcome outcome = solve_partition(input, model, deadline, logger.get());
   result.solved = outcome.solved;
   result.status = std::move(outcome.status);
   result.mip_gap = outcome.mip_gap;
