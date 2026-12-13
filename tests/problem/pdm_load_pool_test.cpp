@@ -75,16 +75,6 @@ TEST(LoadPoolTest, MarkSelectedUpdatesUsageAndEpoch) {
   EXPECT_NO_THROW(pool.mark_selected({99}));
 }
 
-TEST(LoadPoolTest, CoverageJaccard) {
-  AlnsRepairFixture fixture;
-  const auto& o = fixture.orders();
-  const std::vector<const Order*> a{o[0], o[1]};
-  const std::vector<const Order*> b{o[0], o[1], o[2]};
-
-  EXPECT_DOUBLE_EQ(load_pool_detail::coverage_jaccard(a, b), 2.0 / 3.0);
-  EXPECT_DOUBLE_EQ(load_pool_detail::coverage_jaccard(a, a), 1.0);
-}
-
 TEST(LoadPoolTest, PruneKeepsCoverageAndDropsRedundantEntry) {
   AlnsRepairFixture fixture;
   LoadPoolParam param;

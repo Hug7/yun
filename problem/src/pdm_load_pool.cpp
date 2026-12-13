@@ -39,37 +39,19 @@ bool same_indices(const std::vector<const Order*>& lhs, const std::vector<const 
   return coverage_indices(lhs) == coverage_indices(rhs);
 }
 
-// lhs 的覆盖集合是否包含 rhs 的全部订单
-bool covers_all(const std::vector<const Order*>& lhs, const std::vector<const Order*>& rhs) {
-  const std::vector<int> a = coverage_indices(lhs);
-  const std::vector<int> b = coverage_indices(rhs);
-  return std::ranges::includes(a, b);
+// 条目覆盖的订单在 order_index_ 中的位置, 升序
+std::vector<int> order_positions(const std::vector<const Order*>& orders,
+                                 const std::unordered_map<const Order*, std::size_t>& order_pos) {
+  std::vector<int> positions;
+  positions.reserve(orders.size());
+  for (const Order* order : orders) {
+    positions.push_back(static_cast<int>(order_pos.at(order)));
+  }
+  std::ranges::sort(positions);
+  return positions;
 }
 
 }  // namespace
-
-double load_pool_detail::coverage_jaccard(const std::vector<const Order*>& lhs,
-                                          const std::vector<const Order*>& rhs) {
-  const std::vector<int> a = coverage_indices(lhs);
-  const std::vector<int> b = coverage_indices(rhs);
-  std::size_t intersection = 0;
-  std::size_t i = 0;
-  std::size_t j = 0;
-  while (i < a.size() && j < b.size()) {
-    if (a[i] < b[j]) {
-      ++i;
-    } else if (b[j] < a[i]) {
-      ++j;
-    } else {
-      ++intersection;
-      ++i;
-      ++j;
-    }
-  }
-  const std::size_t union_size = a.size() + b.size() - intersection;
-  return union_size == 0 ? 0.0
-                         : static_cast<double>(intersection) / static_cast<double>(union_size);
-}
 
 LoadPool::LoadPool(const Problem* problem, std::vector<const Order*> order_index,
                    const LoadPoolParam& param)
@@ -176,35 +158,61 @@ void LoadPool::prune() {
   if (this->entries_.empty()) {
     return;
   }
+  // 覆盖集合与价值只算一次: 去重与淘汰都按升序位置下标查询
+  std::vector<std::vector<int>> coverage(this->entries_.size());
+  std::vector<double> score(this->entries_.size(), 0.0);
+  // 位置布隆位: 子集关系必然满足位的子集关系, 用来在排序/包含判断前排除大部分对
+  std::vector<std::uint64_t> coverage_bits(this->entries_.size(), 0);
+  for (std::size_t index = 0; index < this->entries_.size(); ++index) {
+    coverage[index] = order_positions(this->entries_[index].orders, this->order_pos_);
+    score[index] = this->value_score(this->entries_[index]);
+    for (const int order_pos : coverage[index]) {
+      coverage_bits[index] |= std::uint64_t{1} << (order_pos % 64);
+    }
+  }
   // 1. 按价值降序排序
   std::vector<std::size_t> order(this->entries_.size());
   std::iota(order.begin(), order.end(), 0);
-  std::ranges::stable_sort(order, [this](std::size_t lhs, std::size_t rhs) {
-    return this->value_score(this->entries_[lhs]) > this->value_score(this->entries_[rhs]);
-  });
-  // 2. 顺序近似去重: Jaccard 超过阈值且一条覆盖完全包含另一条时才合并, 否则两条都留下
+  std::ranges::stable_sort(
+      order, [&score](std::size_t lhs, std::size_t rhs) { return score[lhs] > score[rhs]; });
+  // 2. 顺序近似去重: 一条覆盖完全包含另一条、且包含比例超过阈值时才合并
   std::vector<std::size_t> kept;
   kept.reserve(order.size());
   for (const std::size_t index : order) {
     bool merged = false;
     for (std::size_t& slot : kept) {
-      if (load_pool_detail::coverage_jaccard(this->entries_[slot].orders,
-                                             this->entries_[index].orders) <=
+      const bool index_larger = coverage[index].size() > coverage[slot].size();
+      const std::vector<int>& small = index_larger ? coverage[slot] : coverage[index];
+      const std::vector<int>& large = index_larger ? coverage[index] : coverage[slot];
+      const std::uint64_t small_bits = index_larger ? coverage_bits[slot] : coverage_bits[index];
+      const std::uint64_t large_bits = index_larger ? coverage_bits[index] : coverage_bits[slot];
+      if ((small_bits & ~large_bits) != 0) {
+        continue;
+      }
+      if (static_cast<double>(small.size()) / static_cast<double>(large.size()) <=
           this->param_.jaccard_threshold) {
         continue;
       }
-      const bool index_covers =
-          covers_all(this->entries_[index].orders, this->entries_[slot].orders);
-      const bool slot_covers =
-          covers_all(this->entries_[slot].orders, this->entries_[index].orders);
+      if (!std::ranges::includes(large, small)) {
+        continue;
+      }
       const bool index_cheaper =
           this->entries_[index].obj_val < this->entries_[slot].obj_val - this->param_.eps;
-      if (index_covers && (index_cheaper || !slot_covers)) {
+      if (index_larger) {
+        // index 覆盖 slot: 总是用 index 替换
         slot = index;
         merged = true;
         break;
       }
-      if (slot_covers && !index_cheaper) {
+      if (small.size() == large.size()) {
+        // 集合相同: 保留更便宜的一条
+        if (index_cheaper) {
+          slot = index;
+        }
+        merged = true;
+        break;
+      }
+      if (!index_cheaper) {
         merged = true;
         break;
       }
@@ -223,31 +231,33 @@ void LoadPool::prune() {
   }
   std::vector<std::size_t> cover_count(this->order_pos_.size(), 0);
   for (const std::size_t index : kept) {
-    for (const Order* _order : this->entries_[index].orders) {
-      ++cover_count[this->order_pos_.at(_order)];
+    for (const int order_pos : coverage[index]) {
+      ++cover_count[order_pos];
     }
   }
   while (kept.size() > target) {
     std::size_t worst = kept.size();
     for (std::size_t pos = 0; pos < kept.size(); ++pos) {
-      const LoadPoolEntry& entry = this->entries_[kept[pos]];
-      const bool essential =
-          std::ranges::any_of(entry.orders, [this, &cover_count](const Order* _order) {
-            return cover_count[this->order_pos_.at(_order)] <= 1;
-          });
+      const std::size_t index = kept[pos];
+      bool essential = false;
+      for (const int order_pos : coverage[index]) {
+        if (cover_count[order_pos] <= 1) {
+          essential = true;
+          break;
+        }
+      }
       if (essential) {
         continue;
       }
-      if (worst == kept.size() ||
-          this->value_score(entry) < this->value_score(this->entries_[kept[worst]])) {
+      if (worst == kept.size() || score[index] < score[kept[worst]]) {
         worst = pos;
       }
     }
     if (worst == kept.size()) {
       break;
     }
-    for (const Order* _order : this->entries_[kept[worst]].orders) {
-      --cover_count[this->order_pos_.at(_order)];
+    for (const int order_pos : coverage[kept[worst]]) {
+      --cover_count[order_pos];
     }
     kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(worst));
   }

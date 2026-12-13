@@ -36,17 +36,6 @@ struct LoadPoolEntry {
   std::uint64_t last_selected_epoch{0};
 };
 
-namespace load_pool_detail {
-
-/**
- * @brief 两个订单覆盖集合的 Jaccard 相似度
- * @details 输入顺序任意; 两者都为空时返回 0
- */
-[[nodiscard]] double coverage_jaccard(const std::vector<const Order*>& lhs,
-                                      const std::vector<const Order*>& rhs);
-
-}  // namespace load_pool_detail
-
 class LoadPool {
  public:
   /**
