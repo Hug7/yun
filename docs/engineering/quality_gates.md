@@ -6,7 +6,7 @@
 | Python lint/格式 | ruff | 0.15.20 | `Lint (ubuntu)` |
 | 版本一致性 | `scripts/version.py check` | - | `Lint (ubuntu)` |
 | workflow 语法 | actionlint | 1.7.8 | `Lint (ubuntu)` |
-| 单测 + 功能测试 | ctest / yun-cases v0.1.0 | - | `Build & Test (macOS arm64 AppleClang)`、`Build & Test (Linux x86_64 GCC 14)`、`Build & Test (Linux arm64 GCC 14)`、`Build & Test (Windows x64 clang-cl)`、`Build & Test (Windows arm64 clang-cl)`（实验性） |
+| 单测 + 功能测试 | ctest / yun-cases v0.1.0 | - | `Build & Test (macOS arm64 AppleClang)`、`Build & Test (Linux x86_64 GCC 14)`、`Build & Test (Linux arm64 GCC 14)`、`Build & Test (Windows x64 MinGW-w64)`（实验性） |
 | 内存错误 | AddressSanitizer | Xcode 自带 / GCC 14 | `ASan (macOS arm64)`、`ASan (Linux x86_64 GCC 14)`、`ASan (Linux arm64 GCC 14)` |
 
 平台与工具链最低版本见 [platform_support.md](platform_support.md)。

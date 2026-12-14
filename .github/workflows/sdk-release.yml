@@ -139,24 +139,29 @@ jobs:
           python-version: "3.11"
           architecture: x64
 
-      # 见 ci.yml：上游 ilammy/msvc-dev-cmd 仍用 node20，换成 node24 的维护分支。
-      - uses: TheMrMilchmann/setup-msvc-dev@v4.1.0
+      - name: Setup MSYS2 (UCRT64)
+        id: msys2
+        uses: msys2/setup-msys2@v2
         with:
-          arch: x64
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
 
-      - name: Install LLVM / Ninja / Conan
+      - name: Expose MSYS2 UCRT64 tools
         shell: pwsh
         run: |
-          $llvm = "C:\Program Files\LLVM\bin"
-          if (-not (Test-Path "$llvm\clang-cl.exe")) {
-            choco install llvm -y --no-progress
-          }
-          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
-            python -m pip install ninja
-          }
-          $llvm | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          $env:PATH = "$llvm;$env:PATH"
-          & "$llvm\clang-cl.exe" --version
+          $root = "${{ steps.msys2.outputs.msys2-location }}"
+          "$root\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Install Conan
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcc --version | head -1
+          cmake --version | head -1
           python -m pip install --upgrade pip
           python -m pip install "conan>=2.33,<3"
           conan profile detect --force

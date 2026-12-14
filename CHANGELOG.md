@@ -22,6 +22,10 @@
 
 ### Changed
 
+- Windows 支持收紧为仅 x86_64 + MinGW-w64 GCC：移除 clang-cl、Windows arm64、Cygwin/MSYS 与 32 位构建的支持。
+  Conan 依赖按实际标准库设置 `compiler.libcxx`，不再设置 `compiler.runtime`。 (#105)
+- Windows x86_64 预编译 SDK 改用 MinGW-w64 GCC 构建，库文件从 `yun_sdk.lib` 改为 `libyun_sdk.a`；SDK 消费方
+  需使用 MinGW-w64 工具链。 (#105)
 - 消除LsDistPrune的小vector分配。 (#103)
 - `max_unimproved_iter` 允许取 `0`：取 `0` 时关闭「连续无改进」提前终止。 (#93)
 - Shaw 补选纳入未指派订单作为锚点：补选时把未指派订单的距离并入已选集合的最小空间/时间距离，
