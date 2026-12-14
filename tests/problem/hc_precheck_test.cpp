@@ -48,15 +48,15 @@ class HcPrecheckTest : public ::testing::Test {
     this->dim_manager = new DimensionManager();
     this->label_manager = new LabelManager();
     this->location_manager =
-        new LocationManager(this->label_manager->location_labelset, this->dim_manager);
-    this->carrier_manager = new CarrierManager(this->label_manager->carrier_labelset);
+        new LocationManager(this->label_manager->location_labelset.get(), this->dim_manager);
+    this->carrier_manager = new CarrierManager(this->label_manager->carrier_labelset.get());
     this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset, this->dim_manager);
-    this->scenario->set_dim_manager(this->dim_manager);
-    this->scenario->set_label_manager(this->label_manager);
-    this->scenario->set_location_manager(this->location_manager);
-    this->scenario->set_carrier_manager(this->carrier_manager);
-    this->scenario->set_cargo_order_manager(this->cargo_order_manager);
+        new CargoOrderManager(this->label_manager->order_labelset.get(), this->dim_manager);
+    this->scenario->dim_manager.reset(this->dim_manager);
+    this->scenario->label_manager.reset(this->label_manager);
+    this->scenario->location_manager.reset(this->location_manager);
+    this->scenario->carrier_manager.reset(this->carrier_manager);
+    this->scenario->cargo_order_manager.reset(this->cargo_order_manager);
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     // 订单标签集合加一个 4 取值标签，供标签值预检测试使用
@@ -71,7 +71,7 @@ class HcPrecheckTest : public ::testing::Test {
     auto logger = std::make_shared<spdlog::logger>("hc_precheck_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
     this->parameter = new Parameter(logger);
-    this->parameter->plan_datetime_range = new PlanDatetimeRange();
+    this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
     this->context = new LoadContext(this->scenario, this->parameter);
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
   }
@@ -121,9 +121,10 @@ class HcPrecheckTest : public ::testing::Test {
       labelset_value_bitset->set(0, value_ind);
     }
     cargo_order->create_cargo_sub_order("SUB" + std::to_string(ind), "sub", dim_vals,
-                                        labelset_value, std::move(labelset_value_bitset), 1);
+                                        std::move(labelset_value), std::move(labelset_value_bitset),
+                                        1);
     std::vector<CargoOrder*> cargo_orders = {cargo_order};
-    return OrderFactory::creat_order(cargo_orders, ind, this->parameter->plan_datetime_range,
+    return OrderFactory::creat_order(cargo_orders, ind, this->parameter->plan_datetime_range.get(),
                                      this->scenario, &this->tw_pattern_registry);
   }
 
@@ -244,9 +245,11 @@ TEST_F(HcPrecheckTest, AvailableVehiclePrunesWhenIntersectionEmpty) {
   Location* pick = this->MakeFullLocation("L0");
   Location* drop = this->MakeFullLocation("L1");
   Location* only_first = this->MakeLocation("L2");
-  only_first->set_available_vehicle(new AvailableVehicle({vehicle0}, this->BitsFor({vehicle0})));
+  only_first->set_available_vehicle(std::make_unique<AvailableVehicle>(
+      std::vector<Vehicle*>{vehicle0}, this->BitsFor({vehicle0})));
   Location* unreachable = this->MakeLocation("L3");
-  unreachable->set_available_vehicle(new AvailableVehicle({}, this->BitsFor({})));
+  unreachable->set_available_vehicle(
+      std::make_unique<AvailableVehicle>(std::vector<Vehicle*>{}, this->BitsFor({})));
 
   LoadSPMD* load = this->MakeLoad({this->MakeOrder(0, pick, drop, 1)}, vehicle0);
   VehicleResource resource = this->MakeVehicleResource({vehicle0, vehicle1});
@@ -266,7 +269,7 @@ TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
   Location* drop = this->MakeFullLocation("L1");
   Location* drop2 = this->MakeFullLocation("L2");
 
-  const LabelValueScope scope{this->label_manager->order_labelset, 0, LabelValueEntity::Order,
+  const LabelValueScope scope{this->label_manager->order_labelset.get(), 0, LabelValueEntity::Order,
                               LabelValueSide::Both};
   const HcLabelValueExclusive exclusive(scope, {{0, 1}});
   const HcLabelValueMaxCount max_count_two(scope, 2);

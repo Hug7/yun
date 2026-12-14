@@ -37,25 +37,25 @@ namespace {
 
 // Both Load constructors dereference their argument (pdm_load.cpp:27 / :39), so the
 // fake needs a real, minimally-initialized LoadContext. The Scenario owns all managers
-// and has raw pointers with no initializers (scenario/include/se_scenario.h:26-54),
-// so zero-init with `new Scenario{}` and set exactly the managers LoadContext and
-// LoadRouteProfile read: dim_manager, label_manager, location_manager, carrier_manager.
+// through unique_ptr members, so zero-init with `new Scenario{}` and set exactly the
+// managers LoadContext and LoadRouteProfile read: dim_manager, label_manager,
+// location_manager, carrier_manager.
 LoadContext* MakeContext() {
   auto* scenario = new Scenario{};
   auto* dim_manager = new DimensionManager();
   auto* label_manager = new LabelManager();
-  auto* location_manager = new LocationManager(label_manager->location_labelset, dim_manager);
-  auto* carrier_manager = new CarrierManager(label_manager->carrier_labelset);
-  scenario->set_dim_manager(dim_manager);
-  scenario->set_label_manager(label_manager);
-  scenario->set_location_manager(location_manager);
-  scenario->set_carrier_manager(carrier_manager);
+  auto* location_manager = new LocationManager(label_manager->location_labelset.get(), dim_manager);
+  auto* carrier_manager = new CarrierManager(label_manager->carrier_labelset.get());
+  scenario->dim_manager.reset(dim_manager);
+  scenario->label_manager.reset(label_manager);
+  scenario->location_manager.reset(location_manager);
+  scenario->carrier_manager.reset(carrier_manager);
   // Build an unregistered logger directly: spdlog::null_logger_mt() would register
   // a named logger and throw on the second MakeContext() call in this test suite.
   auto logger =
       std::make_shared<spdlog::logger>("test", std::make_shared<spdlog::sinks::null_sink_mt>());
   auto* parameter = new Parameter(logger);
-  parameter->plan_datetime_range = new PlanDatetimeRange();
+  parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
   return new LoadContext(scenario, parameter);
 }
 
@@ -204,11 +204,11 @@ HardConstrScore EvalMaxCountLocation(const std::vector<int>& pick_values,
   return constraint.eval(&load);
 }
 
-// Scenario has raw owning pointers with no initializers; zero-init with {} before use.
+// Scenario owns its managers through unique_ptr members; zero-init with {} before use.
 std::unique_ptr<Scenario> MakeScenarioWithLabels() {
   auto scenario = std::unique_ptr<Scenario>(new Scenario{});
   auto* label_manager = new LabelManager();
-  scenario->set_label_manager(label_manager);
+  scenario->label_manager.reset(label_manager);
 
   auto* order_label = new Label("temperature", "温度", 0);
   for (const char* value : {"cold", "ambient", "dangerous", "fragile"}) {
@@ -610,7 +610,7 @@ TEST(HcLabelValueParserTest, LocationEntityUsesLocationLabelset) {
   EXPECT_EQ(constraint->scope.label_ind, 0);
   EXPECT_EQ(constraint->scope.entity, LabelValueEntity::Location);
   EXPECT_EQ(constraint->scope.side, LabelValueSide::Both);
-  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset);
+  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset.get());
 }
 
 TEST(HcLabelValueParserTest, ParsesLocationSide) {
@@ -722,7 +722,7 @@ TEST(HcLabelValueParserTest, MaxCountParsesScopeAndLimit) {
   EXPECT_EQ(constraint->scope.label_ind, 0);
   EXPECT_EQ(constraint->scope.entity, LabelValueEntity::Location);
   EXPECT_EQ(constraint->scope.side, LabelValueSide::Pick);
-  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset);
+  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset.get());
   EXPECT_EQ(constraint->max_count, 2);
 }
 
@@ -744,7 +744,7 @@ TEST(HcLabelValueParserTest, MaxCountOrderUsesOrderLabelset) {
       HardConstrParser::label_value_max_count(scenario.get(), item));
   ASSERT_NE(constraint, nullptr);
   EXPECT_EQ(constraint->scope.entity, LabelValueEntity::Order);
-  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->order_labelset);
+  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->order_labelset.get());
   EXPECT_EQ(constraint->max_count, 0);
 }
 
@@ -809,7 +809,7 @@ TEST(HcLabelValueManagerTest, RegistersConfiguredConstraints) {
   bool has_exclusive = false;
   bool has_compatible = false;
   bool has_max_count = false;
-  for (const HardConstraint* constraint : manager.constrs) {
+  for (const auto& constraint : manager.constrs) {
     has_exclusive |= constraint->code == HardConstrCode::LabelValueExclusive;
     has_compatible |= constraint->code == HardConstrCode::LabelValueCompatible;
     has_max_count |= constraint->code == HardConstrCode::LabelValueMaxCount;

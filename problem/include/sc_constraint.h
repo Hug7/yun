@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <memory>
+#include <vector>
+
 #include "pdm_load.h"
 #include "pdm_score.h"
 #include "sc_constraint_code.h"
@@ -14,6 +17,8 @@
  */
 class SoftConstraint {
  public:
+  using UPtr = std::unique_ptr<SoftConstraint>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 软约束的编码
    */

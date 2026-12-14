@@ -12,24 +12,19 @@
 // ====== implement of Load CostConstraintManager ======
 CostConstraintManager::CostConstraintManager(const Scenario* scenario) {
   if (scenario->charge_manager != nullptr && scenario->charge_manager->enabled) {
-    this->add_constr(new CcCharge(scenario->charge_manager));
+    this->add_constr(std::make_unique<CcCharge>(scenario->charge_manager.get()));
   }
 }
 
-CostConstraintManager::~CostConstraintManager() {
-  for (const auto& constr : this->constrs) {
-    delete constr;
-  }
-}
-
-void CostConstraintManager::add_constr(CostConstraint* constr) {
-  this->constrs.push_back(constr);
+void CostConstraintManager::add_constr(CostConstraint::UPtr constr) {
+  this->constrs.push_back(std::move(constr));
   ++this->len;
 
   // sort the constraints in the order of their priority
-  std::sort(
-      this->constrs.begin(), this->constrs.end(),
-      [](const CostConstraint* a, const CostConstraint* b) { return a->priority > b->priority; });
+  std::ranges::sort(this->constrs,
+                    [](const CostConstraint::UPtr& a, const CostConstraint::UPtr& b) {
+                      return a->priority > b->priority;
+                    });
 }
 
 void CostConstraintManager::eval_constrs(Load* load,

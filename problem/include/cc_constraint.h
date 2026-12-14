@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include <string>
-#include <utility>
+#include <memory>
+#include <vector>
 
 #include "cc_constraint_code.h"
 #include "pdm_load.h"
@@ -17,6 +17,8 @@
  */
 class CostConstraint {
  public:
+  using UPtr = std::unique_ptr<CostConstraint>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 成本约束编码
    */

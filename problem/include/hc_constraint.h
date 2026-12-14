@@ -6,7 +6,9 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <vector>
 
 #include "hc_constraint_code.h"
 #include "pdm_load.h"
@@ -76,6 +78,8 @@ struct HcSlotPrecheckInput {
  */
 class HardConstraint {
  public:
+  using UPtr = std::unique_ptr<HardConstraint>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 硬约束编码
    */

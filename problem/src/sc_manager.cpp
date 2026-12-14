@@ -27,20 +27,15 @@ SoftConstraintManager::SoftConstraintManager(const Parameter* parameter) {
   }
 }
 
-SoftConstraintManager::~SoftConstraintManager() {
-  for (const auto& constraint : this->constrs) {
-    delete constraint;
-  }
-}
-
-void SoftConstraintManager::add_constr(SoftConstraint* constr) {
-  this->constrs.push_back(constr);
+void SoftConstraintManager::add_constr(SoftConstraint::UPtr constr) {
+  this->constrs.push_back(std::move(constr));
   ++this->len;
 
   // sort the constraints in the order of their priority
-  std::ranges::sort(this->constrs, [](const SoftConstraint* a, const SoftConstraint* b) {
-    return a->priority > b->priority;
-  });
+  std::ranges::sort(this->constrs,
+                    [](const SoftConstraint::UPtr& a, const SoftConstraint::UPtr& b) {
+                      return a->priority > b->priority;
+                    });
 }
 
 void SoftConstraintManager::eval_constrs(Load* load,
@@ -55,7 +50,7 @@ void SoftConstraintManager::eval_constrs(Load* load,
 }
 
 // ====== implement of SoftConstrParser ======
-ScDistance* SoftConstrParser::distance(const SoftConstrItem& soft_constr_item) {
+std::unique_ptr<ScDistance> SoftConstrParser::distance(const SoftConstrItem& soft_constr_item) {
   const double dist_factor = soft_constr_item.params.parse_double("dist_factor");
-  return new ScDistance(dist_factor);
+  return std::make_unique<ScDistance>(dist_factor);
 }

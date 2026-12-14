@@ -11,7 +11,6 @@
 #include "pdm_parameter.h"
 #include "sc_constraint.h"
 #include "sc_dist.h"
-#include "se_scenario.h"
 
 /**
  * @brief 软约束管理器
@@ -22,7 +21,7 @@ class SoftConstraintManager {
    * @brief 软约束列表
    * @details 拥有指针的归属权
    */
-  std::vector<SoftConstraint*> constrs;
+  SoftConstraint::VecUPtr constrs;
   /**
    * @brief 软约束列表长度
    */
@@ -30,12 +29,10 @@ class SoftConstraintManager {
 
   explicit SoftConstraintManager(const Parameter* parameter);
 
-  ~SoftConstraintManager();
-
   /**
    * @brief 添加软约束到管理器中
    */
-  void add_constr(SoftConstraint* constr);
+  void add_constr(SoftConstraint::UPtr constr);
 
   /**
    * @brief 评价所有软约束
@@ -45,6 +42,6 @@ class SoftConstraintManager {
 
 namespace SoftConstrParser {
 
-ScDistance* distance(const SoftConstrItem& soft_constr_item);
+std::unique_ptr<ScDistance> distance(const SoftConstrItem& soft_constr_item);
 
 }  // namespace SoftConstrParser
