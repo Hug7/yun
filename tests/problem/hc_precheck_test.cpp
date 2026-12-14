@@ -79,7 +79,11 @@ class HcPrecheckTest : public ::testing::Test {
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, std::int64_t capacity) {
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
     dim_vals[0] = capacity;
-    return new VehicleModel(code, code, ind, nullptr, nullptr, dim_vals, nullptr, nullptr);
+    auto vehicle_model = std::make_unique<VehicleModel>(code, code, ind, nullptr, nullptr, dim_vals,
+                                                        nullptr, nullptr);
+    VehicleModel* vehicle_model_ptr = vehicle_model.get();
+    this->vehicle_models_.push_back(std::move(vehicle_model));
+    return vehicle_model_ptr;
   }
 
   Vehicle* MakeVehicle(VehicleModel* vehicle_model) {
@@ -159,6 +163,7 @@ class HcPrecheckTest : public ::testing::Test {
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
+  VehicleModel::VecUPtr vehicle_models_;
 };
 
 TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {

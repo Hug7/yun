@@ -21,6 +21,8 @@
  */
 class VehicleModel : public Item {
  public:
+  using UPtr = std::unique_ptr<VehicleModel>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 距离矩阵编码
    */
@@ -78,7 +80,7 @@ class VehicleModelManager {
   /**
    * @brief 车型列表
    */
-  std::vector<VehicleModel*> vehicle_models;
+  VehicleModel::VecUPtr vehicle_models;
   /**
    * @brief 车型编码映射
    */
@@ -107,8 +109,6 @@ class VehicleModelManager {
         dim_manager(dim_manager),
         labelset(labelset),
         len(0) {};
-
-  ~VehicleModelManager();
 
   /**
    * @brief 创建车型

@@ -33,9 +33,8 @@ std::vector<const DistMatrix*> collect_dist_matrices(const Scenario* scenario) {
   if (scenario == nullptr || scenario->vehicle_model_manager == nullptr) {
     return dist_matrices;
   }
-  dist_matrices.reserve(
-      static_cast<std::size_t>(scenario->vehicle_model_manager->vehicle_models.size()));
-  for (const VehicleModel* vehicle_model : scenario->vehicle_model_manager->vehicle_models) {
+  dist_matrices.reserve(scenario->vehicle_model_manager->vehicle_models.size());
+  for (const auto& vehicle_model : scenario->vehicle_model_manager->vehicle_models) {
     const DistMatrix* dist_matrix = vehicle_model->dist_matrix;
     // 同一距离矩阵可能被多个车型共用; 重复只让最小值多算一次, 这里顺手去掉
     if (dist_matrix != nullptr &&
