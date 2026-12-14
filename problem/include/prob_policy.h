@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include "c_constant.h"
 #include "pdm_load.h"
 #include "pdm_order.h"
@@ -31,5 +33,5 @@ class PolicyNone : public LoadUnloadPolicy {
 };
 
 namespace LoadUnloadPolicyFactory {
-LoadUnloadPolicy* create_policy(LoadUnloadPolicyType policy_type);
+std::unique_ptr<LoadUnloadPolicy> create_policy(LoadUnloadPolicyType policy_type);
 }  // namespace LoadUnloadPolicyFactory

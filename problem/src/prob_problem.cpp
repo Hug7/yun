@@ -30,7 +30,7 @@ double Problem::total_obj_val(const Solution& sol) const {
 
 Problem::Problem(const Scenario* scenario, Parameter* parameter)
     : scenario(scenario), parameter(parameter) {
-  this->lu_policy.reset(LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy));
+  this->lu_policy = LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy);
   switch (this->parameter->pick_drop_pattern) {
     case PickDropPatternType::SPMD:
       this->pd_pattern = std::make_unique<PatternSPMD>();

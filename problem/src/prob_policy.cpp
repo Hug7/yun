@@ -7,6 +7,7 @@
 
 #include <format>
 #include <magic_enum/magic_enum.hpp>
+#include <memory>
 #include <stdexcept>
 
 // ====== implement of PolicyFILO ======
@@ -16,14 +17,15 @@
 // ====== implement of PolicyNone ======
 
 // ====== implement of LoadUnloadPolicyFactory ======
-LoadUnloadPolicy* LoadUnloadPolicyFactory::create_policy(LoadUnloadPolicyType policy_type) {
+std::unique_ptr<LoadUnloadPolicy> LoadUnloadPolicyFactory::create_policy(
+    LoadUnloadPolicyType policy_type) {
   switch (policy_type) {
     case LoadUnloadPolicyType::FIFO:
-      return new PolicyFIFO();
+      return std::make_unique<PolicyFIFO>();
     case LoadUnloadPolicyType::FILO:
-      return new PolicyFILO();
+      return std::make_unique<PolicyFILO>();
     case LoadUnloadPolicyType::NONE:
-      return new PolicyNone();
+      return std::make_unique<PolicyNone>();
     default:
       throw std::invalid_argument(
           std::format("unknown policy type {}", magic_enum::enum_name(policy_type)));
