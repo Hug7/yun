@@ -111,9 +111,19 @@ bool is_valid_block(const LsBlock& block, const int unit_count) {
          block.first_unit + block.unit_count <= unit_count;
 }
 
-std::vector<int> block_loc_inds(const std::vector<int>& units, const LsBlock& block) {
+// 候选逐个评估，复用同一组 scratch vector，避免每次构造临时序列时反复堆分配
+struct ScratchBuffers {
+  std::vector<int> loc_indices;
+  std::vector<int> loc_indices_2;
+  std::vector<int> first;
+  std::vector<int> second;
+};
+
+thread_local ScratchBuffers tls_scratch;
+
+void block_loc_indices(const std::vector<int>& units, const LsBlock& block, std::vector<int>* out) {
   const auto first = units.begin() + block.first_unit;
-  return std::vector<int>(first, first + block.unit_count);
+  out->assign(first, first + block.unit_count);
 }
 
 void erase_block(const std::vector<int>& units, const LsBlock& block, std::vector<int>* out) {
@@ -123,24 +133,24 @@ void erase_block(const std::vector<int>& units, const LsBlock& block, std::vecto
   out->insert(out->end(), units.begin() + block.first_unit + block.unit_count, units.end());
 }
 
-void insert_block(const std::vector<int>& units, const std::vector<int>& loc_inds, const int slot,
-                  std::vector<int>* out) {
+void insert_block(const std::vector<int>& units, const std::vector<int>& loc_indices,
+                  const int slot, std::vector<int>* out) {
   out->clear();
-  out->reserve(units.size() + loc_inds.size());
+  out->reserve(units.size() + loc_indices.size());
   out->insert(out->end(), units.begin(), units.begin() + slot);
-  out->insert(out->end(), loc_inds.begin(), loc_inds.end());
+  out->insert(out->end(), loc_indices.begin(), loc_indices.end());
   out->insert(out->end(), units.begin() + slot, units.end());
 }
 
 /**
- * @brief 用 loc_inds 原地替换 units 中的 block 段
+ * @brief 用 loc_indices 原地替换 units 中的 block 段
  */
 void replace_block(const std::vector<int>& units, const LsBlock& block,
-                   const std::vector<int>& loc_inds, std::vector<int>* out) {
+                   const std::vector<int>& loc_indices, std::vector<int>* out) {
   out->clear();
-  out->reserve(units.size() - static_cast<std::size_t>(block.unit_count) + loc_inds.size());
+  out->reserve(units.size() - static_cast<std::size_t>(block.unit_count) + loc_indices.size());
   out->insert(out->end(), units.begin(), units.begin() + block.first_unit);
-  out->insert(out->end(), loc_inds.begin(), loc_inds.end());
+  out->insert(out->end(), loc_indices.begin(), loc_indices.end());
   out->insert(out->end(), units.begin() + block.first_unit + block.unit_count, units.end());
 }
 
@@ -168,27 +178,24 @@ std::optional<std::int64_t> relocate_delta(const LsRelocateMove& move, const Dis
   if (from == nullptr || to == nullptr || !is_valid_block(move.block, from->unit_count())) {
     return std::nullopt;
   }
-  const std::vector<int> loc_inds = block_loc_inds(from->unit_loc_inds, move.block);
+  ScratchBuffers& scratch = tls_scratch;
+  block_loc_indices(from->unit_loc_inds, move.block, &scratch.loc_indices);
   if (from == to) {
     const int remaining = from->unit_count() - move.block.unit_count;
     if (move.to_slot < 0 || move.to_slot > remaining) {
       return std::nullopt;
     }
-    std::vector<int> erased;
-    erase_block(from->unit_loc_inds, move.block, &erased);
-    std::vector<int> new_units;
-    insert_block(erased, loc_inds, move.to_slot, &new_units);
-    return sequence_delta(*from, new_units);
+    erase_block(from->unit_loc_inds, move.block, &scratch.first);
+    insert_block(scratch.first, scratch.loc_indices, move.to_slot, &scratch.second);
+    return sequence_delta(*from, scratch.second);
   }
   if (move.to_slot < 0 || move.to_slot > to->unit_count()) {
     return std::nullopt;
   }
-  std::vector<int> from_units;
-  erase_block(from->unit_loc_inds, move.block, &from_units);
-  std::vector<int> to_units;
-  insert_block(to->unit_loc_inds, loc_inds, move.to_slot, &to_units);
-  const std::optional<std::int64_t> from_delta = sequence_delta(*from, from_units);
-  const std::optional<std::int64_t> to_delta = sequence_delta(*to, to_units);
+  erase_block(from->unit_loc_inds, move.block, &scratch.first);
+  insert_block(to->unit_loc_inds, scratch.loc_indices, move.to_slot, &scratch.second);
+  const std::optional<std::int64_t> from_delta = sequence_delta(*from, scratch.first);
+  const std::optional<std::int64_t> to_delta = sequence_delta(*to, scratch.second);
   if (!from_delta.has_value() || !to_delta.has_value()) {
     return std::nullopt;
   }
@@ -203,7 +210,8 @@ std::optional<std::int64_t> exchange_delta(const LsExchangeMove& move, const Dis
       !is_valid_block(move.second, second_route->unit_count())) {
     return std::nullopt;
   }
-  const std::vector<int> first_locs = block_loc_inds(first_route->unit_loc_inds, move.first);
+  ScratchBuffers& scratch = tls_scratch;
+  block_loc_indices(first_route->unit_loc_inds, move.first, &scratch.loc_indices);
   if (first_route == second_route) {
     if (move.first.first_unit == move.second.first_unit) {
       return std::nullopt;
@@ -214,17 +222,14 @@ std::optional<std::int64_t> exchange_delta(const LsExchangeMove& move, const Dis
     if (left.first_unit + left.unit_count > right.first_unit) {
       return std::nullopt;
     }
-    std::vector<int> new_units;
-    swap_blocks(first_route->unit_loc_inds, left, right, &new_units);
-    return sequence_delta(*first_route, new_units);
+    swap_blocks(first_route->unit_loc_inds, left, right, &scratch.first);
+    return sequence_delta(*first_route, scratch.first);
   }
-  const std::vector<int> second_locs = block_loc_inds(second_route->unit_loc_inds, move.second);
-  std::vector<int> first_units;
-  replace_block(first_route->unit_loc_inds, move.first, second_locs, &first_units);
-  std::vector<int> second_units;
-  replace_block(second_route->unit_loc_inds, move.second, first_locs, &second_units);
-  const std::optional<std::int64_t> first_delta = sequence_delta(*first_route, first_units);
-  const std::optional<std::int64_t> second_delta = sequence_delta(*second_route, second_units);
+  block_loc_indices(second_route->unit_loc_inds, move.second, &scratch.loc_indices_2);
+  replace_block(first_route->unit_loc_inds, move.first, scratch.loc_indices_2, &scratch.first);
+  replace_block(second_route->unit_loc_inds, move.second, scratch.loc_indices, &scratch.second);
+  const std::optional<std::int64_t> first_delta = sequence_delta(*first_route, scratch.first);
+  const std::optional<std::int64_t> second_delta = sequence_delta(*second_route, scratch.second);
   if (!first_delta.has_value() || !second_delta.has_value()) {
     return std::nullopt;
   }
@@ -236,10 +241,11 @@ std::optional<std::int64_t> reverse_delta(const LsReverseMove& move, const Dista
   if (route == nullptr || !is_valid_block(move.block, route->unit_count())) {
     return std::nullopt;
   }
-  std::vector<int> new_units = route->unit_loc_inds;
-  std::reverse(new_units.begin() + move.block.first_unit,
-               new_units.begin() + move.block.first_unit + move.block.unit_count);
-  return sequence_delta(*route, new_units);
+  ScratchBuffers& scratch = tls_scratch;
+  scratch.first = route->unit_loc_inds;
+  std::reverse(scratch.first.begin() + move.block.first_unit,
+               scratch.first.begin() + move.block.first_unit + move.block.unit_count);
+  return sequence_delta(*route, scratch.first);
 }
 
 bool load_infeasible(const DistanceTable& table, const int load_ind) {
