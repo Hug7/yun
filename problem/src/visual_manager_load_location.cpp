@@ -100,7 +100,7 @@ void fill_cargo_orders(const Scenario* scenario, VisualLoadLocation& visual_load
   const auto* order_labelset = scenario->label_manager->order_labelset.get();
   for (auto activity = node->first.get(); activity != nullptr; activity = activity->next.get()) {
     for (const auto cargo_order : activity->order->cargo_orders) {
-      for (const auto sub_order : cargo_order->sub_orders) {
+      for (const auto& sub_order : cargo_order->sub_orders) {
         VisualCargoOrder visual_cargo_order;
         visual_cargo_order.cargo_order_code = cargo_order->code;
         visual_cargo_order.cargo_sub_order_code = sub_order->code;

@@ -228,7 +228,7 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   // 所有站点(含 default)都挂可用车辆集合, 覆盖全部车辆。
   // 注意: 必须在 OrderFactory::creat_order 之前设置(Order 构造会解引用 available_vehicle)。
   this->available_vehicle_ = this->carrier_manager_->full_available_vehicle();
-  for (Location* location : this->location_manager_->locations) {
+  for (const auto& location : this->location_manager_->locations) {
     location->set_available_vehicle(std::make_unique<AvailableVehicle>(*this->available_vehicle_));
   }
 

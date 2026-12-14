@@ -75,7 +75,7 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
 bool SolverPrecheck::call() {
   this->infeasible_cargo_orders = std::vector<InfeasibleCargoOrder::UPtr>();
   for (const auto& cargo_order : this->context->scenario->cargo_order_manager->cargo_orders) {
-    auto infeasible_cargo_order = this->check_cargo_order(cargo_order);
+    auto infeasible_cargo_order = this->check_cargo_order(cargo_order.get());
     if (infeasible_cargo_order == nullptr) {
       continue;
     }

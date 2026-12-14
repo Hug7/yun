@@ -96,7 +96,7 @@ class CargoOrder : public Item {
   /**
    * @brief 订单明细
    */
-  std::vector<CargoSubOrder*> sub_orders;
+  std::vector<std::unique_ptr<CargoSubOrder>> sub_orders;
   /**
    * @brief 订单明细
    */
@@ -110,8 +110,6 @@ class CargoOrder : public Item {
         drop_loc(drop_loc),
         sub_orders(),
         sub_order_map() {}
-
-  ~CargoOrder();
   /**
    * @brief 设置提货时间窗
    */
@@ -150,7 +148,7 @@ class CargoOrderManager {
   /**
    * @brief 订单列表
    */
-  std::vector<CargoOrder*> cargo_orders;
+  std::vector<std::unique_ptr<CargoOrder>> cargo_orders;
   /**
    * @brief 订单映射表
    */
@@ -180,8 +178,6 @@ class CargoOrderManager {
         len(0),
         labelset(labelset),
         dimension_manager(dimension_manager) {}
-
-  ~CargoOrderManager();
   /**
    * @brief 创建订单
    * @param code 订单编码

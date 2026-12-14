@@ -301,9 +301,13 @@ std::vector<Order*> build_orders(const SolverContext* context) {
   std::vector<Order*> orders;
 
   // step 1: 按照提货和卸货站点对cargo order集合分组
+  std::vector<CargoOrder*> cargo_orders;
+  cargo_orders.reserve(context->scenario->cargo_order_manager->cargo_orders.size());
+  for (const auto& cargo_order : context->scenario->cargo_order_manager->cargo_orders) {
+    cargo_orders.push_back(cargo_order.get());
+  }
   const auto loc_groups =
-      cargo_orders_group_by_loc(context->scenario->cargo_order_manager->cargo_orders,
-                                context->scenario->location_manager.get());
+      cargo_orders_group_by_loc(cargo_orders, context->scenario->location_manager.get());
   const auto order_generate_index = std::make_unique<GenerateIndex>();  // 订单索引生成器
 
   for (const auto& loc_group : loc_groups) {
