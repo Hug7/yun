@@ -47,6 +47,9 @@ class LabelSetSupportItem {
  */
 class LabelValue {
  public:
+  using UPtr = std::unique_ptr<LabelValue>;
+  using VecUPtr = std::vector<UPtr>;
+
   /**
    * @brief 标签属性值
    */
@@ -66,6 +69,8 @@ class Labelset;
  */
 class Label : public Item {
  public:
+  using UPtr = std::unique_ptr<Label>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief label属性索引生成器
    */
@@ -73,7 +78,7 @@ class Label : public Item {
   /**
    * @brief 标签属性值列表
    */
-  std::vector<LabelValue*> values;
+  LabelValue::VecUPtr values;
   /*
    * @brief 标签属性值索引映射
    */
@@ -89,8 +94,6 @@ class Label : public Item {
         values(),
         value_map(),
         len(0) {};
-
-  ~Label();
 
   /**
    * @brief 添加标签属性值
@@ -310,7 +313,7 @@ class LabelManager {
   /**
    * @brief 标签列表
    */
-  std::vector<Label*> labels;
+  Label::VecUPtr labels;
   /**
    * @brief 标签编码映射
    */
@@ -344,8 +347,6 @@ class LabelManager {
         vehicle_model_labelset(std::make_unique<Labelset>()),
         order_labelset(std::make_unique<Labelset>()),
         carrier_labelset(std::make_unique<Labelset>()) {};
-
-  ~LabelManager();
 
   /**
    * @brief 创建标签

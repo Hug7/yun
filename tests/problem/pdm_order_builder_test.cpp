@@ -45,14 +45,16 @@ class PdmOrderBuilderTest : public ::testing::Test {
     this->scenario->cargo_order_manager.reset(this->cargo_order_manager);
 
     // 订单标签集合加一个 5 取值标签，取值 ind 按添加顺序为 0..4
-    auto* order_label =
-        new Label(TEMPERATURE_LABEL_CODE, TEMPERATURE_LABEL_CODE,
-                  static_cast<int>(this->label_manager->order_labelset->labels.size()));
+    auto order_label = std::make_unique<Label>(
+        TEMPERATURE_LABEL_CODE, TEMPERATURE_LABEL_CODE,
+        static_cast<int>(this->label_manager->order_labelset->labels.size()));
     for (const char* value : {"cold", "ambient", "dangerous", "fragile", "normal"}) {
       order_label->add_label_value(value);
     }
-    this->label_manager->order_labelset->add_label(order_label);
-    this->temperature_label = order_label;
+    Label* order_label_ptr = order_label.get();
+    this->label_manager->order_labelset->add_label(order_label_ptr);
+    this->label_manager->labels.push_back(std::move(order_label));
+    this->temperature_label = order_label_ptr;
     this->temperature_label_ind =
         this->label_manager->order_labelset->get_label_ind(TEMPERATURE_LABEL_CODE);
 

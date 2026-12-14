@@ -96,35 +96,47 @@ class FakeLoad : public Load {
   LabelsetValueBitset::UPtr drop_bitset_;
 };
 
-std::unique_ptr<Labelset> MakeLabelset(const std::string& code,
-                                       std::initializer_list<const char*> values) {
-  auto labelset = std::make_unique<Labelset>();
-  auto* label = new Label(code, code, 0);
+struct LabelsetFixture {
+  std::unique_ptr<Labelset> labelset = std::make_unique<Labelset>();
+  Label::VecUPtr labels;
+
+  Labelset* operator->() const { return this->labelset.get(); }
+  Labelset* get() const { return this->labelset.get(); }
+
+  void add_label(std::unique_ptr<Label> label) {
+    this->labelset->add_label(label.get());
+    this->labels.push_back(std::move(label));
+  }
+};
+
+LabelsetFixture MakeLabelset(const std::string& code, std::initializer_list<const char*> values) {
+  LabelsetFixture labelset;
+  auto label = std::make_unique<Label>(code, code, 0);
   for (const char* value : values) {
     label->add_label_value(value);
   }
-  labelset->add_label(label);
+  labelset.add_label(std::move(label));
   return labelset;
 }
 
 // temperature: cold=0, ambient=1, dangerous=2, fragile=3.
-std::unique_ptr<Labelset> MakeTemperatureLabelset() {
+LabelsetFixture MakeTemperatureLabelset() {
   return MakeLabelset("temperature", {"cold", "ambient", "dangerous", "fragile"});
 }
 
 // region: north=0, south=1, east=2, west=3.
-std::unique_ptr<Labelset> MakeRegionLabelset() {
+LabelsetFixture MakeRegionLabelset() {
   return MakeLabelset("region", {"north", "south", "east", "west"});
 }
 
 // big: v0=0 ... v129=129, used to exercise multi-word label bitmaps.
-std::unique_ptr<Labelset> MakeBigLabelset() {
-  auto labelset = std::make_unique<Labelset>();
-  auto* label = new Label("big", "big", 0);
+LabelsetFixture MakeBigLabelset() {
+  LabelsetFixture labelset;
+  auto label = std::make_unique<Label>("big", "big", 0);
   for (int value_ind = 0; value_ind < 130; ++value_ind) {
     label->add_label_value("v" + std::to_string(value_ind));
   }
-  labelset->add_label(label);
+  labelset.add_label(std::move(label));
   return labelset;
 }
 
@@ -210,17 +222,19 @@ std::unique_ptr<Scenario> MakeScenarioWithLabels() {
   auto* label_manager = new LabelManager();
   scenario->label_manager.reset(label_manager);
 
-  auto* order_label = new Label("temperature", "温度", 0);
+  auto order_label = std::make_unique<Label>("temperature", "温度", 0);
   for (const char* value : {"cold", "ambient", "dangerous", "fragile"}) {
     order_label->add_label_value(value);
   }
-  label_manager->order_labelset->add_label(order_label);
+  label_manager->order_labelset->add_label(order_label.get());
+  label_manager->labels.push_back(std::move(order_label));
 
-  auto* location_label = new Label("region", "区域", 0);
+  auto location_label = std::make_unique<Label>("region", "区域", 0);
   for (const char* value : {"north", "south", "east", "west"}) {
     location_label->add_label_value(value);
   }
-  label_manager->location_labelset->add_label(location_label);
+  label_manager->location_labelset->add_label(location_label.get());
+  label_manager->labels.push_back(std::move(location_label));
   return scenario;
 }
 
@@ -326,9 +340,9 @@ TEST(HcLabelValueExclusiveTest, OrderSingleValueIsFeasible) {
 
 TEST(HcLabelValueExclusiveTest, OrderOtherLabelDoesNotInterfere) {
   auto labelset = MakeTemperatureLabelset();
-  auto* other = new Label("route_type", "线路类型", 1);
+  auto other = std::make_unique<Label>("route_type", "线路类型", 1);
   other->add_label_value("urban");
-  labelset->add_label(other);
+  labelset.add_label(std::move(other));
 
   auto bitset = labelset->empty_labelset_value_bitset();
   bitset->set(1, 0);  // other label's value

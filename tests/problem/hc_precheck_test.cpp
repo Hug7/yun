@@ -60,13 +60,14 @@ class HcPrecheckTest : public ::testing::Test {
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     // 订单标签集合加一个 4 取值标签，供标签值预检测试使用
-    auto* order_label =
-        new Label("temperature", "temperature",
-                  static_cast<int>(this->label_manager->order_labelset->labels.size()));
+    auto order_label = std::make_unique<Label>(
+        "temperature", "temperature",
+        static_cast<int>(this->label_manager->order_labelset->labels.size()));
     for (const char* value : {"cold", "ambient", "dangerous", "fragile"}) {
       order_label->add_label_value(value);
     }
-    this->label_manager->order_labelset->add_label(order_label);
+    this->label_manager->order_labelset->add_label(order_label.get());
+    this->label_manager->labels.push_back(std::move(order_label));
 
     auto logger = std::make_shared<spdlog::logger>("hc_precheck_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
