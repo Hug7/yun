@@ -136,7 +136,7 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithThreeLoads) {
   AlnsRepairFixture fixture;
   // 三辆车各装一个车次, 但把车次错配到非最优车型上
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   std::unique_ptr<Solution> solution =
       make_solution(fixture, {0, 1, 2}, {vehicle_of(1), vehicle_of(2), vehicle_of(0)});
@@ -162,7 +162,7 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithThreeLoads) {
 TEST(VehicleReassign, MatchesBruteForceOptimumWithIdleVehicle) {
   AlnsRepairFixture fixture;
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   std::unique_ptr<Solution> solution =
       make_solution(fixture, {0, 1}, {vehicle_of(1), vehicle_of(2)});
@@ -186,7 +186,7 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithIdleVehicle) {
 TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
   AlnsRepairFixture fixture;
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   std::unique_ptr<Solution> solution =
       make_solution(fixture, {0, 1, 2}, {vehicle_of(1), vehicle_of(2), vehicle_of(0)});
@@ -219,7 +219,7 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
 TEST(VehicleReassign, ResolvesCapacityContentionByAssignment) {
   AlnsRepairFixture fixture;
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   // O3 与 O4 的最优车型都是 V2, 但 V2 只有 1 个可用; O0 的最优车型 V0 独占
   std::unique_ptr<Solution> solution =

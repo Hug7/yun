@@ -216,7 +216,7 @@ void ChargeManager::build_indexes(const DimensionManager* dim_manager,
   this->vehicle_rule_inds.clear();
   int vehicle_rule_cursor = 0;
   for (int vehicle_ind = 0; vehicle_ind < vehicle_count; vehicle_ind++) {
-    const Vehicle* vehicle = carrier_manager->vehicles[vehicle_ind];
+    const Vehicle* vehicle = carrier_manager->vehicles[vehicle_ind].get();
     if (vehicle->ind != vehicle_ind) {
       throw std::runtime_error("ChargeManager: vehicle index is not contiguous");
     }

@@ -36,7 +36,8 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
   // try all vehicles
   const auto& vehicles = problem->scenario->carrier_manager->vehicles;
   bool has_feasible_flag = false;
-  for (auto& vehicle : vehicles) {
+  for (const auto& vehicle_ptr : vehicles) {
+    Vehicle* vehicle = vehicle_ptr.get();
     // check vehicle resource
     if (vehicle->unusable()) {
       infeasible_cargo_order->record_vehicle_infeasible_reasons(

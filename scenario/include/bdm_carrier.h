@@ -88,7 +88,7 @@ class CarrierManager {
   /**
    * @brief 车辆列表
    */
-  std::vector<Vehicle*> vehicles;
+  Vehicle::VecUPtr vehicles;
   /**
    * @brief 车辆数量
    */

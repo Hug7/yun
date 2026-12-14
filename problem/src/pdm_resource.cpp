@@ -52,7 +52,7 @@ VehicleResource::UPtr ResourceFactory::create_vehicle_resource(
     const CarrierManager* carrier_manager) {
   auto vehicle_usages = VehicleUsage::VecUPtr(carrier_manager->vehicle_len);
   for (int u = 0; u < carrier_manager->vehicle_len; ++u) {
-    vehicle_usages[u] = std::make_unique<VehicleUsage>(carrier_manager->vehicles[u]);
+    vehicle_usages[u] = std::make_unique<VehicleUsage>(carrier_manager->vehicles[u].get());
   }
   return std::make_unique<VehicleResource>(std::move(vehicle_usages));
 }

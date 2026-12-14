@@ -105,7 +105,7 @@ OrderRelationshipGraph::UPtr build_order_relationship_graph(
       int eval_available_vehicle_count = 0;
       for (size_t v = 0; v < bitset_len; ++v) {
         if (available_vehicle_bitset.test(v)) {
-          const auto cur_vehicle = carrier_manager->vehicles[v];
+          const auto cur_vehicle = carrier_manager->vehicles[v].get();
           if (!vehicle_resource->has_available(cur_vehicle)) {
             continue;
           }

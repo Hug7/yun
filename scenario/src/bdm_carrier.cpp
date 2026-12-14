@@ -27,10 +27,6 @@ CarrierManager::~CarrierManager() {
   }
   carriers.clear();
   carrier_map.clear();
-  for (auto& vehicle : vehicles) {
-    delete vehicle;
-  }
-  vehicles.clear();
 }
 
 Carrier* CarrierManager::create_carrier(const std::string& code, const std::string& name) {
@@ -62,13 +58,14 @@ Vehicle* CarrierManager::create_vehicle(const std::string& carrier_code,
   if (carrier == nullptr) {
     throw std::runtime_error("Carrier with code " + carrier_code + " does not exist.");
   }
-  auto* vehicle = new Vehicle(carrier, this->vehicle_generate_index->next(), vehicle_model, count,
-                              orig_loc, dest_loc);
-  this->vehicles.push_back(vehicle);
-  carrier->vehicles.push_back(vehicle);
-  carrier->vehicle_map[vehicle_model->code] = vehicle;
+  auto vehicle = std::make_unique<Vehicle>(carrier, this->vehicle_generate_index->next(),
+                                           vehicle_model, count, orig_loc, dest_loc);
+  Vehicle* vehicle_ptr = vehicle.get();
+  this->vehicles.push_back(std::move(vehicle));
+  carrier->vehicles.push_back(vehicle_ptr);
+  carrier->vehicle_map[vehicle_model->code] = vehicle_ptr;
   ++this->vehicle_len;
-  return vehicle;
+  return vehicle_ptr;
 }
 
 Bitset CarrierManager::empty_vehicle_bitset() const { return Bitset(this->vehicle_len); }
@@ -85,6 +82,10 @@ std::unique_ptr<AvailableVehicle> CarrierManager::empty_available_vehicle() cons
 }
 
 std::unique_ptr<AvailableVehicle> CarrierManager::full_available_vehicle() const {
-  const std::vector<Vehicle*> cur_vehicles = this->vehicles;
+  std::vector<Vehicle*> cur_vehicles;
+  cur_vehicles.reserve(this->vehicles.size());
+  for (const auto& vehicle : this->vehicles) {
+    cur_vehicles.push_back(vehicle.get());
+  }
   return std::make_unique<AvailableVehicle>(cur_vehicles, this->full_vehicle_bitset());
 }

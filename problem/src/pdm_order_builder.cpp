@@ -241,7 +241,8 @@ bool can_any_vehicle_deliver(const std::vector<CargoOrder*>& cargo_orders,
 
   const auto& vehicles = context->scenario->carrier_manager->vehicles;
   const size_t vehicle_bitset_len = order->available_vehicle_bitset.len();
-  for (const auto& vehicle : vehicles) {
+  for (const auto& vehicle_ptr : vehicles) {
+    const Vehicle* vehicle = vehicle_ptr.get();
     if (vehicle->unusable()) {
       continue;
     }
