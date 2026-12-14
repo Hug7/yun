@@ -15,11 +15,11 @@ class Solver {
   /**
    * @brief solver上下文
    */
-  SolverContext* context;
+  std::unique_ptr<SolverContext> context;
   /**
    * @brief 工作空间
    */
-  Workspace* workspace;
+  std::unique_ptr<Workspace> workspace;
 
   /**
    * @brief 构造solver

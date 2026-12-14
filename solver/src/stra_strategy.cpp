@@ -76,7 +76,8 @@ void StrategyManager::register_common_func(Workspace* workspace) {
     std::vector<const Order*> order_index(workspace->orders.begin(), workspace->orders.end());
     std::sort(order_index.begin(), order_index.end(),
               [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
-    return std::make_shared<LoadPool>(workspace->context->problem, std::move(order_index), param);
+    return std::make_shared<LoadPool>(workspace->context->problem.get(), std::move(order_index),
+                                      param);
   });
 }
 
@@ -125,9 +126,9 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
         std::make_unique<AlnsModel>(workspace, alns_config.parameter.get(), operator_manager.get(),
                                     alns_config.local_search, load_pool.get());
     // 求解
-    Solution* res_sol = alns_model->solve();
+    Solution::UPtr res_sol = alns_model->solve();
     // 将结果 res_sol 替换
-    workspace->move_solution(res_sol);
+    workspace->move_solution(std::move(res_sol));
     // 归档alns函数计时
     workspace->add_func_timing(std::move(alns_func_timing));
   };
@@ -143,14 +144,13 @@ void StrategyManager::register_local_search_func(Workspace* workspace) {
     // lua 参数一次性转换成结构化参数, 缺省字段使用 LsParameter 默认值
     const LsStrategyConfig config = parse_local_search_strategy_config(cfg, LsParameter{}, logger);
     // 用 workspace 当前解构造待搜索解
-    std::unique_ptr<Solution> sol(workspace->generate_sol());
+    Solution::UPtr sol = workspace->generate_sol();
     // 搜索成功后才回写 workspace; 抛异常时 sol 由 unique_ptr 回收
     // KNN 剪枝图由搜索器按 config.parameter.knn_neighbor_count 自行构建
     const LsReport report =
         run_local_search(sol.get(), config.parameter, config.operators, workspace->context,
                          workspace->order_relationship_graph.get());
-    // move_solution 接管并释放传入的 solution
-    workspace->move_solution(sol.release());
+    workspace->move_solution(std::move(sol));
     logger->info("{}", report.format());
     // 归档local_search函数计时
     workspace->add_func_timing(std::move(local_search_func_timing));
@@ -172,21 +172,19 @@ void StrategyManager::register_spp_func(Workspace* workspace) {
       throw std::invalid_argument(
           "spp: 需要车次池, 先用 load_pool({...}) 创建并写入 spp 配置的 load_pool 字段");
     }
-    std::unique_ptr<Solution> current(workspace->generate_sol());
+    Solution::UPtr current = workspace->generate_sol();
     SppReport report;
-    std::unique_ptr<Solution> best(
-        run_spp(workspace->context->problem, *load_pool, *current, param, &report, logger));
+    Solution::UPtr best =
+        run_spp(workspace->context->problem.get(), *load_pool, *current, param, &report, logger);
     logger->info("{}", report.format());
     if (report.improved) {
-      // 写回前输出变化; 写回后 best 已释放
       logger->info("spp: unassigned orders {} -> {}", current->unassigned_orders.size(),
                    best->unassigned_orders.size());
       logger->info("spp: loads {} -> {}", current->loads.size(), best->loads.size());
-      const Problem* problem = workspace->context->problem;
+      const Problem* problem = workspace->context->problem.get();
       logger->info("spp: total object value {:.2f} -> {:.2f}", problem->total_obj_val(*current),
                    problem->total_obj_val(*best));
-      // move_solution 接管并释放 best
-      workspace->move_solution(best.release());
+      workspace->move_solution(std::move(best));
     }
     // 归档 spp 函数计时
     workspace->add_func_timing(std::move(spp_func_timing));

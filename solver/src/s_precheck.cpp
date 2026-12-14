@@ -18,12 +18,12 @@
 
 // ====== implement of SolverPrecheck ======
 InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_order) const {
-  Problem* problem = this->context->problem;
+  Problem* problem = this->context->problem.get();
 
   // construct order
   auto cargo_orders = std::vector<CargoOrder*>({cargo_order});
   const std::unique_ptr<Order> order(
-      OrderFactory::creat_tmp_order(cargo_orders, problem->parameter->plan_datetime_range,
+      OrderFactory::creat_tmp_order(cargo_orders, problem->parameter->plan_datetime_range.get(),
                                     problem->scenario, &problem->tw_pattern_registry));
   auto orders = std::vector<const Order*>({order.get()});
 

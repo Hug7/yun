@@ -14,31 +14,29 @@
 // ====== implement of Load Solver ======
 Solver::Solver(std::string root_dir, const std::string& log_dir, const std::string& log_level) {
   // 初始化solver上下文，包含：日志、scenario、parameter、problem
-  this->context = new SolverContext(std::move(root_dir), log_dir, log_level);
-  this->workspace = nullptr;
+  this->context = std::make_unique<SolverContext>(std::move(root_dir), log_dir, log_level);
 }
 
 Solver::~Solver() {
   // release workspace
-  delete this->workspace;
+  this->workspace.reset();
   // release context
-  delete this->context;
+  this->context.reset();
 }
 
 void Solver::solve() {
   // 允许重复调用: 先释放上一轮残留的工作台, 否则会泄漏
-  delete this->workspace;
-  this->workspace = nullptr;
+  this->workspace.reset();
   // precheck, 发现不可解的订单则提前退出
-  const auto solver_precheck = std::make_unique<SolverPrecheck>(this->context);
+  const auto solver_precheck = std::make_unique<SolverPrecheck>(this->context.get());
   if (!solver_precheck->call()) {
     this->context->logger->warn("precheck 因为存在订单未分配所以提前退出！");
     return;
   }
   // 构造工作台
-  this->workspace = new Workspace(this->context);
+  this->workspace = std::make_unique<Workspace>(this->context.get());
   // 注册策略
-  const auto strategy_manager = std::make_unique<StrategyManager>(this->workspace);
+  const auto strategy_manager = std::make_unique<StrategyManager>(this->workspace.get());
   // 开始solve函数计时
   auto solve_func_timing = std::make_unique<FuncTiming>("solve");
   // 执行策略
