@@ -188,7 +188,7 @@ TEST(LabelsetArenaTest, MultiWordLabelOffsets) {
   manager.labelset_add_label("wide", "Location");
   manager.labelset_add_label("narrow", "Location");
 
-  const Labelset* labelset = manager.location_labelset;
+  const Labelset* labelset = manager.location_labelset.get();
   // wide 标签 70 个取值占 2 个 word，narrow 标签占 1 个 word
   EXPECT_EQ(labelset->labelset_words_len(), 3);
   EXPECT_EQ(labelset->label_word_offset(0), 0);

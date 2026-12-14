@@ -12,8 +12,9 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-DistMatrixManager* StandardCsvReader::loading_dist_matrix(LocationManager* location_manager) const {
-  DistMatrixManager* dist_matrix_manager = new DistMatrixManager(location_manager->len);
+std::unique_ptr<DistMatrixManager> StandardCsvReader::loading_dist_matrix(
+    LocationManager* location_manager) const {
+  auto dist_matrix_manager = std::make_unique<DistMatrixManager>(location_manager->len);
   // === loading DistMatrix.csv ===
   this->logger->info("Loading {} ...", DistMatrixCodeSchema::file_name);
   const std::string dist_matrix_code_file_path =

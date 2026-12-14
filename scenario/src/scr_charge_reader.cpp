@@ -35,14 +35,14 @@ ChargeCsvReader::ChargeCsvReader(std::string root_dir, std::shared_ptr<spdlog::l
       vehicle_model_manager(vehicle_model_manager),
       location_manager(location_manager) {}
 
-ChargeManager* ChargeCsvReader::load() const {
+std::unique_ptr<ChargeManager> ChargeCsvReader::load() const {
   auto manager = std::make_unique<ChargeManager>();
   manager->dim_len = this->dim_manager->len;
 
   const std::string rule_file_path = this->root_dir + "/" + ChargeRuleSchema::file_name;
   if (!FileUtils::file_exists(rule_file_path)) {
     this->logger->info("{} not found, charge is disabled.", ChargeRuleSchema::file_name);
-    return manager.release();
+    return manager;
   }
 
   std::unordered_map<std::string, int> charge_code_index;
@@ -53,14 +53,14 @@ ChargeManager* ChargeCsvReader::load() const {
   this->load_rules(manager.get(), charge_code_index, rule_index, rule_drafts);
   if (rule_drafts.empty()) {
     this->logger->info("{} has no rule, charge is disabled.", ChargeRuleSchema::file_name);
-    return manager.release();
+    return manager;
   }
 
   this->load_tiers(rule_drafts, rule_index);
   this->load_items(rule_drafts, rule_index);
   this->finalize(manager.get(), rule_drafts);
 
-  return manager.release();
+  return manager;
 }
 
 void ChargeCsvReader::load_charge_codes(

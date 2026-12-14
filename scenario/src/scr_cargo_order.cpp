@@ -14,11 +14,11 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-CargoOrderManager* StandardCsvReader::loading_cargo_order(LocationManager* location_manager,
-                                                          DimensionManager* dimension_manager,
-                                                          LabelManager* label_manager) const {
-  CargoOrderManager* cargo_order_manager =
-      new CargoOrderManager(label_manager->order_labelset, dimension_manager);
+std::unique_ptr<CargoOrderManager> StandardCsvReader::loading_cargo_order(
+    LocationManager* location_manager, DimensionManager* dimension_manager,
+    LabelManager* label_manager) const {
+  auto cargo_order_manager =
+      std::make_unique<CargoOrderManager>(label_manager->order_labelset.get(), dimension_manager);
   // === loading CargoOrder.csv ===
   this->logger->info("Loading {} ...", CargoOrderSchema::file_name);
   const std::string cargo_order_file_path = this->root_dir + "/" + CargoOrderSchema::file_name;

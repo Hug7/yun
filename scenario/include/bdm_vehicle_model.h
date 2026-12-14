@@ -36,24 +36,24 @@ class VehicleModel : public Item {
   /**
    * @brief 车型标签集合值
    */
-  LabelsetValue* labelset_value;
+  LabelsetValue::UPtr labelset_value;
   /**
    * @brief 车型标签集合值位图
    */
-  std::unique_ptr<LabelsetValueBitset> labelset_value_bitset;
+  LabelsetValueBitset::UPtr labelset_value_bitset;
 
   VehicleModel(const std::string& code, const std::string& name, const int ind,
                const DistMatrixCode* dist_matrix_code, const DistMatrix* dist_matrix,
-               std::vector<std::int64_t>& dim_vals, LabelsetValue* labelset_value,
-               std::unique_ptr<LabelsetValueBitset> labelset_value_bitset)
+               std::vector<std::int64_t>& dim_vals, LabelsetValue::UPtr labelset_value,
+               LabelsetValueBitset::UPtr labelset_value_bitset)
       : Item(code, name, ind),
         dist_matrix_code(dist_matrix_code),
         dist_matrix(dist_matrix),
         dim_vals(dim_vals),
-        labelset_value(labelset_value),
+        labelset_value(std::move(labelset_value)),
         labelset_value_bitset(std::move(labelset_value_bitset)) {}
 
-  ~VehicleModel();
+  ~VehicleModel() = default;
 
   /**
    * @brief update value of specified dimension

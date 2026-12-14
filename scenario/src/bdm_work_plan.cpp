@@ -123,21 +123,10 @@ std::int64_t WorkEffect::get_work_time(ActivityType activity_type,
 }
 
 // ====== implement of WorkPlan ======
-WorkPlan::WorkPlan(const DimensionManager* dim_manager) {
-  this->fixed_pick_time = 0;
-  this->fixed_drop_time = 0;
-  this->pick_calendar = nullptr;
-  this->drop_calendar = nullptr;
-  this->restrict_calendar = nullptr;
-  this->work_effect = new WorkEffect(dim_manager);
-}
-
-WorkPlan::~WorkPlan() {
-  delete this->pick_calendar;
-  delete this->drop_calendar;
-  delete this->restrict_calendar;
-  delete this->work_effect;
-}
+WorkPlan::WorkPlan(const DimensionManager* dim_manager)
+    : fixed_pick_time(0),
+      fixed_drop_time(0),
+      work_effect(std::make_unique<WorkEffect>(dim_manager)) {}
 
 void WorkPlan::set_fixed_drop_time(const int _fixed_drop_time) {
   this->fixed_drop_time = _fixed_drop_time;
@@ -147,13 +136,13 @@ void WorkPlan::set_fixed_pick_time(const int _fixed_pick_time) {
   this->fixed_pick_time = _fixed_pick_time;
 }
 
-void WorkPlan::set_calendar(Calendar* calendar, CalendarType calendar_type) {
+void WorkPlan::set_calendar(std::unique_ptr<Calendar> calendar, CalendarType calendar_type) {
   if (calendar_type == CalendarType::PICK) {
-    this->pick_calendar = calendar;
+    this->pick_calendar = std::move(calendar);
   } else if (calendar_type == CalendarType::DROP) {
-    this->drop_calendar = calendar;
+    this->drop_calendar = std::move(calendar);
   } else if (calendar_type == CalendarType::RESTRICT) {
-    this->restrict_calendar = calendar;
+    this->restrict_calendar = std::move(calendar);
   } else {
     throw std::runtime_error("exist unsupported calendar type");
   }

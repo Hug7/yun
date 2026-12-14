@@ -12,7 +12,7 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-VehicleModelManager* StandardCsvReader::loading_vehicle_model(
+std::unique_ptr<VehicleModelManager> StandardCsvReader::loading_vehicle_model(
     DimensionManager* dimension_manager, LabelManager* label_manager,
     DistMatrixManager* dist_matrix_manager) const {
   // === loading VehicleModel.csv ===
@@ -23,8 +23,8 @@ VehicleModelManager* StandardCsvReader::loading_vehicle_model(
   CsvUtils::check_column_exist(vehicle_model_doc, VehicleModelSchema::headers,
                                VehicleModelSchema::file_name);
 
-  VehicleModelManager* vehicle_model_manager =
-      new VehicleModelManager(dimension_manager, label_manager->vehicle_model_labelset);
+  auto vehicle_model_manager = std::make_unique<VehicleModelManager>(
+      dimension_manager, label_manager->vehicle_model_labelset.get());
 
   size_t vehicle_model_count = vehicle_model_doc.GetRowCount();
   for (size_t u = 0; u < vehicle_model_count; u++) {

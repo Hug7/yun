@@ -10,8 +10,6 @@
 #include "c_numerical_utils.h"
 
 // ====== implement of VehicleModel ======
-VehicleModel::~VehicleModel() { delete this->labelset_value; }
-
 void VehicleModel::update_dim_value(const Dimension* dim, const double dim_val) {
   this->dim_vals[dim->ind] = NumUtil::scale_to_long(dim_val, dim->precision);
 }

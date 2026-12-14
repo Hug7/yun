@@ -9,7 +9,7 @@
 #include "scr_standard_csv_reader.h"
 #include "se_scenario.h"
 
-Scenario* StandardCsvReader::loading_scenario() {
+std::unique_ptr<Scenario> StandardCsvReader::loading_scenario() {
   this->logger->info("Loading scenario from files path: {}", this->root_dir);
   if (!FileUtils::file_exists(this->root_dir)) {
     this->logger->error("The files path {} is not exists!", this->root_dir);
@@ -18,43 +18,44 @@ Scenario* StandardCsvReader::loading_scenario() {
                                         std::generic_category()));
   }
   // 读取维度管理器
-  DimensionManager* dim_manager = this->loading_dimension();
+  auto dim_manager = this->loading_dimension();
   // 读取标签管理器
-  LabelManager* label_manager = this->loading_label();
+  auto label_manager = this->loading_label();
   // 读取站点管理器
-  LocationManager* location_manager = this->loading_location(label_manager, dim_manager);
+  auto location_manager = this->loading_location(label_manager.get(), dim_manager.get());
   // 读取work plan
-  this->loading_work_plan(location_manager, dim_manager);
+  this->loading_work_plan(location_manager.get(), dim_manager.get());
   // 读取距离矩阵
-  DistMatrixManager* dist_matrix_manager = this->loading_dist_matrix(location_manager);
+  auto dist_matrix_manager = this->loading_dist_matrix(location_manager.get());
   // 读取车型管理器
-  VehicleModelManager* vehicle_model_manager =
-      this->loading_vehicle_model(dim_manager, label_manager, dist_matrix_manager);
+  auto vehicle_model_manager = this->loading_vehicle_model(dim_manager.get(), label_manager.get(),
+                                                           dist_matrix_manager.get());
   // 读取承运商
-  CarrierManager* carrier_manager = this->loading_carrier(label_manager);
+  auto carrier_manager = this->loading_carrier(label_manager.get());
   // 读取车辆
-  this->loading_vehicle(carrier_manager, vehicle_model_manager, location_manager);
+  this->loading_vehicle(carrier_manager.get(), vehicle_model_manager.get(), location_manager.get());
   // 读取计费表（依赖车型、承运商、站点与车辆索引）
-  ChargeManager* charge_manager = this->loading_charge(dim_manager, label_manager, carrier_manager,
-                                                       vehicle_model_manager, location_manager);
+  auto charge_manager =
+      this->loading_charge(dim_manager.get(), label_manager.get(), carrier_manager.get(),
+                           vehicle_model_manager.get(), location_manager.get());
   // 读取可用车辆
-  this->loading_available_vehicle(carrier_manager, location_manager);
+  this->loading_available_vehicle(carrier_manager.get(), location_manager.get());
   // 读取订单
-  CargoOrderManager* cargo_order_manager =
-      this->loading_cargo_order(location_manager, dim_manager, label_manager);
+  auto cargo_order_manager =
+      this->loading_cargo_order(location_manager.get(), dim_manager.get(), label_manager.get());
 
   this->logger->info("Loading scenario finished!");
 
   // 构造模型
-  Scenario* scenario = new Scenario();
-  scenario->set_dim_manager(dim_manager);
-  scenario->set_label_manager(label_manager);
-  scenario->set_location_manager(location_manager);
-  scenario->set_vehicle_model_manager(vehicle_model_manager);
-  scenario->set_dist_matrix_manager(dist_matrix_manager);
-  scenario->set_carrier_manager(carrier_manager);
-  scenario->set_cargo_order_manager(cargo_order_manager);
-  scenario->set_charge_manager(charge_manager);
+  auto scenario = std::make_unique<Scenario>();
+  scenario->dim_manager = std::move(dim_manager);
+  scenario->label_manager = std::move(label_manager);
+  scenario->location_manager = std::move(location_manager);
+  scenario->vehicle_model_manager = std::move(vehicle_model_manager);
+  scenario->dist_matrix_manager = std::move(dist_matrix_manager);
+  scenario->carrier_manager = std::move(carrier_manager);
+  scenario->cargo_order_manager = std::move(cargo_order_manager);
+  scenario->charge_manager = std::move(charge_manager);
 
   return scenario;
 }

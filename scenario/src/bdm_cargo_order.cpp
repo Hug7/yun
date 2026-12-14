@@ -37,16 +37,17 @@ void CargoOrder::set_drop_time_window(const TimeWindow& _drop_time_window) {
   this->drop_time_window = _drop_time_window;
 }
 
-CargoSubOrder* CargoOrder::create_cargo_sub_order(
-    const std::string& code, const std::string& name, std::vector<std::int64_t>& dim_vals,
-    LabelsetValue* labelset_value, std::unique_ptr<LabelsetValueBitset> labelset_value_bitset,
-    const int qty) {
+CargoSubOrder* CargoOrder::create_cargo_sub_order(const std::string& code, const std::string& name,
+                                                  std::vector<std::int64_t>& dim_vals,
+                                                  LabelsetValue::UPtr labelset_value,
+                                                  LabelsetValueBitset::UPtr labelset_value_bitset,
+                                                  const int qty) {
   if (this->sub_order_map.contains(code)) {
     throw std::runtime_error("CargoSubOrder " + code + " already exists in CargoOrder " +
                              this->code);
   }
   const int ind = this->generate_index->next();
-  auto* sub_order = new CargoSubOrder(code, name, ind, dim_vals, labelset_value,
+  auto* sub_order = new CargoSubOrder(code, name, ind, dim_vals, std::move(labelset_value),
                                       std::move(labelset_value_bitset), qty);
   this->sub_orders.push_back(sub_order);
   this->sub_order_map[code] = sub_order;
@@ -104,11 +105,11 @@ CargoSubOrder* CargoOrderManager::create_cargo_sub_order(const std::string& carg
     throw std::runtime_error("CargoOrder " + cargo_order_code +
                              " does not exist in CargoOrderManager");
   } else {
-    LabelsetValue* labelset_value = this->labelset->empty_labelset_value();
+    auto labelset_value = this->labelset->empty_labelset_value();
     auto labelset_value_bitset = this->labelset->empty_labelset_value_bitset();
     std::vector<std::int64_t> dim_vals = this->dimension_manager->empty_dim_values();
     return it->second->create_cargo_sub_order(cargo_sub_order_code, cargo_sub_order_name, dim_vals,
-                                              labelset_value, std::move(labelset_value_bitset),
-                                              qty);
+                                              std::move(labelset_value),
+                                              std::move(labelset_value_bitset), qty);
   }
 }

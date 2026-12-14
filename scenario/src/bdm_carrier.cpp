@@ -7,12 +7,6 @@
 
 #include <stdexcept>
 
-// ====== implement of Carrier ======
-Carrier::~Carrier() {
-  vehicles.clear();
-  vehicle_map.clear();
-}
-
 Vehicle* Carrier::get_vehicle(const std::string& vehicle_model_code) {
   auto iter = this->vehicle_map.find(vehicle_model_code);
   if (iter == this->vehicle_map.end()) {
@@ -85,12 +79,12 @@ Bitset CarrierManager::full_vehicle_bitset() const {
   return bitset;
 }
 
-AvailableVehicle* CarrierManager::empty_available_vehicle() const {
+std::unique_ptr<AvailableVehicle> CarrierManager::empty_available_vehicle() const {
   const std::vector<Vehicle*> cur_vehicles = std::vector<Vehicle*>();
-  return new AvailableVehicle(cur_vehicles, this->empty_vehicle_bitset());
+  return std::make_unique<AvailableVehicle>(cur_vehicles, this->empty_vehicle_bitset());
 }
 
-AvailableVehicle* CarrierManager::full_available_vehicle() const {
+std::unique_ptr<AvailableVehicle> CarrierManager::full_available_vehicle() const {
   const std::vector<Vehicle*> cur_vehicles = this->vehicles;
-  return new AvailableVehicle(cur_vehicles, this->full_vehicle_bitset());
+  return std::make_unique<AvailableVehicle>(cur_vehicles, this->full_vehicle_bitset());
 }

@@ -30,22 +30,22 @@ class CargoSubOrder : public Item {
   /**
    * @brief 订单明细标签集合值
    */
-  LabelsetValue* labelset_value;
+  LabelsetValue::UPtr labelset_value;
   /**
    * @brief 订单明细标签集合值位图
    */
-  std::unique_ptr<LabelsetValueBitset> labelset_value_bitset;
+  LabelsetValueBitset::UPtr labelset_value_bitset;
   /**
    * @brief 货量
    */
   const int qty;
 
   CargoSubOrder(const std::string& code, const std::string& name, const int ind,
-                std::vector<std::int64_t>& dim_vals, LabelsetValue* labelset_value,
-                std::unique_ptr<LabelsetValueBitset> labelset_value_bitset, const int qty)
+                std::vector<std::int64_t>& dim_vals, LabelsetValue::UPtr labelset_value,
+                LabelsetValueBitset::UPtr labelset_value_bitset, const int qty)
       : Item(code, name, ind),
         dim_vals(dim_vals),
-        labelset_value(labelset_value),
+        labelset_value(std::move(labelset_value)),
         labelset_value_bitset(std::move(labelset_value_bitset)),
         qty(qty) {}
 
@@ -132,9 +132,8 @@ class CargoOrder : public Item {
    */
   CargoSubOrder* create_cargo_sub_order(const std::string& code, const std::string& name,
                                         std::vector<std::int64_t>& dim_vals,
-                                        LabelsetValue* labelset_value,
-                                        std::unique_ptr<LabelsetValueBitset> labelset_value_bitset,
-                                        const int qty);
+                                        LabelsetValue::UPtr labelset_value,
+                                        LabelsetValueBitset::UPtr labelset_value_bitset, int qty);
   /**
    * @brief 获取子订单
    * @param code 子订单编码

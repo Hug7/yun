@@ -112,6 +112,8 @@ class Label : public Item {
  */
 class LabelsetValue {
  public:
+  using UPtr = std::unique_ptr<LabelsetValue>;
+
   /**
    * @brief 标签集合值
    */
@@ -291,7 +293,7 @@ class Labelset {
   /**
    * @brief 生成标签集合值类对象指针
    */
-  LabelsetValue* empty_labelset_value() const;
+  LabelsetValue::UPtr empty_labelset_value() const;
 
   /**
    * @brief 生成标签集合值位图类对象指针
@@ -320,28 +322,28 @@ class LabelManager {
   /**
    * @brief 位置标签集合
    */
-  Labelset* location_labelset;
+  std::unique_ptr<Labelset> location_labelset;
   /**
    * @brief 车型标签集合
    */
-  Labelset* vehicle_model_labelset;
+  std::unique_ptr<Labelset> vehicle_model_labelset;
   /**
    * @brief 订单标签集合
    */
-  Labelset* order_labelset;
+  std::unique_ptr<Labelset> order_labelset;
   /**
    * @brief 承运商标签集合
    */
-  Labelset* carrier_labelset;
+  std::unique_ptr<Labelset> carrier_labelset;
 
   LabelManager()
       : labels(),
         label_map(),
         generate_index(std::make_unique<GenerateIndex>()),
-        location_labelset(new Labelset()),
-        vehicle_model_labelset(new Labelset()),
-        order_labelset(new Labelset()),
-        carrier_labelset(new Labelset()) {};
+        location_labelset(std::make_unique<Labelset>()),
+        vehicle_model_labelset(std::make_unique<Labelset>()),
+        order_labelset(std::make_unique<Labelset>()),
+        carrier_labelset(std::make_unique<Labelset>()) {};
 
   ~LabelManager();
 

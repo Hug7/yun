@@ -131,9 +131,9 @@ class ChargeFixture {
   ChargeFixture()
       : dims(),
         labels(),
-        locations(labels.location_labelset, &dims),
-        carriers(labels.carrier_labelset),
-        models(&dims, labels.vehicle_model_labelset),
+        locations(labels.location_labelset.get(), &dims),
+        carriers(labels.carrier_labelset.get()),
+        models(&dims, labels.vehicle_model_labelset.get()),
         charge() {
     dims.create_dimension("weight", "weight", 2);
     zone = labels.create_label("zone", "zone");
@@ -516,7 +516,7 @@ TEST(ChargeManagerTest, CsvReaderRejectsOverlappingTiers) {
   ChargeCsvReader reader(YUN_CHARGE_OVERLAP_TEST_DATA_DIR, spdlog::default_logger(), &fixture.dims,
                          &fixture.labels, &fixture.carriers, &fixture.models, &fixture.locations);
   std::unique_ptr<ChargeManager> manager;
-  EXPECT_THROW(manager.reset(reader.load()), std::runtime_error);
+  EXPECT_THROW(manager = reader.load(), std::runtime_error);
 }
 
 TEST(ChargeManagerTest, LazyLoadsOnlyRequiredFields) {

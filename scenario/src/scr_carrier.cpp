@@ -12,8 +12,9 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-CarrierManager* StandardCsvReader::loading_carrier(LabelManager* label_manager) const {
-  CarrierManager* carrier_manager = new CarrierManager(label_manager->carrier_labelset);
+std::unique_ptr<CarrierManager> StandardCsvReader::loading_carrier(
+    LabelManager* label_manager) const {
+  auto carrier_manager = std::make_unique<CarrierManager>(label_manager->carrier_labelset.get());
 
   // === loading Carrier.csv ===
   this->logger->info("Loading {} ...", CarrierSchema::file_name);

@@ -103,12 +103,8 @@ Label* Labelset::get_label(const std::string& code) const {
   return this->labels[ind];
 }
 
-LabelsetValue* Labelset::empty_labelset_value() const {
-  LabelsetValue* labelset_value = new LabelsetValue(this->len);
-  for (int u = 0; u < this->len; ++u) {
-    labelset_value->label_values[u] = std::unordered_map<int, LabelValue*>();
-  }
-  return labelset_value;
+LabelsetValue::UPtr Labelset::empty_labelset_value() const {
+  return std::make_unique<LabelsetValue>(this->len);
 }
 
 void Labelset::build_layout() const {
@@ -196,9 +192,6 @@ LabelManager::~LabelManager() {
   }
   this->labels.clear();
   this->label_map.clear();
-  delete this->location_labelset;
-  delete this->vehicle_model_labelset;
-  delete this->order_labelset;
 }
 
 Label* LabelManager::create_label(const std::string& code, const std::string& name) {
