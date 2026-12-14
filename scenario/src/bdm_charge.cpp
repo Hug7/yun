@@ -175,7 +175,7 @@ void ChargeManager::build_indexes(const DimensionManager* dim_manager,
     this->loc_label_offsets.assign(static_cast<size_t>(location_count) * path_label_count + 1, 0);
     int cursor = 0;
     for (int location_ind = 0; location_ind < location_count; location_ind++) {
-      const Location* location = location_manager->locations[location_ind];
+      const Location* location = location_manager->locations[location_ind].get();
       if (location->ind != location_ind) {
         throw std::runtime_error("ChargeManager: location index is not contiguous");
       }

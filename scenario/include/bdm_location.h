@@ -89,7 +89,7 @@ class LocationManager {
   /**
    * @brief 站点列表
    */
-  std::vector<Location*> locations;
+  std::vector<std::unique_ptr<Location>> locations;
   /**
    * @brief 站点编码映射
    */
@@ -108,8 +108,6 @@ class LocationManager {
   int len;
 
   LocationManager(Labelset* labelset, const DimensionManager* dim_manager);
-
-  ~LocationManager();
 
   /**
    * @brief 添加站点

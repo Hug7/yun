@@ -45,14 +45,6 @@ LocationManager::LocationManager(Labelset* labelset, const DimensionManager* dim
                         LocationParameter::DEFAULT_LOCATION_CODE, 0, 0);
 }
 
-LocationManager::~LocationManager() {
-  for (const auto& location : this->locations) {
-    delete location;
-  }
-  this->locations.clear();
-  this->location_map.clear();
-}
-
 Location* LocationManager::create_location(const std::string& code, const std::string& name,
                                            const double lat, const double lng) {
   if (this->location_map.count(code)) {
@@ -62,12 +54,14 @@ Location* LocationManager::create_location(const std::string& code, const std::s
     auto work_plan = std::make_unique<WorkPlan>(this->dim_manager);
     auto labelset_value = this->labelset->empty_labelset_value();
     auto labelset_value_bitset = this->labelset->empty_labelset_value_bitset();
-    Location* location = new Location(code, name, ind, lat, lng, std::move(work_plan),
-                                      std::move(labelset_value), std::move(labelset_value_bitset));
-    this->locations.push_back(location);
-    this->location_map[code] = location;
+    auto location =
+        std::make_unique<Location>(code, name, ind, lat, lng, std::move(work_plan),
+                                   std::move(labelset_value), std::move(labelset_value_bitset));
+    Location* location_ptr = location.get();
+    this->locations.push_back(std::move(location));
+    this->location_map[code] = location_ptr;
     ++this->len;
-    return location;
+    return location_ptr;
   }
 }
 
