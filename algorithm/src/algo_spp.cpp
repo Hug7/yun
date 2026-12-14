@@ -336,13 +336,12 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
 }
 
 // 按选中列构造候选解; 构造失败时返回 nullptr 并写 error
-[[nodiscard]] std::unique_ptr<Solution> build_candidate(const Problem* problem,
-                                                        const Solution& current,
-                                                        const SppInput& input,
-                                                        const std::vector<std::size_t>& selected,
-                                                        std::string& error) {
+[[nodiscard]] Solution::UPtr build_candidate(const Problem* problem, const Solution& current,
+                                             const SppInput& input,
+                                             const std::vector<std::size_t>& selected,
+                                             std::string& error) {
   // 以当前解为模板, 保留其车辆资源与订单视图; 先释放全部车次, 再按选中列重建
-  std::unique_ptr<Solution> candidate(deep_copy_solution(problem, &current));
+  Solution::UPtr candidate = deep_copy_solution(problem, &current);
   for (int i = static_cast<int>(candidate->loads.size()) - 1; i >= 0; --i) {
     candidate->remove_load_by_ind(i);
   }
@@ -379,14 +378,14 @@ std::string SppReport::format() const {
       this->message.empty() ? std::string() : std::format(", message={}", this->message));
 }
 
-Solution* run_spp(const Problem* problem, LoadPool& pool, const Solution& current,
-                  const SppParam& param, SppReport* report,
-                  const std::shared_ptr<spdlog::logger>& logger) {
+Solution::UPtr run_spp(const Problem* problem, LoadPool& pool, const Solution& current,
+                       const SppParam& param, SppReport* report,
+                       const std::shared_ptr<spdlog::logger>& logger) {
   const Clock::time_point start = Clock::now();
   const auto deadline = start + std::chrono::milliseconds(static_cast<std::int64_t>(
                                     std::max(param.time_limit, 0.001) * 1000.0));
   SppReport result;
-  const auto finish = [&](Solution* sol) {
+  const auto finish = [&](Solution::UPtr sol) {
     if (report != nullptr) {
       result.elapsed_ms = elapsed_ms(start);
       *report = std::move(result);
@@ -444,5 +443,5 @@ Solution* run_spp(const Problem* problem, LoadPool& pool, const Solution& curren
   }
 
   result.improved = true;
-  return finish(candidate.release());
+  return finish(std::move(candidate));
 }

@@ -167,12 +167,11 @@ using Clock = std::chrono::steady_clock;
  *          预算取池初始大小: 每个池订单最多触发一次抽出, 搜索必然终止
  * @return 终态可行(每条车次都通过 eval_load)的候选解
  */
-[[nodiscard]] std::unique_ptr<Solution> attempt_delete_route(const Problem* problem,
-                                                             const LoadEditor* load_editor,
-                                                             const Solution& best,
-                                                             const int route_ind,
-                                                             const RouteEliminationParam& param) {
-  std::unique_ptr<Solution> cand(deep_copy_solution(problem, &best));
+[[nodiscard]] Solution::UPtr attempt_delete_route(const Problem* problem,
+                                                  const LoadEditor* load_editor,
+                                                  const Solution& best, const int route_ind,
+                                                  const RouteEliminationParam& param) {
+  Solution::UPtr cand = deep_copy_solution(problem, &best);
   // 未指派表哈希序不稳定, 先按 ind 定序保证同样输入得到同样结果
   std::vector<const Order*> unassigned_orders;
   unassigned_orders.reserve(cand->unassigned_orders.size());
@@ -266,9 +265,9 @@ std::string RouteEliminationReport::format() const {
       this->improved);
 }
 
-Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor,
-                           const Solution* input, const RouteEliminationParam& param,
-                           RouteEliminationReport* report) {
+Solution::UPtr eliminate_routes(const Problem* problem, const LoadEditor* load_editor,
+                                const Solution* input, const RouteEliminationParam& param,
+                                RouteEliminationReport* report) {
   const auto start_time = Clock::now();
   RouteEliminationReport result;
   result.initial_unassigned = input->unassigned_orders.size();
@@ -276,7 +275,7 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
   result.initial_cost = problem->total_obj_val(*input);
   const SolutionKey input_key = make_solution_key(*input, *problem);
 
-  std::unique_ptr<Solution> best(deep_copy_solution(problem, input));
+  Solution::UPtr best = deep_copy_solution(problem, input);
   SolutionKey best_key = make_solution_key(*best, *problem);
   int best_rounds = 0;
   const int starts = std::max(param.starts, 1);
@@ -285,7 +284,7 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
       problem->parameter != nullptr ? problem->parameter->global_seed.value_or(0) : 0;
 
   for (int start_index = 0; start_index < starts; ++start_index) {
-    std::unique_ptr<Solution> current(deep_copy_solution(problem, input));
+    Solution::UPtr current = deep_copy_solution(problem, input);
     SolutionKey current_key = make_solution_key(*current, *problem);
     int rounds = 0;
     int delete_tries = 0;
@@ -314,15 +313,15 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
         });
       }
 
-      std::unique_ptr<Solution> round_best;
+      Solution::UPtr round_best;
       SolutionKey round_key;
       for (const int route_ind : order) {
         if (param.max_delete_routes > 0 && delete_tries >= param.max_delete_routes) {
           break;
         }
         ++delete_tries;
-        std::unique_ptr<Solution> cand(
-            attempt_delete_route(problem, load_editor, *current, route_ind, param));
+        Solution::UPtr cand =
+            attempt_delete_route(problem, load_editor, *current, route_ind, param);
         const SolutionKey cand_key = make_solution_key(*cand, *problem);
         if (!solution_key_less(cand_key, current_key, param.eps)) {
           continue;
@@ -357,18 +356,18 @@ Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor
   if (report != nullptr) {
     *report = result;
   }
-  return best.release();
+  return best;
 }
 
 RouteEliminationReport run_route_elimination(Workspace* workspace,
                                              const RouteEliminationParam& param) {
-  std::unique_ptr<Solution> input(workspace->generate_sol());
+  Solution::UPtr input = workspace->generate_sol();
   RouteEliminationReport report;
-  std::unique_ptr<Solution> best(eliminate_routes(
-      workspace->context->problem, workspace->context->load_editor, input.get(), param, &report));
+  Solution::UPtr best =
+      eliminate_routes(workspace->context->problem.get(), workspace->context->load_editor.get(),
+                       input.get(), param, &report);
   if (report.improved) {
-    // move_solution 接管并释放 best
-    workspace->move_solution(best.release());
+    workspace->move_solution(std::move(best));
   }
   return report;
 }

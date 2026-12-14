@@ -69,8 +69,8 @@ TEST_F(AlgoRouteEliminationTest, DeletesRouteAndMergesItsOrders) {
 
   const RouteEliminationParam param;
   RouteEliminationReport report;
-  std::unique_ptr<Solution> result(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr result = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), param, &report);
 
   ASSERT_NE(result, nullptr);
   // 少一条车次, 未指派数不增
@@ -103,8 +103,8 @@ TEST_F(AlgoRouteEliminationTest, PlacesInputUnassignedOrdersWhenDeletingRoute) {
 
   const RouteEliminationParam param;
   RouteEliminationReport report;
-  std::unique_ptr<Solution> result(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr result = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), param, &report);
 
   ASSERT_NE(result, nullptr);
   EXPECT_TRUE(report.improved);
@@ -132,8 +132,8 @@ TEST_F(AlgoRouteEliminationTest, KeepsInputWhenNoStrictImprovement) {
 
   const RouteEliminationParam param;
   RouteEliminationReport report;
-  std::unique_ptr<Solution> result(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr result = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), param, &report);
 
   EXPECT_EQ(result->loads.size(), 1U);
   EXPECT_EQ(result->unassigned_orders.size(), 4U);
@@ -156,7 +156,7 @@ TEST_F(AlgoRouteEliminationTest, EjectsOneCustomerToInsert) {
   ASSERT_TRUE(target->is_feasible());
   ASSERT_EQ(target->get_order_count(), 2);
 
-  std::unique_ptr<VehicleResource> vehicle_resource(
+  VehicleResource::UPtr vehicle_resource(
       ResourceFactory::create_vehicle_resource(this->fixture.carrier_manager()));
   vehicle_resource->occupy(target->vehicle);
 
@@ -196,7 +196,7 @@ TEST_F(AlgoRouteEliminationTest, RequiresTwoEjectsWhenNoSingleEjectFits) {
   ASSERT_TRUE(target->is_feasible());
   ASSERT_EQ(target->get_order_count(), 3);
 
-  std::unique_ptr<VehicleResource> vehicle_resource(
+  VehicleResource::UPtr vehicle_resource(
       ResourceFactory::create_vehicle_resource(this->fixture.carrier_manager()));
   vehicle_resource->occupy(target->vehicle);
 
@@ -227,7 +227,7 @@ TEST_F(AlgoRouteEliminationTest, BeamWidthOneStillFindsSingleEject) {
       this->fixture.load_editor()->build({orders[3], orders[1]}, this->fixture.vehicles().front()));
   ASSERT_NE(target, nullptr);
   ASSERT_EQ(target->get_order_count(), 2);
-  std::unique_ptr<VehicleResource> vehicle_resource(
+  VehicleResource::UPtr vehicle_resource(
       ResourceFactory::create_vehicle_resource(this->fixture.carrier_manager()));
   vehicle_resource->occupy(target->vehicle);
 
@@ -256,7 +256,7 @@ TEST_F(AlgoRouteEliminationTest, GlsPenaltyChangesBeamChoice) {
   ASSERT_TRUE(target->is_feasible());
   ASSERT_EQ(target->get_order_count(), 2);
 
-  std::unique_ptr<VehicleResource> vehicle_resource(
+  VehicleResource::UPtr vehicle_resource(
       ResourceFactory::create_vehicle_resource(this->fixture.carrier_manager()));
   vehicle_resource->occupy(target->vehicle);
 
@@ -296,8 +296,8 @@ TEST_F(AlgoRouteEliminationTest, WholeSolutionEjectionKeepsUnassignedInvariant) 
   std::unique_ptr<Solution> input = this->fixture.make_solution();
   const RouteEliminationParam param;
   RouteEliminationReport report;
-  std::unique_ptr<Solution> result(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr result = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), param, &report);
   EXPECT_LE(result->unassigned_orders.size(), input->unassigned_orders.size());
   EXPECT_EQ(result->unassigned_orders.size(), report.final_unassigned);
   for (Load* load : result->loads) {
@@ -325,8 +325,8 @@ TEST_F(AlgoRouteEliminationTest, LargePoolRetryCountKeepsUnassignedInvariant) {
   RouteEliminationParam param;
   param.max_pool_retries = 100;
   RouteEliminationReport report;
-  std::unique_ptr<Solution> result(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr result = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), param, &report);
   EXPECT_LE(result->unassigned_orders.size(), input->unassigned_orders.size());
   EXPECT_LE(result->loads.size(), input->loads.size());
   EXPECT_EQ(result->unassigned_orders.size(), report.final_unassigned);
@@ -355,7 +355,7 @@ TEST_F(AlgoRouteEliminationTest, SingleResidentTargetReturnsNullptr) {
   ASSERT_NE(target, nullptr);
   ASSERT_TRUE(target->is_feasible());
 
-  std::unique_ptr<VehicleResource> vehicle_resource(
+  VehicleResource::UPtr vehicle_resource(
       ResourceFactory::create_vehicle_resource(this->fixture.carrier_manager()));
   vehicle_resource->occupy(target->vehicle);
 
@@ -379,8 +379,8 @@ TEST_F(AlgoRouteEliminationTest, MultiStartRandomOrderKeepsInvariants) {
   param.starts = 8;
   param.max_delete_routes = 1;
   RouteEliminationReport report;
-  std::unique_ptr<Solution> result(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr result = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), param, &report);
 
   ASSERT_NE(result, nullptr);
   EXPECT_LE(result->loads.size(), input->loads.size());
@@ -403,15 +403,15 @@ TEST_F(AlgoRouteEliminationTest, MultiStartRandomOrderKeepsInvariants) {
   // 起点 0 与 starts = 1 的单趟一致 -> 多起点结果不劣于单趟
   RouteEliminationParam single_param;
   single_param.max_delete_routes = 1;
-  std::unique_ptr<Solution> single(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), single_param, &report));
+  Solution::UPtr single = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                           input.get(), single_param, &report);
   ASSERT_NE(single, nullptr);
   EXPECT_FALSE(solution_key_less(make_solution_key(*result, *this->fixture.problem()),
                                  make_solution_key(*single, *this->fixture.problem()), param.eps));
 
   // global_seed + 起点种子固定 -> 同输入重复调用结果一致
-  std::unique_ptr<Solution> again(eliminate_routes(
-      this->fixture.problem(), this->fixture.load_editor(), input.get(), param, &report));
+  Solution::UPtr again = eliminate_routes(this->fixture.problem(), this->fixture.load_editor(),
+                                          input.get(), param, &report);
   ASSERT_NE(again, nullptr);
   EXPECT_EQ(again->loads.size(), result->loads.size());
   EXPECT_EQ(again->unassigned_orders.size(), result->unassigned_orders.size());

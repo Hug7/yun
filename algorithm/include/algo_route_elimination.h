@@ -22,6 +22,7 @@ DeleteRoute 把整条车次的客户弹入一个 LIFO ejection pool，再用 ins
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -100,11 +101,12 @@ RouteEliminationReport run_route_elimination(Workspace* workspace,
                                              const RouteEliminationParam& param);
 
 /**
- * @brief 搜索内核: 不依赖 Workspace, 输入解只读, 返回深拷贝(调用方 delete)
+ * @brief 搜索内核: 不依赖 Workspace, 输入解只读, 返回深拷贝
  */
-Solution* eliminate_routes(const Problem* problem, const LoadEditor* load_editor,
-                           const Solution* input, const RouteEliminationParam& param,
-                           RouteEliminationReport* report = nullptr);
+std::unique_ptr<Solution> eliminate_routes(const Problem* problem, const LoadEditor* load_editor,
+                                           const Solution* input,
+                                           const RouteEliminationParam& param,
+                                           RouteEliminationReport* report = nullptr);
 
 /**
  * @brief 车次消除内部原语(暴露给算法层单测, 不属于 DSL 接口)

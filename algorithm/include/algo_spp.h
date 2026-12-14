@@ -45,8 +45,8 @@ struct SppReport {
  * @brief 用 HiGHS 求集合划分, 从池中选车次覆盖输入解订单视图中的全部订单;
  *        输入解存在未指派订单时, 先最小化未指派数, 再最小化目标值
  * @param logger 非空且 param.log 为 true 时, HiGHS 日志按行写入该 logger, 不再直接打印到控制台
- * @return Problem::total_obj_val 严格小于 current 时返回新解(调用方拥有); 否则 nullptr
+ * @return Problem::total_obj_val 严格小于 current 时返回新解; 否则 nullptr
  */
-[[nodiscard]] Solution* run_spp(const Problem* problem, LoadPool& pool, const Solution& current,
-                                const SppParam& param, SppReport* report = nullptr,
-                                const std::shared_ptr<spdlog::logger>& logger = nullptr);
+[[nodiscard]] std::unique_ptr<Solution> run_spp(
+    const Problem* problem, LoadPool& pool, const Solution& current, const SppParam& param,
+    SppReport* report = nullptr, const std::shared_ptr<spdlog::logger>& logger = nullptr);

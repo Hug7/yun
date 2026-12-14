@@ -88,7 +88,7 @@ TEST(SppTest, ReplacesUnassignedOrdersWithPoolColumns) {
   ASSERT_EQ(current->unassigned_orders.size(), 3u);
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   ASSERT_NE(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -126,7 +126,7 @@ TEST(SppTest, KeepsCurrentVehicleResourceWhenRebuildingCandidate) {
   current->vehicle_resource->occupy(v[2]);
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   EXPECT_EQ(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -147,7 +147,7 @@ TEST(SppTest, EqualObjectiveReturnsNull) {
   }
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   EXPECT_EQ(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -170,7 +170,7 @@ TEST(SppTest, PartialCoverKeepsUncoveredOrdersUnassigned) {
   ASSERT_EQ(current->unassigned_orders.size(), 3u);
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   ASSERT_NE(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -195,7 +195,7 @@ TEST(SppTest, CoversUnassignedOrdersWithCurrentLoadsAsColumns) {
   ASSERT_EQ(current->unassigned_orders.size(), 3u);
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   ASSERT_NE(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -222,7 +222,7 @@ TEST(SppTest, SinglePhaseWhenInputHasNoUnassignedOrders) {
   ASSERT_TRUE(current->unassigned_orders.empty());
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   ASSERT_NE(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -249,8 +249,7 @@ TEST(SppTest, ForwardsHighsLogToLogger) {
   SppParam param;
   param.log = true;
   SppReport report;
-  std::unique_ptr<Solution> result(
-      run_spp(fixture.problem(), pool, *current, param, &report, logger));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, param, &report, logger);
 
   EXPECT_EQ(result, nullptr);
   EXPECT_TRUE(report.solved);
@@ -272,7 +271,7 @@ TEST(SppTest, IgnoresPoolColumnsOutsideOrderView) {
   fill_order_view(*current);
 
   SppReport report;
-  std::unique_ptr<Solution> result(run_spp(fixture.problem(), pool, *current, SppParam{}, &report));
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
 
   EXPECT_EQ(result, nullptr);
   EXPECT_TRUE(report.solved);

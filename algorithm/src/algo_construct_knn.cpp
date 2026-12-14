@@ -5,9 +5,11 @@
 
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <ranges>
 #include <stdexcept>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "algo_construct.h"
@@ -94,12 +96,12 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
   const SolverContext* context = workspace->context;
   context->logger->info("execute knn, neighbor_count={}", parameter.neighbor_count);
 
-  const Problem* problem = context->problem;
-  auto sol = workspace->generate_sol();
+  const Problem* problem = context->problem.get();
+  Solution::UPtr sol = workspace->generate_sol();
 
   // 构造knn关系图(knn graph)
-  auto knn_graph =
-      construct_knn_graph(*workspace->order_relationship_graph, sol, parameter.neighbor_count);
+  auto knn_graph = construct_knn_graph(*workspace->order_relationship_graph, sol.get(),
+                                       parameter.neighbor_count);
   // candidate load indices
   std::unordered_set<int> candidate_load_indices =
       RangeUtils::range_set(static_cast<int>(sol->loads.size()));
@@ -160,8 +162,8 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
       // 所有unassigned order不能插入，将candidate load放入solution中
       candidate_load_indices.clear();
       // 所有unassigned order不能插入，选择订单构造车次添加到候选车次中
-      select_order_construct_load(candidate_load_indices, unassigned_order_indices, sol,
-                                  context->load_editor);
+      select_order_construct_load(candidate_load_indices, unassigned_order_indices, sol.get(),
+                                  context->load_editor.get());
     } else {
       // 将选中的order插入到指定的load
       const int best_order_ind = candidate_picker.best().order_ind;
@@ -185,7 +187,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
   candidate_load_indices.clear();
 
   // 将solution中结果覆盖workspace
-  workspace->move_solution(sol);
+  workspace->move_solution(std::move(sol));
 
   context->logger->info("knn is finished. load_count={}, unassigned_order_count={}",
                         workspace->loads.size(), workspace->unassigned_orders.size());

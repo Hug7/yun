@@ -179,5 +179,5 @@ std::unique_ptr<LsNeighborhood> create_ls_neighborhood(const SolverContext* cont
   if (context->problem->pd_pattern == nullptr) {
     return nullptr;
   }
-  return std::make_unique<SpmdNeighborhood>(context->problem->pd_pattern);
+  return std::make_unique<SpmdNeighborhood>(context->problem->pd_pattern.get());
 }

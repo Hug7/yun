@@ -31,17 +31,17 @@ double eval_cost(Problem* problem, Load* load, const Vehicle* vehicle) {
 
 /** @brief 按 assignment 构造解; 每个 load 固定在其车型上, 容量由调用方保证 */
 std::unique_ptr<Solution> make_solution(const AlnsRepairFixture& fixture,
-                                        const std::vector<int>& order_inds,
+                                        const std::vector<int>& order_indices,
                                         const std::vector<const Vehicle*>& assignment) {
-  if (order_inds.size() != assignment.size()) {
+  if (order_indices.size() != assignment.size()) {
     throw std::invalid_argument("make_solution: order_inds and assignment size mismatch");
   }
   auto solution = std::make_unique<Solution>();
   solution->vehicle_resource =
-      ResourceFactory::create_vehicle_resource(fixture.problem()->scenario->carrier_manager);
+      ResourceFactory::create_vehicle_resource(fixture.problem()->scenario->carrier_manager.get());
   for (std::size_t i = 0; i < assignment.size(); ++i) {
     const std::vector<const Order*> orders{
-        fixture.orders()[static_cast<std::size_t>(order_inds[i])]};
+        fixture.orders()[static_cast<std::size_t>(order_indices[i])]};
     Load* load = fixture.load_editor()->build(orders, assignment[i], nullptr);
     if (load == nullptr || load->is_infeasible()) {
       throw std::runtime_error("make_solution: build returned null or infeasible load");
