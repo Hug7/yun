@@ -62,9 +62,10 @@ void ChargeCsvReader::load_tiers(std::vector<RuleDraft>& rule_drafts,
     std::int64_t lower = 0;
     std::int64_t upper = std::numeric_limits<std::int64_t>::max();
     if (draft.rule.condition_type != ChargeConditionType::NONE) {
-      const Dimension* dimension = draft.rule.condition_dim_ind >= 0
-                                       ? this->dim_manager->dimensions[draft.rule.condition_dim_ind]
-                                       : nullptr;
+      const Dimension* dimension =
+          draft.rule.condition_dim_ind >= 0
+              ? this->dim_manager->dimensions[draft.rule.condition_dim_ind].get()
+              : nullptr;
       lower = parse_bound(lower_text, draft.rule.condition_type, dimension, false, u);
       upper = parse_bound(upper_text, draft.rule.condition_type, dimension, true, u);
     }

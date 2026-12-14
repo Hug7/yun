@@ -19,6 +19,8 @@
  */
 class Dimension {
  public:
+  using UPtr = std::unique_ptr<Dimension>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 维度编码
    */
@@ -52,7 +54,7 @@ class DimensionManager {
   /**
    * @brief 维度列表
    */
-  std::vector<Dimension*> dimensions;
+  Dimension::VecUPtr dimensions;
   /**
    * @brief 维度编码映射
    */
@@ -68,8 +70,6 @@ class DimensionManager {
 
   DimensionManager()
       : dimensions(), dimension_map(), generate_index(std::make_unique<GenerateIndex>()), len(0) {};
-
-  ~DimensionManager();
 
   /**
    * @brief 添加计算维度

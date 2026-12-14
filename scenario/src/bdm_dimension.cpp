@@ -8,14 +8,6 @@
 #include <stdexcept>
 
 // ====== implement of DimensionManager ======
-DimensionManager::~DimensionManager() {
-  for (auto& d : this->dimensions) {
-    delete d;
-  }
-  this->dimensions.clear();
-  this->dimension_map.clear();
-}
-
 Dimension* DimensionManager::create_dimension(const std::string& code, const std::string& name,
                                               const int precision) {
   if (this->dimension_map.contains(code)) {
@@ -26,11 +18,12 @@ Dimension* DimensionManager::create_dimension(const std::string& code, const std
                              " , but must be between 0 and 4.");
   }
 
-  auto* dimension = new Dimension(code, name, this->generate_index->next(), precision);
-  this->dimensions.push_back(dimension);
-  this->dimension_map[code] = dimension;
+  auto dimension = std::make_unique<Dimension>(code, name, this->generate_index->next(), precision);
+  Dimension* dimension_ptr = dimension.get();
+  this->dimensions.push_back(std::move(dimension));
+  this->dimension_map[code] = dimension_ptr;
   ++this->len;
-  return dimension;
+  return dimension_ptr;
 }
 
 Dimension* DimensionManager::get_dimension(const std::string& code) const {
