@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <memory>
 #include <optional>
 
 #include "algo_alns_operator.h"
@@ -35,11 +36,11 @@ class AlnsModel {
   /**
    * @brief alns solution管理器
    */
-  AlnsSolutionManager* sol_manager;
+  std::unique_ptr<AlnsSolutionManager> sol_manager;
   /**
    * @brief segment 生成器
    */
-  SegmentBuilder* segment_builder;
+  std::unique_ptr<SegmentBuilder> segment_builder;
   /**
    * @brief 内嵌邻域搜索器, 首次使用时创建
    * @details 搜索器持有 KNN 剪枝图, 整个 solve() 里只建一次图并复用
@@ -52,9 +53,9 @@ class AlnsModel {
 
   explicit AlnsModel(Workspace* _workspace, const AlnsParameter* _parameter,
                      AlnsOperatorManager* operator_manager, std::optional<LsSearchConfig> ls_config,
-                     LoadPool* load_pool);
+                     LoadPool* _load_pool);
 
   ~AlnsModel();
 
-  [[nodiscard]] Solution* solve() const;
+  [[nodiscard]] Solution::UPtr solve() const;
 };

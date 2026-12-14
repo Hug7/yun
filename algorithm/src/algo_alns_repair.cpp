@@ -72,8 +72,8 @@ bool RankedCellLess::operator()(const RankedCell& lhs, const RankedCell& rhs) co
 // ====== implement of RepairMatrix ======
 RepairMatrix::RepairMatrix(ParallelExecutor* _executor, const SolverContext* _context,
                            Solution* _sol, std::vector<Segment> _segments)
-    : RepairMatrix(_executor, _context->load_editor, _context->problem->load_context, _sol,
-                   std::move(_segments)) {
+    : RepairMatrix(_executor, _context->load_editor.get(), _context->problem->load_context.get(),
+                   _sol, std::move(_segments)) {
   this->context = _context;
 }
 

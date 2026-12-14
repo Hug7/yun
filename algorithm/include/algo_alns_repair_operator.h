@@ -28,6 +28,8 @@ enum class AlnsRepairOperatorCode {
  */
 class AlnsRepairOperator {
  public:
+  using UPtr = std::unique_ptr<AlnsRepairOperator>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief repair算子编码
    */

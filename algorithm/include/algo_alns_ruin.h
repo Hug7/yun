@@ -51,6 +51,8 @@ class AlnsRuinLoadActivity {
  */
 class AlnsRuinOperator {
  public:
+  using UPtr = std::unique_ptr<AlnsRuinOperator>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief ruin算子编码
    */
