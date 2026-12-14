@@ -20,6 +20,8 @@
  */
 class Carrier : public Item {
  public:
+  using UPtr = std::unique_ptr<Carrier>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 承运商车辆列表
    */
@@ -80,7 +82,7 @@ class CarrierManager {
   /**
    * @brief 承运商列表
    */
-  std::vector<Carrier*> carriers;
+  Carrier::VecUPtr carriers;
   /**
    * @brief 承运商编码映射
    */
@@ -106,8 +108,6 @@ class CarrierManager {
         vehicles(),
         vehicle_len(0),
         labelset(labelset) {};
-
-  ~CarrierManager();
 
   /**
    * @brief 创建承运商

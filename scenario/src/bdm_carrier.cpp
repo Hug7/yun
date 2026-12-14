@@ -21,26 +21,18 @@ void Carrier::update_labelset_value(const int label_ind4labelset, LabelValue* la
 }
 
 // ====== implement of Carrier ======
-CarrierManager::~CarrierManager() {
-  for (auto& carrier : carriers) {
-    delete carrier;
-  }
-  carriers.clear();
-  carrier_map.clear();
-}
-
 Carrier* CarrierManager::create_carrier(const std::string& code, const std::string& name) {
   if (this->carrier_map.contains(code)) {
     throw std::runtime_error("Carrier with code " + code + " already exists.");
   }
-  auto* carrier = new Carrier(code, name, this->carrier_generate_index->next(),
-                              this->labelset->empty_labelset_value(),
-                              this->labelset->empty_labelset_value_bitset());
+  auto carrier = std::make_unique<Carrier>(code, name, this->carrier_generate_index->next(),
+                                           this->labelset->empty_labelset_value(),
+                                           this->labelset->empty_labelset_value_bitset());
+  Carrier* carrier_ptr = carrier.get();
+  this->carriers.push_back(std::move(carrier));
+  this->carrier_map[code] = carrier_ptr;
 
-  this->carriers.push_back(carrier);
-  this->carrier_map[code] = carrier;
-
-  return carrier;
+  return carrier_ptr;
 }
 
 Carrier* CarrierManager::get_carrier(const std::string& code) {
