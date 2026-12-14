@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include "bdm_vehicle.h"
 #include "pdm_cache.h"
@@ -35,11 +36,9 @@ class LoadContext {
    * @details 同一请求的所有工作线程共享这一份: 并行阶段只读, 新增条目先落在任务私有的
    * StoreBuffer 上, 屏障之后由单线程归档进本表。
    */
-  Cache* cache;
+  std::unique_ptr<Cache> cache;
 
   LoadContext(const Scenario* scenario, const Parameter* parameter);
-
-  ~LoadContext();
 };
 
 /**

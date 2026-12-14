@@ -5,16 +5,15 @@
 
 #pragma once
 
+#include <memory>
+
 #include "pdm_cache_time_window.h"
 #include "pdm_parameter.h"
 
 class CacheStoreBuffer {
  public:
-  NodeTimeWindowStoreBuffer* node_time_window;
-
-  CacheStoreBuffer();
-
-  ~CacheStoreBuffer();
+  std::unique_ptr<NodeTimeWindowStoreBuffer> node_time_window =
+      std::make_unique<NodeTimeWindowStoreBuffer>();
 
   [[nodiscard]] bool empty() const { return this->node_time_window->empty(); }
 };
@@ -30,11 +29,9 @@ class Cache {
    * @details 同一请求的所有工作线程共享这一份: 并行阶段只读, 新增条目先落在任务私有的
    * NodeTimeWindowStoreBuffer 上, 屏障之后由单线程归档进本表。
    */
-  NodeTimeWindowCache* node_time_window;
+  std::unique_ptr<NodeTimeWindowCache> node_time_window;
 
   explicit Cache(const Parameter* parameter);
-
-  ~Cache();
 
   /**
    * @brief 标记进入并行阶段: 并行阶段冻结表只读, 任何直写都会抛异常

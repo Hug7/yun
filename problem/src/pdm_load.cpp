@@ -15,13 +15,7 @@
 LoadContext::LoadContext(const Scenario* scenario, const Parameter* parameter)
     : scenario(scenario),
       plan_datetime_range(parameter->plan_datetime_range.get()),
-      cache(new Cache(parameter)) {}
-
-LoadContext::~LoadContext() {
-  delete this->cache;
-  this->cache = nullptr;
-  this->scenario = nullptr;
-}
+      cache(std::make_unique<Cache>(parameter)) {}
 
 // ====== implement of Load ======
 Load::Load(LoadContext* context) : context(context), dist_matrix_code(nullptr), vehicle(nullptr) {
@@ -159,7 +153,7 @@ NodeTimeWindowStoreBuffer* Load::get_node_tw_store_buffer() const {
   if (this->store_buffer == nullptr) {
     return nullptr;
   }
-  return this->store_buffer->node_time_window;
+  return this->store_buffer->node_time_window.get();
 }
 
 void Load::update_node_dist_time() const {
@@ -203,7 +197,7 @@ void Load::update_end_node_dist_time() const {
 bool Load::update_time_window() const { return this->propagate_time_window(true); }
 
 bool Load::propagate_time_window(const bool stop_on_infeasible) const {
-  auto* tw_cache = this->context->cache->node_time_window;
+  auto* tw_cache = this->context->cache->node_time_window.get();
   // 第一个node(车场，可能为虚拟车场)
   Node* pre_node = this->first_node.get();
   TimeWindowPlanFactory::fill_time_window_plans(
@@ -236,10 +230,9 @@ bool Load::propagate_time_window(const bool stop_on_infeasible) const {
 }
 
 TimeWindowEnvelope Load::node_time_window_envelope(const Node* node) const {
-  auto* tw_cache = this->context->cache->node_time_window;
   // 与 update_time_window 读同一份窗口: 缓存键只由窗口内容决定, 结果与车型无关
   const std::vector<TimeWindow>& time_windows =
-      tw_cache->lookup(this->get_node_tw_store_buffer(), node);
+      this->context->cache->node_time_window->lookup(this->get_node_tw_store_buffer(), node);
   TimeWindowEnvelope envelope;
   if (time_windows.empty()) {
     return envelope;
