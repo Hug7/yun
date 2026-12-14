@@ -124,7 +124,14 @@ class AlnsRepairFixture {
   [[nodiscard]] Problem* problem() const { return this->problem_; }
 
   /** @brief O0..O4 顺序固定 */
-  [[nodiscard]] const std::vector<Order*>& orders() const { return this->orders_; }
+  [[nodiscard]] std::vector<const Order*> orders() const {
+    std::vector<const Order*> result;
+    result.reserve(this->orders_.size());
+    for (const auto& order : this->orders_) {
+      result.push_back(order.get());
+    }
+    return result;
+  }
 
   /** @brief V0..V2 顺序固定 */
   [[nodiscard]] const std::vector<Vehicle*>& vehicles() const { return this->vehicles_; }
@@ -139,8 +146,8 @@ class AlnsRepairFixture {
 
  private:
   /** @brief 构造一个 weight=weight 的单明细订单 */
-  [[nodiscard]] Order* make_order(int order_ind, Location* pick_loc, Location* drop_loc,
-                                  std::int64_t weight);
+  [[nodiscard]] Order::UPtr make_order(int order_ind, Location* pick_loc, Location* drop_loc,
+                                       std::int64_t weight);
 
   Scenario* scenario_{nullptr};
   DimensionManager* dim_manager_{nullptr};
@@ -161,7 +168,7 @@ class AlnsRepairFixture {
 
   std::vector<Location*> managed_locations_;
   std::vector<Vehicle*> vehicles_;
-  std::vector<Order*> orders_;
+  std::vector<Order::UPtr> orders_;
 };
 
 inline AlnsRepairFixture::AlnsRepairFixture() {
@@ -264,9 +271,6 @@ inline AlnsRepairFixture::~AlnsRepairFixture() {
   this->problem_ = nullptr;
   delete this->parameter_;
   this->parameter_ = nullptr;
-  for (Order* order : this->orders_) {
-    delete order;
-  }
   this->orders_.clear();
   // scenario 拥有 dim/label/vehicle_model/carrier/location/dist_matrix/cargo_order 管理器
   delete this->scenario_;
@@ -281,8 +285,8 @@ inline AlnsRepairFixture::~AlnsRepairFixture() {
   this->carrier_ = nullptr;
 }
 
-inline Order* AlnsRepairFixture::make_order(const int order_ind, Location* pick_loc,
-                                            Location* drop_loc, const std::int64_t weight) {
+inline Order::UPtr AlnsRepairFixture::make_order(const int order_ind, Location* pick_loc,
+                                                 Location* drop_loc, const std::int64_t weight) {
   const std::string suffix = std::to_string(order_ind);
   CargoOrder* cargo_order = this->cargo_order_manager_->create_cargo_order(
       "CO" + suffix, "co" + suffix, pick_loc, drop_loc);
@@ -312,7 +316,7 @@ inline std::unique_ptr<Solution> AlnsRepairFixture::make_solution() const {
 
   // 2 个初始车次, 每个 1 单; build 只做评估不占车, 占用由 add_load 完成。
   for (int i = 0; i < kAssignedOrderCount; ++i) {
-    const Order* order = this->orders_[i];
+    const Order* order = this->orders_[i].get();
     const std::vector<const Order*> orders{order};
     Load* load = this->load_editor_->build(orders, *solution->vehicle_resource);
     if (load == nullptr) {
@@ -327,7 +331,7 @@ inline std::unique_ptr<Solution> AlnsRepairFixture::make_solution() const {
 
   // 3 个未指派订单 -> 3 个 segment
   for (int i = kAssignedOrderCount; i < kOrderCount; ++i) {
-    solution->add_unassigned_order(this->orders_[i]);
+    solution->add_unassigned_order(this->orders_[i].get());
   }
 
   return solution;

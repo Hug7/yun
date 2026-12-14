@@ -26,7 +26,7 @@
  * @param context solver上下文
  * @return 订单集合，所有权交给调用方（如 Workspace），由调用方负责释放
  */
-[[nodiscard]] std::vector<Order*> build_orders(const SolverContext* context);
+[[nodiscard]] std::vector<Order::UPtr> build_orders(const SolverContext* context);
 
 /**
  * @brief 按`label value`对同一个提卸站点桶内的cargo order分组

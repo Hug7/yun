@@ -22,9 +22,9 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
 
   // construct order
   auto cargo_orders = std::vector<CargoOrder*>({cargo_order});
-  const std::unique_ptr<Order> order(
+  const auto order =
       OrderFactory::creat_tmp_order(cargo_orders, problem->parameter->plan_datetime_range.get(),
-                                    problem->scenario, &problem->tw_pattern_registry));
+                                    problem->scenario, &problem->tw_pattern_registry);
   auto orders = std::vector<const Order*>({order.get()});
 
   // 预检用临时 Order 构造 Load 并求值, 该 Order 在本函数末尾释放。这里仍挂一个函数局部的

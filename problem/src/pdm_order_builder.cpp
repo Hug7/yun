@@ -231,9 +231,9 @@ bool can_any_vehicle_deliver(const std::vector<CargoOrder*>& cargo_orders,
     return false;
   }
   auto tmp_cargo_orders = cargo_orders;
-  const std::unique_ptr<Order> order(OrderFactory::creat_tmp_order(
+  const auto order = OrderFactory::creat_tmp_order(
       tmp_cargo_orders, context->parameter->plan_datetime_range.get(), context->scenario.get(),
-      &context->problem->tw_pattern_registry));
+      &context->problem->tw_pattern_registry);
   const std::vector<const Order*> orders({order.get()});
 
   // 临时order在本函数末尾释放，其时间窗缓存只落这个丢弃式写缓冲
@@ -297,8 +297,8 @@ std::vector<std::vector<CargoOrder*>> group_cargo_orders_by_label(
 }
 
 // ====== implement of build_orders ======
-std::vector<Order*> build_orders(const SolverContext* context) {
-  std::vector<Order*> orders;
+std::vector<Order::UPtr> build_orders(const SolverContext* context) {
+  std::vector<Order::UPtr> orders;
 
   // step 1: 按照提货和卸货站点对cargo order集合分组
   std::vector<CargoOrder*> cargo_orders;

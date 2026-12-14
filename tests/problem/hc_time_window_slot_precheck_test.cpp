@@ -113,8 +113,10 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
                                         std::move(labelset_value), std::move(labelset_value_bitset),
                                         1);
     std::vector<CargoOrder*> cargo_orders = {cargo_order};
-    return OrderFactory::creat_order(cargo_orders, ind, this->parameter->plan_datetime_range.get(),
-                                     this->scenario, &this->tw_pattern_registry);
+    this->orders_.push_back(OrderFactory::creat_order(cargo_orders, ind,
+                                                      this->parameter->plan_datetime_range.get(),
+                                                      this->scenario, &this->tw_pattern_registry));
+    return this->orders_.back().get();
   }
 
   // 订单全部提货于同一站点: SPMD 下提货侧合并为一个 node
@@ -138,6 +140,7 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   Carrier* carrier{nullptr};
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
+  std::vector<Order::UPtr> orders_;
 };
 
 // 链: first_node(车场) → pick → drop1 → drop2 → drop3 → last_node(车场)

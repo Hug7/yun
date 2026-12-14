@@ -53,7 +53,7 @@ class Workspace {
   /**
    * @brief 订单集合
    */
-  std::vector<Order*> orders;
+  std::vector<Order::UPtr> orders;
   /**
    * @brief 车次列表
    */

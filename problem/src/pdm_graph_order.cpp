@@ -72,7 +72,7 @@ void sort_order_relationships(std::vector<OrderRelationshipElement>& elements) {
 }  // namespace
 
 OrderRelationshipGraph::UPtr build_order_relationship_graph(
-    const SolverContext* context, const std::vector<Order*>& orders,
+    const SolverContext* context, const std::vector<Order::UPtr>& orders,
     const VehicleResource::UPtr& vehicle_resource) {
   const size_t order_len = orders.size();
   auto relationship_graph = std::make_unique<OrderRelationshipGraph>(order_len);
@@ -80,14 +80,14 @@ OrderRelationshipGraph::UPtr build_order_relationship_graph(
   const auto* load_editor = context->load_editor.get();
 
   for (size_t u = 0; u < order_len; ++u) {
-    const Order* from_order = orders[u];
+    const Order* from_order = orders[u].get();
     std::vector<OrderRelationshipElement> elements;
 
     for (size_t m = 0; m < order_len; ++m) {
       if (u == m) {
         continue;
       }
-      const Order* to_order = orders[m];
+      const Order* to_order = orders[m].get();
       // 取可用车型交集
       const auto available_vehicle_bitset = BitsetUtils::call_intersection(
           from_order->available_vehicle_bitset, to_order->available_vehicle_bitset);

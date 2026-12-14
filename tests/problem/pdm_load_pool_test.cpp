@@ -17,8 +17,7 @@
 namespace {
 
 std::vector<const Order*> make_order_index(const AlnsRepairFixture& fixture) {
-  std::vector<const Order*> index(fixture.orders().begin(), fixture.orders().end());
-  return index;
+  return fixture.orders();
 }
 
 std::unique_ptr<Solution> make_solution_with(AlnsRepairFixture& fixture,

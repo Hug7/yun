@@ -23,6 +23,7 @@ class TimeWindowPatternRegistry;
  */
 class Order {
  public:
+  using UPtr = std::unique_ptr<Order>;
   /**
    * @brief order ind
    */
@@ -97,20 +98,20 @@ namespace OrderFactory {
  * @param plan_datetime_range 规划时间范围
  * @param scenario 场景
  * @param pattern_registry 时间窗模式登记表
- * @return order对象指针
+ * @return order对象
  */
-Order* creat_order(std::vector<CargoOrder*>& cargo_orders, int ind,
-                   const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
-                   TimeWindowPatternRegistry* pattern_registry);
+Order::UPtr creat_order(std::vector<CargoOrder*>& cargo_orders, int ind,
+                        const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
+                        TimeWindowPatternRegistry* pattern_registry);
 /**
  * @brief 创建临时order
  * @param cargo_orders cargo order列表
  * @param plan_datetime_range 规划时间范围
  * @param scenario 场景
  * @param pattern_registry 时间窗模式登记表
- * @return 临时order对象指针
+ * @return 临时order对象
  */
-Order* creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
-                       const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
-                       TimeWindowPatternRegistry* pattern_registry);
+Order::UPtr creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
+                            const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
+                            TimeWindowPatternRegistry* pattern_registry);
 }  // namespace OrderFactory

@@ -128,24 +128,24 @@ Order::~Order() {
 }
 
 // ====== implement of OrderFactory ======
-Order* OrderFactory::creat_order(std::vector<CargoOrder*>& cargo_orders, const int ind,
-                                 const PlanDatetimeRange* plan_datetime_range,
-                                 const Scenario* scenario,
-                                 TimeWindowPatternRegistry* pattern_registry) {
+Order::UPtr OrderFactory::creat_order(std::vector<CargoOrder*>& cargo_orders, const int ind,
+                                      const PlanDatetimeRange* plan_datetime_range,
+                                      const Scenario* scenario,
+                                      TimeWindowPatternRegistry* pattern_registry) {
   auto dim_vals = scenario->dim_manager->empty_dim_values();
   auto labelset_value = scenario->label_manager->order_labelset->empty_labelset_value();
   auto labelset_value_bitset =
       scenario->label_manager->order_labelset->empty_labelset_value_bitset();
   auto available_vehicle_bitset = scenario->carrier_manager->full_vehicle_bitset();
 
-  return new Order(plan_datetime_range, ind, cargo_orders, dim_vals, std::move(labelset_value),
-                   std::move(labelset_value_bitset), std::move(available_vehicle_bitset),
-                   pattern_registry);
+  return std::make_unique<Order>(plan_datetime_range, ind, cargo_orders, dim_vals,
+                                 std::move(labelset_value), std::move(labelset_value_bitset),
+                                 std::move(available_vehicle_bitset), pattern_registry);
 }
 
-Order* OrderFactory::creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
-                                     const PlanDatetimeRange* plan_datetime_range,
-                                     const Scenario* scenario,
-                                     TimeWindowPatternRegistry* pattern_registry) {
+Order::UPtr OrderFactory::creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
+                                          const PlanDatetimeRange* plan_datetime_range,
+                                          const Scenario* scenario,
+                                          TimeWindowPatternRegistry* pattern_registry) {
   return creat_order(cargo_orders, -1, plan_datetime_range, scenario, pattern_registry);
 }

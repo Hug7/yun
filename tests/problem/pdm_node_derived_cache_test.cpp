@@ -81,8 +81,10 @@ class NodeDerivedCacheTest : public ::testing::Test {
                                         std::move(labelset_value), std::move(labelset_value_bitset),
                                         1);
     std::vector<CargoOrder*> cargo_orders = {cargo_order};
-    return OrderFactory::creat_order(cargo_orders, ind, this->parameter->plan_datetime_range.get(),
-                                     this->scenario, &this->tw_pattern_registry);
+    this->orders_.push_back(OrderFactory::creat_order(cargo_orders, ind,
+                                                      this->parameter->plan_datetime_range.get(),
+                                                      this->scenario, &this->tw_pattern_registry));
+    return this->orders_.back().get();
   }
 
   static Node::UPtr MakePickNode(const Location* loc, const std::vector<Order*>& orders) {
@@ -109,6 +111,7 @@ class NodeDerivedCacheTest : public ::testing::Test {
   LoadContext* context{nullptr};
   Carrier* carrier{nullptr};
   TimeWindowPatternRegistry tw_pattern_registry;
+  std::vector<Order::UPtr> orders_;
 };
 
 }  // namespace

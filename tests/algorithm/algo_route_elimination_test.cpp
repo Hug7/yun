@@ -145,7 +145,7 @@ TEST_F(AlgoRouteEliminationTest, KeepsInputWhenNoStrictImprovement) {
 
 TEST_F(AlgoRouteEliminationTest, EjectsOneCustomerToInsert) {
   this->set_vehicle_capacity(40);
-  const std::vector<Order*>& orders = this->fixture.orders();
+  const auto& orders = this->fixture.orders();
   const Order* resident = orders[3];  // O3: weight 20, drop L3
   const Order* retained = orders[0];  // O0: weight 10, drop L2
   const Order* incoming = orders[4];  // O4: weight 30, drop L1
@@ -186,7 +186,7 @@ TEST_F(AlgoRouteEliminationTest, EjectsOneCustomerToInsert) {
 
 TEST_F(AlgoRouteEliminationTest, RequiresTwoEjectsWhenNoSingleEjectFits) {
   this->set_vehicle_capacity(40);
-  const std::vector<Order*>& orders = this->fixture.orders();
+  const auto& orders = this->fixture.orders();
   // 满载 40: O1(10) + O2(10) + O3(20); 插入 O4(30) 需抽出 30 才能降到 40:
   // 单个客户最大 20 不够, 必须抽 2 个(O3 + 任一 10)
   const std::vector<const Order*> residents{orders[1], orders[2], orders[3]};
@@ -221,7 +221,7 @@ TEST_F(AlgoRouteEliminationTest, RequiresTwoEjectsWhenNoSingleEjectFits) {
 
 TEST_F(AlgoRouteEliminationTest, BeamWidthOneStillFindsSingleEject) {
   this->set_vehicle_capacity(40);
-  const std::vector<Order*>& orders = this->fixture.orders();
+  const auto& orders = this->fixture.orders();
   // 满载 30: O3(20) + O1(10); 插入 O4(30) 需抽出 O3, 即使 beam_width=1 也要能找到
   std::unique_ptr<Load> target(
       this->fixture.load_editor()->build({orders[3], orders[1]}, this->fixture.vehicles().front()));
@@ -246,7 +246,7 @@ TEST_F(AlgoRouteEliminationTest, GlsPenaltyChangesBeamChoice) {
   // 容量 30: 目标车次 O3(20)+O1(10) 满载; 插入 O2(10) 时抽出 O3 或 O1 都能落地,
   // 基线两个候选评分相同, 按目标值取舍; 把基线选中的客户惩罚提到 2 后应改弹另一个客户
   this->set_vehicle_capacity(30);
-  const std::vector<Order*>& orders = this->fixture.orders();
+  const auto& orders = this->fixture.orders();
   const Order* resident_a = orders[3];  // O3: weight 20
   const Order* resident_b = orders[1];  // O1: weight 10
   const Order* incoming = orders[2];    // O2: weight 10
@@ -346,7 +346,7 @@ TEST_F(AlgoRouteEliminationTest, LargePoolRetryCountKeepsUnassignedInvariant) {
 
 TEST_F(AlgoRouteEliminationTest, SingleResidentTargetReturnsNullptr) {
   this->set_vehicle_capacity(40);
-  const std::vector<Order*>& orders = this->fixture.orders();
+  const auto& orders = this->fixture.orders();
   const Order* resident = orders[3];  // O3: weight 20, drop L3
   const Order* incoming = orders[4];  // O4: weight 30, drop L1
   // 目标车次只装 O3: 容量 40, 插入 O4(30) 后 50 > 40; 抽出 O3 会得到空车次, 不允许

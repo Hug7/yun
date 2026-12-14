@@ -73,9 +73,13 @@ void StrategyManager::register_common_func(Workspace* workspace) {
   // 注册-车次池工厂: 池由脚本持有, 生命周期随 lua 变量
   this->lua.set_function(StrategyKey::LOAD_POOL, [workspace](const sol::object& cfg) {
     const LoadPoolParam param = parse_load_pool_strategy_config(cfg, workspace->context->logger);
-    std::vector<const Order*> order_index(workspace->orders.begin(), workspace->orders.end());
-    std::sort(order_index.begin(), order_index.end(),
-              [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
+    std::vector<const Order*> order_index;
+    order_index.reserve(workspace->orders.size());
+    for (const auto& order : workspace->orders) {
+      order_index.push_back(order.get());
+    }
+    std::ranges::sort(order_index,
+                      [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
     return std::make_shared<LoadPool>(workspace->context->problem.get(), std::move(order_index),
                                       param);
   });

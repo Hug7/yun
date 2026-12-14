@@ -18,8 +18,8 @@ Workspace::Workspace(const SolverContext* _context) : context(_context) {
   this->orders = build_orders(this->context);
   // 定义未指派的订单
   this->unassigned_orders.reserve(this->orders.size());
-  for (const auto order : this->orders) {
-    this->unassigned_orders.emplace(order->ind, order);
+  for (const auto& order : this->orders) {
+    this->unassigned_orders.emplace(order->ind, order.get());
   }
   this->vehicle_resource =
       ResourceFactory::create_vehicle_resource(_context->scenario->carrier_manager.get());
@@ -35,11 +35,6 @@ Workspace::~Workspace() {
   }
   this->loads.clear();
   this->unassigned_orders.clear();
-  // 释放订单
-  for (const auto& order : this->orders) {
-    delete order;
-  }
-  this->orders.clear();
 }
 
 void Workspace::push(const std::vector<Load*>& _loads,
