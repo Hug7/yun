@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -17,6 +18,7 @@ class Problem;
 
 class Solution {
  public:
+  using UPtr = std::unique_ptr<Solution>;
   /**
    * @brief 车辆资源
    */
@@ -76,6 +78,6 @@ class Solution {
 /**
  * @brief 深拷贝解
  * @details 车次经 problem 的 pattern 深拷贝, 车辆资源、未指派表与订单视图各自独立;
- *          返回解的 Order* 仍指向 problem 的订单集合, 由调用方 delete
+ *          返回解的 Order* 仍指向 problem 的订单集合
  */
-[[nodiscard]] Solution* deep_copy_solution(const Problem* problem, const Solution* input);
+[[nodiscard]] Solution::UPtr deep_copy_solution(const Problem* problem, const Solution* input);

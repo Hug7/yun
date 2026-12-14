@@ -27,8 +27,7 @@ Node::Node(const ActivityType activity_type, const Location* loc)
   this->travel_time = 0;
 }
 
-Node::Node(const ActivityType activity_type, const Location* loc,
-           std::unique_ptr<Activity> activity)
+Node::Node(const ActivityType activity_type, const Location* loc, Activity::UPtr activity)
     : activity_type(activity_type), loc(loc) {
   this->first = std::move(activity);
   this->last = this->first.get();
@@ -206,11 +205,11 @@ int Node::get_activity_count() const {
 }
 
 // ====== implement of NodeFactory ======
-std::unique_ptr<Node> NodeFactory::create_pick_node(const Order* order, Activity::UPtr activity) {
+Node::UPtr NodeFactory::create_pick_node(const Order* order, Activity::UPtr activity) {
   return std::make_unique<Node>(ActivityType::PICK, order->pick_loc, std::move(activity));
 }
 
-std::unique_ptr<Node> NodeFactory::create_drop_node(const Order* order, Activity::UPtr activity) {
+Node::UPtr NodeFactory::create_drop_node(const Order* order, Activity::UPtr activity) {
   return std::make_unique<Node>(ActivityType::DROP, order->drop_loc, std::move(activity));
 }
 

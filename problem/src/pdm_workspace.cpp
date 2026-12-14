@@ -22,7 +22,7 @@ Workspace::Workspace(const SolverContext* _context) : context(_context) {
     this->unassigned_orders.emplace(order->ind, order);
   }
   this->vehicle_resource =
-      ResourceFactory::create_vehicle_resource(_context->scenario->carrier_manager);
+      ResourceFactory::create_vehicle_resource(_context->scenario->carrier_manager.get());
   // 构建订单关系图
   this->order_relationship_graph =
       build_order_relationship_graph(this->context, this->orders, this->vehicle_resource);
@@ -65,12 +65,12 @@ void Workspace::pop() {
   }
 }
 
-Solution* Workspace::generate_sol() const {
-  const auto sol = new Solution();
+Solution::UPtr Workspace::generate_sol() const {
+  auto sol = std::make_unique<Solution>();
   // copy-车辆资源
   sol->vehicle_resource = this->vehicle_resource->deep_copy();
   // copy-load
-  const auto pd_pattern = this->context->problem->pd_pattern;
+  const auto* pd_pattern = this->context->problem->pd_pattern.get();
   const size_t load_len = this->loads.size();
   sol->loads = std::vector<Load*>(load_len);
   for (size_t u = 0; u < load_len; ++u) {
@@ -90,11 +90,11 @@ Solution* Workspace::generate_sol() const {
   return sol;
 }
 
-Solution* Workspace::deep_copy_sol(const Solution* other_sol) const {
-  return deep_copy_solution(this->context->problem, other_sol);
+Solution::UPtr Workspace::deep_copy_sol(const Solution* other_sol) const {
+  return deep_copy_solution(this->context->problem.get(), other_sol);
 }
 
-void Workspace::move_solution(Solution* sol) {
+void Workspace::move_solution(Solution::UPtr sol) {
   this->vehicle_resource = std::move(sol->vehicle_resource);
   this->unassigned_orders.clear();
   this->unassigned_orders = std::move(sol->unassigned_orders);
@@ -104,8 +104,6 @@ void Workspace::move_solution(Solution* sol) {
   }
   this->loads.clear();
   this->loads = std::move(sol->loads);
-
-  delete sol;
 }
 
 std::vector<Load*> Workspace::loads_view() {

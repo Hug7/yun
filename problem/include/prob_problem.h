@@ -27,9 +27,9 @@ class Problem {
 
   Parameter* parameter;
 
-  LoadUnloadPolicy* lu_policy;
+  std::unique_ptr<LoadUnloadPolicy> lu_policy;
 
-  PickDropPattern* pd_pattern;
+  std::unique_ptr<PickDropPattern> pd_pattern;
 
   /**
    * @brief 订单时间窗模式登记表
@@ -37,13 +37,13 @@ class Problem {
    */
   TimeWindowPatternRegistry tw_pattern_registry;
 
-  LoadContext* load_context;
+  std::unique_ptr<LoadContext> load_context;
 
-  HardConstraintManager* hc_manager;
+  std::unique_ptr<HardConstraintManager> hc_manager;
 
-  SoftConstraintManager* sc_manager;
+  std::unique_ptr<SoftConstraintManager> sc_manager;
 
-  CostConstraintManager* cc_manager;
+  std::unique_ptr<CostConstraintManager> cc_manager;
 
   Problem(const Scenario* scenario, Parameter* parameter);
 

@@ -98,18 +98,18 @@ class Workspace {
    * @brief 生成 solution
    * @return solution
    */
-  [[nodiscard]] Solution* generate_sol() const;
+  [[nodiscard]] Solution::UPtr generate_sol() const;
   /**
    * @brief 深度克隆 solution
    * @param other_sol other solution
    * @return solution
    */
-  [[nodiscard]] Solution* deep_copy_sol(const Solution* other_sol) const;
+  [[nodiscard]] Solution::UPtr deep_copy_sol(const Solution* other_sol) const;
   /**
    * @brief solution 覆盖 workspace
    * @param sol solution
    */
-  void move_solution(Solution* sol);
+  void move_solution(Solution::UPtr sol);
   /**
    * @brief 获取 workspace 所有 load 的视图
    * @return 所有 load 的视图

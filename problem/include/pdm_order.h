@@ -71,7 +71,7 @@ class Order {
   /**
    * @brief 订单明细标签集合值
    */
-  LabelsetValue* labelset_value;
+  LabelsetValue::UPtr labelset_value;
   /**
    * @brief 订单明细标签集合值位图
    */
@@ -83,7 +83,7 @@ class Order {
 
   Order(const PlanDatetimeRange* plan_datetime_range, int ind,
         std::vector<CargoOrder*>& cargo_orders, std::vector<std::int64_t>& dim_vals,
-        LabelsetValue* labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset,
+        LabelsetValue::UPtr labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset,
         Bitset available_vehicle_bitset, TimeWindowPatternRegistry* pattern_registry);
 
   ~Order();

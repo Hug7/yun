@@ -12,7 +12,7 @@ CacheStoreBuffer::~CacheStoreBuffer() { delete this->node_time_window; }
 
 // ====== implement of Cache ======
 Cache::Cache(const Parameter* parameter) {
-  this->node_time_window = new NodeTimeWindowCache(parameter->plan_datetime_range);
+  this->node_time_window = new NodeTimeWindowCache(parameter->plan_datetime_range.get());
 }
 
 Cache::~Cache() { delete this->node_time_window; }

@@ -96,8 +96,8 @@ std::vector<VisualDimension> to_visual_dimensions(const DimensionManager* dim_ma
  */
 void fill_cargo_orders(const Scenario* scenario, VisualLoadLocation& visual_load_location,
                        const Node* node) {
-  const auto dim_manager = scenario->dim_manager;
-  const auto order_labelset = scenario->label_manager->order_labelset;
+  const auto* dim_manager = scenario->dim_manager.get();
+  const auto* order_labelset = scenario->label_manager->order_labelset.get();
   for (auto activity = node->first.get(); activity != nullptr; activity = activity->next.get()) {
     for (const auto cargo_order : activity->order->cargo_orders) {
       for (const auto sub_order : cargo_order->sub_orders) {
@@ -124,14 +124,15 @@ void fill_cargo_orders(const Scenario* scenario, VisualLoadLocation& visual_load
  */
 void fill_labels(const Scenario* scenario, VisualLoadLocation& visual_load_location,
                  const Node* node) {
-  const auto label_manager = scenario->label_manager;
+  const auto* label_manager = scenario->label_manager.get();
   // 站点标签
   visual_load_location.location_labels =
-      decode_labels(label_manager->location_labelset, node->loc->labelset_value_bitset.get());
+      decode_labels(label_manager->location_labelset.get(), node->loc->labelset_value_bitset.get());
   // 站点上订单的标签
   std::vector<const Order*> orders;
   node->get_orders(orders);
-  visual_load_location.order_labels = decode_orders_labels(label_manager->order_labelset, orders);
+  visual_load_location.order_labels =
+      decode_orders_labels(label_manager->order_labelset.get(), orders);
 }
 /**
  * @brief 填充行驶信息、等待和作业时长、计划时间

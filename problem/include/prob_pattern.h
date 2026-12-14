@@ -32,13 +32,13 @@ class PickDropPattern {
  public:
   virtual ~PickDropPattern() = default;
 
-  virtual Node* find_first_pick_node(std::unique_ptr<Node>& node) const;
+  virtual Node* find_first_pick_node(Node::UPtr& node) const;
 
-  virtual Node* find_last_pick_node(std::unique_ptr<Node>& node) const;
+  virtual Node* find_last_pick_node(Node::UPtr& node) const;
 
-  virtual Node* find_first_drop_node(std::unique_ptr<Node>& node) const;
+  virtual Node* find_first_drop_node(Node::UPtr& node) const;
 
-  virtual Node* find_last_drop_node(std::unique_ptr<Node>& node) const;
+  virtual Node* find_last_drop_node(Node::UPtr& node) const;
 
   virtual Node* find_load_first_pick_node(Load* load) const;
 

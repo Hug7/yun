@@ -118,7 +118,7 @@ class Parameter {
   /**
    * @brief 计划时间范围
    */
-  PlanDatetimeRange* plan_datetime_range{nullptr};
+  std::unique_ptr<PlanDatetimeRange> plan_datetime_range{nullptr};
   /**
    * @brief 策略文件名
    */
@@ -141,7 +141,7 @@ class Parameter {
   /**
    * @brief cargo order分组规则
    */
-  CargoOrderGroupRule* cargo_order_group_rule{nullptr};
+  std::unique_ptr<CargoOrderGroupRule> cargo_order_group_rule{nullptr};
 
   // constraints
   /**
@@ -164,8 +164,6 @@ class Parameter {
   SolutionConstraints solution_constraints{};
 
   explicit Parameter(const std::shared_ptr<spdlog::logger>& logger) : logger{logger} {};
-
-  ~Parameter();
 
   void parse_plan_datetime_range(const YamlNode& param_node);
 
@@ -210,5 +208,5 @@ class Parameter {
  * @param scenario 场景
  * @param logger logger
  */
-Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
-                          const std::shared_ptr<spdlog::logger>& logger);
+std::unique_ptr<Parameter> load_parameter(const std::string& root_dir, const Scenario* scenario,
+                                          const std::shared_ptr<spdlog::logger>& logger);

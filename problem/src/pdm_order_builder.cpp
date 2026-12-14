@@ -231,9 +231,9 @@ bool can_any_vehicle_deliver(const std::vector<CargoOrder*>& cargo_orders,
     return false;
   }
   auto tmp_cargo_orders = cargo_orders;
-  const std::unique_ptr<Order> order(
-      OrderFactory::creat_tmp_order(tmp_cargo_orders, context->parameter->plan_datetime_range,
-                                    context->scenario, &context->problem->tw_pattern_registry));
+  const std::unique_ptr<Order> order(OrderFactory::creat_tmp_order(
+      tmp_cargo_orders, context->parameter->plan_datetime_range.get(), context->scenario.get(),
+      &context->problem->tw_pattern_registry));
   const std::vector<const Order*> orders({order.get()});
 
   // 临时order在本函数末尾释放，其时间窗缓存只落这个丢弃式写缓冲
@@ -301,22 +301,23 @@ std::vector<Order*> build_orders(const SolverContext* context) {
   std::vector<Order*> orders;
 
   // step 1: 按照提货和卸货站点对cargo order集合分组
-  const auto loc_groups = cargo_orders_group_by_loc(
-      context->scenario->cargo_order_manager->cargo_orders, context->scenario->location_manager);
+  const auto loc_groups =
+      cargo_orders_group_by_loc(context->scenario->cargo_order_manager->cargo_orders,
+                                context->scenario->location_manager.get());
   const auto order_generate_index = std::make_unique<GenerateIndex>();  // 订单索引生成器
 
   for (const auto& loc_group : loc_groups) {
     // step 2: 按label分组并拼装出可配送的order分组
     auto label_groups =
-        group_cargo_orders_by_label(loc_group, context->parameter->cargo_order_group_rule,
+        group_cargo_orders_by_label(loc_group, context->parameter->cargo_order_group_rule.get(),
                                     [context](const CargoOrderGroup& group) {
                                       return can_any_vehicle_deliver(group, context);
                                     });
     // step 3: 合并cargo order
     for (auto& label_group : label_groups) {
       orders.push_back(OrderFactory::creat_order(
-          label_group, order_generate_index->next(), context->parameter->plan_datetime_range,
-          context->scenario, &context->problem->tw_pattern_registry));
+          label_group, order_generate_index->next(), context->parameter->plan_datetime_range.get(),
+          context->scenario.get(), &context->problem->tw_pattern_registry));
     }
   }
 

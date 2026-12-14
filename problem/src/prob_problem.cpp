@@ -30,10 +30,10 @@ double Problem::total_obj_val(const Solution& sol) const {
 
 Problem::Problem(const Scenario* scenario, Parameter* parameter)
     : scenario(scenario), parameter(parameter) {
-  this->lu_policy = LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy);
+  this->lu_policy.reset(LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy));
   switch (this->parameter->pick_drop_pattern) {
     case PickDropPatternType::SPMD:
-      this->pd_pattern = new PatternSPMD();
+      this->pd_pattern = std::make_unique<PatternSPMD>();
       break;
     case PickDropPatternType::MPMD:
       throw std::invalid_argument("unsupported pick drop pattern!");
@@ -43,21 +43,14 @@ Problem::Problem(const Scenario* scenario, Parameter* parameter)
       break;
   }
 
-  this->load_context = new LoadContext(this->scenario, this->parameter);
+  this->load_context = std::make_unique<LoadContext>(this->scenario, this->parameter);
 
-  this->hc_manager = new HardConstraintManager(scenario, parameter);
-  this->sc_manager = new SoftConstraintManager(parameter);
-  this->cc_manager = new CostConstraintManager(scenario);
+  this->hc_manager = std::make_unique<HardConstraintManager>(scenario, parameter);
+  this->sc_manager = std::make_unique<SoftConstraintManager>(parameter);
+  this->cc_manager = std::make_unique<CostConstraintManager>(scenario);
 }
 
-Problem::~Problem() {
-  delete this->lu_policy;
-  delete this->pd_pattern;
-  delete this->load_context;
-  delete this->hc_manager;
-  delete this->sc_manager;
-  delete this->cc_manager;
-}
+Problem::~Problem() = default;
 
 void Problem::eval_load(Load* load) const {
   if (load->constr_profile == nullptr) {

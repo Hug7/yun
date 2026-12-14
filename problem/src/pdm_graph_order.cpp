@@ -76,8 +76,8 @@ OrderRelationshipGraph::UPtr build_order_relationship_graph(
     const VehicleResource::UPtr& vehicle_resource) {
   const size_t order_len = orders.size();
   auto relationship_graph = std::make_unique<OrderRelationshipGraph>(order_len);
-  const auto carrier_manager = context->scenario->carrier_manager;
-  const auto load_editor = context->load_editor;
+  const auto* carrier_manager = context->scenario->carrier_manager.get();
+  const auto* load_editor = context->load_editor.get();
 
   for (size_t u = 0; u < order_len; ++u) {
     const Order* from_order = orders[u];

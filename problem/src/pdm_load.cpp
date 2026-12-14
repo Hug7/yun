@@ -14,7 +14,7 @@
 // ====== implement of LoadContext ======
 LoadContext::LoadContext(const Scenario* scenario, const Parameter* parameter)
     : scenario(scenario),
-      plan_datetime_range(parameter->plan_datetime_range),
+      plan_datetime_range(parameter->plan_datetime_range.get()),
       cache(new Cache(parameter)) {}
 
 LoadContext::~LoadContext() {

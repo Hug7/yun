@@ -47,7 +47,7 @@ void collect_changed_nodes(const std::vector<Activity*>& inserted,
 // ====== implement of LoadEditor ======
 Load* LoadEditor::build(const std::vector<const Order*>& orders,
                         const VehicleResource& vehicle_resource) const {
-  Load* load = this->problem->pd_pattern->create_load(this->problem->load_context);
+  Load* load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
   for (const auto order : orders) {
     this->problem->pd_pattern->insert_last_delivery(load, order);
   }
@@ -85,7 +85,7 @@ Load* LoadEditor::build(const std::vector<const Order*>& orders,
 
 Load* LoadEditor::build(const std::vector<const Order*>& orders, const Vehicle* vehicle,
                         CacheStoreBuffer* store_buffer) const {
-  Load* load = this->problem->pd_pattern->create_load(this->problem->load_context);
+  Load* load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
   // 局部丢弃式写缓冲: 调用方传入非空时, 本 Load 的时间窗重算只落该缓冲、不污染共享冻结表
   load->store_buffer = store_buffer;
   for (const auto order : orders) {

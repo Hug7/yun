@@ -11,8 +11,8 @@
 #include "prob_problem.h"
 
 // ====== free functions ======
-Solution* deep_copy_solution(const Problem* problem, const Solution* input) {
-  const auto sol = new Solution();
+Solution::UPtr deep_copy_solution(const Problem* problem, const Solution* input) {
+  auto sol = std::make_unique<Solution>();
   sol->vehicle_resource = input->vehicle_resource->deep_copy();
   sol->loads.reserve(input->loads.size());
   for (const Load* load : input->loads) {
