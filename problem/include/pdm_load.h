@@ -42,6 +42,12 @@ class LoadContext {
 };
 
 /**
+ * @brief 订单收集模式
+ * @details Fast 只走首个提货节点, 顺序不可靠; Standard 按节点链顺序收集全部订单.
+ */
+enum class OrderFillMode { kFast, kStandard };
+
+/**
  * @brief load
  * @details a complete delivery plan for orders
  */
@@ -160,9 +166,10 @@ class Load {
 
   virtual LabelsetValueBitset* get_order_labelset_value_bitset() = 0;
 
-  virtual std::vector<const Order*> get_orders() = 0;
+  virtual std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) = 0;
 
-  virtual void fill_orders(std::vector<const Order*>& orders) = 0;
+  virtual void fill_orders(std::vector<const Order*>& orders,
+                           OrderFillMode mode = OrderFillMode::kStandard) = 0;
 
   virtual std::vector<Activity*> get_pick_activities() = 0;
 
@@ -232,9 +239,10 @@ class LoadSPMD : public Load {
 
   LabelsetValueBitset* get_order_labelset_value_bitset() override;
 
-  std::vector<const Order*> get_orders() override;
+  std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) override;
 
-  void fill_orders(std::vector<const Order*>& orders) override;
+  void fill_orders(std::vector<const Order*>& orders,
+                   OrderFillMode mode = OrderFillMode::kStandard) override;
 
   std::vector<Activity*> get_pick_activities() override;
 

@@ -14,6 +14,7 @@ class Load;
 class Order;
 class Problem;
 class Solution;
+class Vehicle;
 
 struct LoadPoolParam {
   std::size_t max_size{3000};
@@ -28,8 +29,8 @@ struct LoadPoolParam {
 };
 
 struct LoadPoolEntry {
-  Load* load{nullptr};
   std::vector<const Order*> orders;
+  const Vehicle* vehicle{nullptr};
   double obj_val{0.0};
   std::size_t usage_count{0};
   std::uint64_t born_epoch{0};
@@ -45,16 +46,21 @@ class LoadPool {
    */
   LoadPool(const Problem* problem, std::vector<const Order*> order_index,
            const LoadPoolParam& param = LoadPoolParam{});
-  ~LoadPool();
 
   LoadPool(const LoadPool&) = delete;
   LoadPool& operator=(const LoadPool&) = delete;
 
   /**
-   * @brief 把解中的每条车次深拷贝入池, 覆盖相同的只保留更便宜的一条
+   * @brief 把解中的每条车次入池, 记录订单列表、车辆与目标值快照; 覆盖相同的只保留更便宜的一条
    * @return 新增条目数
    */
   [[nodiscard]] std::size_t add_batch(const Solution* sol);
+
+  /**
+   * @brief 按条目的订单列表与车辆复现 Load
+   * @return 新的 Load, 所有权归调用方
+   */
+  [[nodiscard]] Load* build_load(const LoadPoolEntry& entry) const;
 
   /**
    * @brief 记录 SPP 选中的列; 越界下标忽略

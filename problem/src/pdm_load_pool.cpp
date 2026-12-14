@@ -12,7 +12,7 @@
 
 #include "pdm_load.h"
 #include "pdm_solution.h"
-#include "prob_problem.h"
+#include "prob_load_editor.h"
 
 namespace {
 
@@ -61,17 +61,15 @@ LoadPool::LoadPool(const Problem* problem, std::vector<const Order*> order_index
   }
 }
 
-LoadPool::~LoadPool() {
-  for (const auto& entry : entries_) {
-    delete entry.load;
-  }
-}
-
 std::size_t LoadPool::size() const { return this->entries_.size(); }
 
 const std::vector<LoadPoolEntry>& LoadPool::entries() const { return this->entries_; }
 
 const std::vector<const Order*>& LoadPool::order_index() const { return this->order_index_; }
+
+Load* LoadPool::build_load(const LoadPoolEntry& entry) const {
+  return LoadEditor{this->problem_}.build(entry.orders, entry.vehicle);
+}
 
 std::size_t LoadPool::add_batch(const Solution* sol) {
   ++this->epoch_;
@@ -111,25 +109,15 @@ bool LoadPool::add_entry(Load* load) {
       continue;
     }
     // 同覆盖: 只保留 obj_val 更低的一条
-    Load* copy = this->problem_->pd_pattern->deep_copy_load(load);
-    this->problem_->eval_load(copy);
-    if (copy->get_obj_val() < this->entries_[index].obj_val - this->param_.eps) {
-      delete this->entries_[index].load;
-      this->entries_[index].load = copy;
-      this->entries_[index].obj_val = copy->get_obj_val();
+    if (load->get_obj_val() < this->entries_[index].obj_val - this->param_.eps) {
       this->entries_[index].orders = orders;
-    } else {
-      delete copy;
+      this->entries_[index].vehicle = load->vehicle;
+      this->entries_[index].obj_val = load->get_obj_val();
     }
     return false;
   }
-  Load* copy = this->problem_->pd_pattern->deep_copy_load(load);
-  this->problem_->eval_load(copy);
-  if (copy->is_infeasible()) {
-    delete copy;
-    return false;
-  }
-  this->entries_.push_back(LoadPoolEntry{copy, orders, copy->get_obj_val(), 0, this->epoch_, 0});
+  this->entries_.push_back(
+      LoadPoolEntry{orders, load->vehicle, load->get_obj_val(), 0, this->epoch_, 0});
   bucket.push_back(this->entries_.size() - 1);
   return true;
 }
@@ -261,22 +249,13 @@ void LoadPool::prune() {
     }
     kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(worst));
   }
-  // 4. 重建条目与哈希索引, 删除被淘汰条目的 load
-  std::vector<bool> keep_flag(this->entries_.size(), false);
-  for (const std::size_t index : kept) {
-    keep_flag[index] = true;
-  }
+  // 4. 重建条目与哈希索引
   std::vector<LoadPoolEntry> next;
   next.reserve(kept.size());
   std::unordered_map<std::size_t, std::vector<std::size_t>> next_hash;
   for (const std::size_t index : kept) {
     next.push_back(std::move(this->entries_[index]));
     next_hash[hash_indices(coverage_indices(next.back().orders))].push_back(next.size() - 1);
-  }
-  for (std::size_t index = 0; index < this->entries_.size(); ++index) {
-    if (!keep_flag[index]) {
-      delete this->entries_[index].load;
-    }
   }
   this->entries_ = std::move(next);
   this->hash_index_ = std::move(next_hash);

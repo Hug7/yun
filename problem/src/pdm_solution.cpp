@@ -48,7 +48,9 @@ double Solution::total_penalty() const {
   return total_penalty;
 }
 
-void Solution::add_load(Load* load) { this->add_load(load, load->get_orders()); }
+void Solution::add_load(Load* load) {
+  this->add_load(load, load->get_orders(OrderFillMode::kFast));
+}
 
 void Solution::add_load(Load* load, const std::vector<const Order*>& orders) {
   // todo 临时校验
@@ -83,7 +85,7 @@ void Solution::remove_load_by_ind(const int load_ind) {
   // order_indices为空则代表移除整个车次
   const auto cur_load = this->loads[load_ind];
   // 将 cur_load 放到未指派的订单池中
-  this->add_unassigned_orders(cur_load->get_orders());
+  this->add_unassigned_orders(cur_load->get_orders(OrderFillMode::kFast));
   // 释放 cur_load 占用的车辆资源
   this->vehicle_resource->release(cur_load->vehicle);
   // 释放 cur_load

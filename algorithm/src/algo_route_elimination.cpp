@@ -181,7 +181,8 @@ using Clock = std::chrono::steady_clock;
   std::sort(unassigned_orders.begin(), unassigned_orders.end(),
             [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
   // 车次的订单先进未指派表(remove_load_by_ind 的行为), 再移入本地弹入池(LIFO)
-  const std::vector<const Order*> route_orders = cand->loads[route_ind]->get_orders();
+  const std::vector<const Order*> route_orders =
+      cand->loads[route_ind]->get_orders(OrderFillMode::kFast);
   std::vector<const Order*> pool;
   pool.reserve(unassigned_orders.size() + route_orders.size());
   for (auto it = unassigned_orders.rbegin(); it != unassigned_orders.rend(); ++it) {
@@ -198,7 +199,7 @@ using Clock = std::chrono::steady_clock;
   // GLS 惩罚按本次删除尝试重置为初值 1; 只统计本尝试内走弹出路径插入成功的客户
   std::unordered_map<const Order*, int> penalty;
   for (const auto& load : cand->loads) {
-    for (const Order* order : load->get_orders()) {
+    for (const Order* order : load->get_orders(OrderFillMode::kFast)) {
       penalty.emplace(order, 1);
     }
   }
@@ -431,7 +432,8 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
         continue;
       }
       // 只抽 parent 副本上尚未抽出的客户, 同一车次副本内不重复
-      const std::vector<const Order*> residents = parent.load->get_orders();
+      const std::vector<const Order*> residents =
+          parent.load->get_orders(OrderFillMode::kFast);
       for (const Order* resident : residents) {
         if (std::find(parent.ejected_orders.begin(), parent.ejected_orders.end(), resident) !=
             parent.ejected_orders.end()) {

@@ -83,8 +83,8 @@ class FakeLoad : public Load {
   LabelsetValueBitset* get_order_labelset_value_bitset() override {
     return this->order_bitset_.get();
   }
-  std::vector<const Order*> get_orders() override { return {}; }
-  void fill_orders(std::vector<const Order*>& orders) override { orders.clear(); }
+  std::vector<const Order*> get_orders(OrderFillMode) override { return {}; }
+  void fill_orders(std::vector<const Order*>& orders, OrderFillMode) override { orders.clear(); }
   std::vector<Activity*> get_pick_activities() override { return {}; }
   int get_order_count() const override { return 0; }
   int get_activity_count() const override { return 0; }

@@ -32,20 +32,31 @@ LabelsetValueBitset* LoadSPMD::get_order_labelset_value_bitset() {
   return this->get_order_labelset_value_bitset_sp();
 }
 
-std::vector<const Order*> LoadSPMD::get_orders() {
+std::vector<const Order*> LoadSPMD::get_orders(const OrderFillMode mode) {
   std::vector<const Order*> res;
-  this->fill_orders(res);
+  this->fill_orders(res, mode);
   return res;
 }
 
-void LoadSPMD::fill_orders(std::vector<const Order*>& orders) {
-  if (this->first_node->next->activity_type != ActivityType::PICK) {
+void LoadSPMD::fill_orders(std::vector<const Order*>& orders, const OrderFillMode mode) {
+  if (mode == OrderFillMode::kFast) {
+    if (this->first_node->next->activity_type != ActivityType::PICK) {
+      return;
+    }
+    auto tail_activity = this->first_node->next->last;
+    while (tail_activity != nullptr) {
+      orders.push_back(tail_activity->order);
+      tail_activity = tail_activity->prev;
+    }
     return;
   }
-  auto tail_activity = this->first_node->next->last;
-  while (tail_activity != nullptr) {
-    orders.push_back(tail_activity->order);
-    tail_activity = tail_activity->prev;
+  for (Node* node = this->first_node->next.get(); node != nullptr; node = node->next.get()) {
+    if (!node->is_drop()) {
+      continue;
+    }
+    for (Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
+      orders.push_back(activity->order);
+    }
   }
 }
 

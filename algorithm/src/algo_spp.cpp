@@ -39,7 +39,10 @@ using Clock = std::chrono::steady_clock;
 
 /** @brief 一列车次在 MIP 中的列: 覆盖的订单行与固定目标值 */
 struct SppColumn {
-  Load* load = nullptr;
+  /** @brief 池列: 用其订单列表与车辆复现 Load; 当前解列为 nullptr */
+  const LoadPoolEntry* entry = nullptr;
+  /** @brief 当前解列: 借用; 池列为 nullptr */
+  const Load* load = nullptr;
   std::vector<HighsInt> rows;
   double obj = 0.0;
 };
@@ -157,27 +160,35 @@ struct SppSolveOutcome {
   }
 
   // 一列只有在订单全部落在规划范围内时才可用, 越界的池列直接丢弃
-  const auto append_column = [&](Load* load) {
-    std::vector<HighsInt> rows;
-    rows.reserve(load->get_orders().size());
-    for (const Order* order : load->get_orders()) {
+  const auto rows_of = [&](const std::vector<const Order*>& orders, std::vector<HighsInt>& rows) {
+    rows.clear();
+    rows.reserve(orders.size());
+    for (const Order* order : orders) {
       const auto it = row_of.find(order->ind);
       if (it == row_of.end()) {
         return false;
       }
       rows.push_back(it->second);
     }
-    const double obj = load->get_obj_val();
-    input.columns.push_back(SppColumn{load, std::move(rows), obj});
     return true;
   };
   for (const auto& entry : pool.entries()) {
-    (void)append_column(entry.load);
+    std::vector<HighsInt> rows;
+    if (!rows_of(entry.orders, rows)) {
+      continue;
+    }
+    input.columns.push_back(
+        SppColumn{.entry = &entry, .load = nullptr, .rows = std::move(rows), .obj = entry.obj_val});
   }
   input.pool_columns = input.columns.size();
   // 当前解车次排在池列之后: 模型至少能复现当前解, 池列也能与之互相替换
   for (Load* load : current.loads) {
-    (void)append_column(load);
+    std::vector<HighsInt> rows;
+    if (!rows_of(load->get_orders(OrderFillMode::kFast), rows)) {
+      continue;
+    }
+    input.columns.push_back(SppColumn{
+        .entry = nullptr, .load = load, .rows = std::move(rows), .obj = load->get_obj_val()});
   }
   input.has_unassigned = !current.unassigned_orders.empty();
   return true;
@@ -336,8 +347,8 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
 }
 
 // 按选中列构造候选解; 构造失败时返回 nullptr 并写 error
-[[nodiscard]] Solution::UPtr build_candidate(const Problem* problem, const Solution& current,
-                                             const SppInput& input,
+[[nodiscard]] Solution::UPtr build_candidate(const Problem* problem, const LoadPool& pool,
+                                             const Solution& current, const SppInput& input,
                                              const std::vector<std::size_t>& selected,
                                              std::string& error) {
   // 以当前解为模板, 保留其车辆资源与订单视图; 先释放全部车次, 再按选中列重建
@@ -346,15 +357,19 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
     candidate->remove_load_by_ind(i);
   }
   for (const std::size_t col : selected) {
-    Load* load = input.columns[col].load;
+    const SppColumn& column = input.columns[col];
+    const Vehicle* vehicle = column.entry != nullptr ? column.entry->vehicle : column.load->vehicle;
     // 各列来自不同解, 可能争用同一辆车; 不可行就放弃, 不写回不可行解
-    if (!candidate->vehicle_resource->has_available(load->vehicle)) {
+    if (!candidate->vehicle_resource->has_available(vehicle)) {
       error = "selected columns exceed vehicle availability";
       return nullptr;
     }
-    Load* copy = problem->pd_pattern->deep_copy_load(load);
-    problem->eval_load(copy);
-    if (copy->is_infeasible()) {
+    Load* copy = column.entry != nullptr ? pool.build_load(*column.entry)
+                                         : problem->pd_pattern->deep_copy_load(column.load);
+    if (copy != nullptr) {
+      problem->eval_load(copy);
+    }
+    if (copy == nullptr || copy->is_infeasible()) {
       delete copy;
       error = "selected column became infeasible";
       return nullptr;
@@ -432,7 +447,7 @@ Solution::UPtr run_spp(const Problem* problem, LoadPool& pool, const Solution& c
   pool.mark_selected(pool_selected);
 
   std::string error;
-  auto candidate = build_candidate(problem, current, input, outcome.selected, error);
+  auto candidate = build_candidate(problem, pool, current, input, outcome.selected, error);
   if (candidate == nullptr) {
     result.message = std::move(error);
     return finish(nullptr);
