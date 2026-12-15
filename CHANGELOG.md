@@ -22,6 +22,7 @@
 
 ### Changed
 
+- ASan 构建矩阵移除 macOS arm64。GitHub Actions 的 macOS 资源有限，因此 ASan 只保留 Linux x86_64 和 arm64 两个构建。
 - 场景、问题、算法、求解器各层对象及其管理器的所有权由裸指针与手动释放改用 `std::unique_ptr`，
   覆盖 Scenario 对象与读取器、站点、CargoOrder、Vehicle/VehicleModel/Carrier、Dimension、
   Label/LabelValue、DistMatrixCode/DistMatrix、问题模型与工作空间、Order 与 Order 工作空间、

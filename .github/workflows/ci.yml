@@ -231,16 +231,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macOS arm64
-            slug: macos-arm64
-            os: macos-15
-            cc: clang
-            cxx: clang++
-            generator: ""
-            arch: arm64
-            python_arch: x64
-            toolchain: apple
-            experimental: false
           - name: Linux x86_64 GCC 14
             slug: linux-x64-gcc-14
             os: ubuntu-24.04
