@@ -40,29 +40,33 @@ namespace {
 class HcTimeWindowEvalTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    this->scenario = new Scenario{};
-    this->dim_manager = new DimensionManager();
-    this->label_manager = new LabelManager();
-    this->location_manager =
-        new LocationManager(this->label_manager->location_labelset.get(), this->dim_manager);
-    this->vehicle_model_manager = new VehicleModelManager(
+    this->scenario_owner = std::make_unique<Scenario>();
+    this->scenario = this->scenario_owner.get();
+    this->scenario->dim_manager = std::make_unique<DimensionManager>();
+    this->dim_manager = this->scenario->dim_manager.get();
+    this->scenario->label_manager = std::make_unique<LabelManager>();
+    this->label_manager = this->scenario->label_manager.get();
+    this->scenario->location_manager = std::make_unique<LocationManager>(
+        this->label_manager->location_labelset.get(), this->dim_manager);
+    this->location_manager = this->scenario->location_manager.get();
+    this->scenario->vehicle_model_manager = std::make_unique<VehicleModelManager>(
         this->dim_manager, this->label_manager->vehicle_model_labelset.get());
-    this->carrier_manager = new CarrierManager(this->label_manager->carrier_labelset.get());
-    this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset.get(), this->dim_manager);
-    this->scenario->dim_manager.reset(this->dim_manager);
-    this->scenario->label_manager.reset(this->label_manager);
-    this->scenario->location_manager.reset(this->location_manager);
-    this->scenario->vehicle_model_manager.reset(this->vehicle_model_manager);
-    this->scenario->carrier_manager.reset(this->carrier_manager);
-    this->scenario->cargo_order_manager.reset(this->cargo_order_manager);
+    this->vehicle_model_manager = this->scenario->vehicle_model_manager.get();
+    this->scenario->carrier_manager =
+        std::make_unique<CarrierManager>(this->label_manager->carrier_labelset.get());
+    this->carrier_manager = this->scenario->carrier_manager.get();
+    this->scenario->cargo_order_manager = std::make_unique<CargoOrderManager>(
+        this->label_manager->order_labelset.get(), this->dim_manager);
+    this->cargo_order_manager = this->scenario->cargo_order_manager.get();
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     auto logger = std::make_shared<spdlog::logger>("hc_time_window_eval_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
-    this->parameter = new Parameter(logger);
+    this->parameter_owner = std::make_unique<Parameter>(logger);
+    this->parameter = this->parameter_owner.get();
     this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-    this->context = new LoadContext(this->scenario, this->parameter);
+    this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
+    this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
   }
 
@@ -85,14 +89,16 @@ class HcTimeWindowEvalTest : public ::testing::Test {
   }
 
   // 全部站点对之间取同一耗时, 便于构造"行驶时间吃掉窗口"的用例
-  static DistMatrix* MakeDistMatrix(std::int64_t travel_time) {
-    auto* dist_matrix = new DistMatrix(0, DIST_MATRIX_LEN);
+  DistMatrix* MakeDistMatrix(std::int64_t travel_time) {
+    auto dist_matrix = std::make_unique<DistMatrix>(0, DIST_MATRIX_LEN);
     for (int orig_ind = 0; orig_ind < DIST_MATRIX_LEN; ++orig_ind) {
       for (int dest_ind = 0; dest_ind < DIST_MATRIX_LEN; ++dest_ind) {
         dist_matrix->set_dist_time(orig_ind, dest_ind, 0, travel_time);
       }
     }
-    return dist_matrix;
+    DistMatrix* dist_matrix_ptr = dist_matrix.get();
+    this->dist_matrices_.push_back(std::move(dist_matrix));
+    return dist_matrix_ptr;
   }
 
   Location* MakeLocation(const std::string& code) {
@@ -157,6 +163,9 @@ class HcTimeWindowEvalTest : public ::testing::Test {
     return snapshot;
   }
 
+  std::unique_ptr<Scenario> scenario_owner;
+  std::unique_ptr<Parameter> parameter_owner;
+  std::unique_ptr<LoadContext> context_owner;
   Scenario* scenario{nullptr};
   DimensionManager* dim_manager{nullptr};
   LabelManager* label_manager{nullptr};
@@ -171,6 +180,7 @@ class HcTimeWindowEvalTest : public ::testing::Test {
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
   Load::VecUPtr loads_;
+  std::vector<std::unique_ptr<DistMatrix>> dist_matrices_;
   VehicleModel::VecUPtr vehicle_models_;
 };
 

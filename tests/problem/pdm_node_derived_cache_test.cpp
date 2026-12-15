@@ -37,26 +37,30 @@ namespace {
 class NodeDerivedCacheTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    this->scenario = new Scenario{};
-    this->dim_manager = new DimensionManager();
-    this->label_manager = new LabelManager();
-    this->location_manager =
-        new LocationManager(this->label_manager->location_labelset.get(), this->dim_manager);
-    this->carrier_manager = new CarrierManager(this->label_manager->carrier_labelset.get());
-    this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset.get(), this->dim_manager);
-    this->scenario->dim_manager.reset(this->dim_manager);
-    this->scenario->label_manager.reset(this->label_manager);
-    this->scenario->location_manager.reset(this->location_manager);
-    this->scenario->carrier_manager.reset(this->carrier_manager);
-    this->scenario->cargo_order_manager.reset(this->cargo_order_manager);
+    this->scenario_owner = std::make_unique<Scenario>();
+    this->scenario = this->scenario_owner.get();
+    this->scenario->dim_manager = std::make_unique<DimensionManager>();
+    this->dim_manager = this->scenario->dim_manager.get();
+    this->scenario->label_manager = std::make_unique<LabelManager>();
+    this->label_manager = this->scenario->label_manager.get();
+    this->scenario->location_manager = std::make_unique<LocationManager>(
+        this->label_manager->location_labelset.get(), this->dim_manager);
+    this->location_manager = this->scenario->location_manager.get();
+    this->scenario->carrier_manager =
+        std::make_unique<CarrierManager>(this->label_manager->carrier_labelset.get());
+    this->carrier_manager = this->scenario->carrier_manager.get();
+    this->scenario->cargo_order_manager = std::make_unique<CargoOrderManager>(
+        this->label_manager->order_labelset.get(), this->dim_manager);
+    this->cargo_order_manager = this->scenario->cargo_order_manager.get();
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     auto logger = std::make_shared<spdlog::logger>("node_derived_cache_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
-    this->parameter = new Parameter(logger);
+    this->parameter_owner = std::make_unique<Parameter>(logger);
+    this->parameter = this->parameter_owner.get();
     this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-    this->context = new LoadContext(this->scenario, this->parameter);
+    this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
+    this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
   }
 
@@ -101,6 +105,9 @@ class NodeDerivedCacheTest : public ::testing::Test {
     return node;
   }
 
+  std::unique_ptr<Scenario> scenario_owner;
+  std::unique_ptr<Parameter> parameter_owner;
+  std::unique_ptr<LoadContext> context_owner;
   Scenario* scenario{nullptr};
   DimensionManager* dim_manager{nullptr};
   LabelManager* label_manager{nullptr};

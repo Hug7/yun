@@ -36,27 +36,33 @@
 namespace {
 
 // Both Load constructors dereference their argument (pdm_load.cpp:27 / :39), so the
-// fake needs a real, minimally-initialized LoadContext. The Scenario owns all managers
-// through unique_ptr members, so zero-init with `new Scenario{}` and set exactly the
-// managers LoadContext and LoadRouteProfile read: dim_manager, label_manager,
+// fake needs a real, minimally-initialized LoadContext. Set exactly the managers
+// LoadContext and LoadRouteProfile read: dim_manager, label_manager,
 // location_manager, carrier_manager.
-LoadContext* MakeContext() {
-  auto* scenario = new Scenario{};
-  auto* dim_manager = new DimensionManager();
-  auto* label_manager = new LabelManager();
-  auto* location_manager = new LocationManager(label_manager->location_labelset.get(), dim_manager);
-  auto* carrier_manager = new CarrierManager(label_manager->carrier_labelset.get());
-  scenario->dim_manager.reset(dim_manager);
-  scenario->label_manager.reset(label_manager);
-  scenario->location_manager.reset(location_manager);
-  scenario->carrier_manager.reset(carrier_manager);
+struct FakeLoadContext {
+  std::unique_ptr<Scenario> scenario;
+  std::unique_ptr<Parameter> parameter;
+  std::unique_ptr<LoadContext> context;
+};
+
+FakeLoadContext MakeContext() {
+  FakeLoadContext context;
+  context.scenario = std::make_unique<Scenario>();
+  context.scenario->dim_manager = std::make_unique<DimensionManager>();
+  context.scenario->label_manager = std::make_unique<LabelManager>();
+  context.scenario->location_manager =
+      std::make_unique<LocationManager>(context.scenario->label_manager->location_labelset.get(),
+                                        context.scenario->dim_manager.get());
+  context.scenario->carrier_manager =
+      std::make_unique<CarrierManager>(context.scenario->label_manager->carrier_labelset.get());
   // Build an unregistered logger directly: spdlog::null_logger_mt() would register
   // a named logger and throw on the second MakeContext() call in this test suite.
   auto logger =
       std::make_shared<spdlog::logger>("test", std::make_shared<spdlog::sinks::null_sink_mt>());
-  auto* parameter = new Parameter(logger);
-  parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-  return new LoadContext(scenario, parameter);
+  context.parameter = std::make_unique<Parameter>(logger);
+  context.parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
+  context.context = std::make_unique<LoadContext>(context.scenario.get(), context.parameter.get());
+  return context;
 }
 
 // Minimal Load stand-in: eval only uses the label value bitset accessors.
@@ -65,10 +71,8 @@ class FakeLoad : public Load {
   explicit FakeLoad(LabelsetValueBitset::UPtr order_bitset,
                     LabelsetValueBitset::UPtr pick_bitset = nullptr,
                     LabelsetValueBitset::UPtr drop_bitset = nullptr)
-      : Load(MakeContext()),
-        order_bitset_(std::move(order_bitset)),
-        pick_bitset_(std::move(pick_bitset)),
-        drop_bitset_(std::move(drop_bitset)) {}
+      : FakeLoad(MakeContext(), std::move(order_bitset), std::move(pick_bitset),
+                 std::move(drop_bitset)) {}
 
   const std::vector<std::int64_t>& get_peak_load_dims() const override { return dims_; }
   const std::vector<std::int64_t>& get_total_load_dims() const override { return dims_; }
@@ -90,6 +94,15 @@ class FakeLoad : public Load {
   int get_activity_count() const override { return 0; }
 
  private:
+  FakeLoad(FakeLoadContext context, LabelsetValueBitset::UPtr order_bitset,
+           LabelsetValueBitset::UPtr pick_bitset, LabelsetValueBitset::UPtr drop_bitset)
+      : Load(context.context.get()),
+        context_(std::move(context)),
+        order_bitset_(std::move(order_bitset)),
+        pick_bitset_(std::move(pick_bitset)),
+        drop_bitset_(std::move(drop_bitset)) {}
+
+  FakeLoadContext context_;
   std::vector<std::int64_t> dims_;
   LabelsetValueBitset::UPtr order_bitset_;
   LabelsetValueBitset::UPtr pick_bitset_;
