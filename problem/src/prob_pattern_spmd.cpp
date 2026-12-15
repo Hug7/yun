@@ -161,9 +161,13 @@ std::vector<std::int64_t> PatternSPMD::estimate_insert_delta_dists(
   return delta_dists;
 }
 
-LoadSPMD* PatternSPMD::create_load(LoadContext* context) const { return new LoadSPMD(context); }
+Load::UPtr PatternSPMD::create_load(LoadContext* context) const {
+  return std::make_unique<LoadSPMD>(context);
+}
 
-LoadSPMD* PatternSPMD::deep_copy_load(const Load* other) const { return new LoadSPMD(other); }
+Load::UPtr PatternSPMD::deep_copy_load(const Load* other) const {
+  return std::make_unique<LoadSPMD>(other);
+}
 
 bool PatternSPMD::insert_last_delivery(Load* load, const Order* order) const {
   // 重置route profile

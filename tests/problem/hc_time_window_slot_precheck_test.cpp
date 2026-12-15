@@ -125,11 +125,12 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
 
   // 订单全部提货于同一站点: SPMD 下提货侧合并为一个 node
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders) {
-    auto* load = this->pattern.create_load(this->context);
+    auto load = this->pattern.create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load, order);
+      this->pattern.insert_last_delivery(load.get(), order);
     }
-    return load;
+    this->loads_.push_back(std::move(load));
+    return static_cast<LoadSPMD*>(this->loads_.back().get());
   }
 
   Scenario* scenario{nullptr};
@@ -145,6 +146,7 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
+  Load::VecUPtr loads_;
   VehicleModel::VecUPtr vehicle_models_;
 };
 
@@ -171,7 +173,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotBeforePreviousWindow) {
   const std::vector<const Node*> compatible = {nodes[4]};
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = compatible}),
             HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotAfterNextWindow) {
@@ -191,7 +192,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotAfterNextWindow) {
   const HcTimeWindow time_window({});
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesMergedNodeWithEmptyIntersection) {
@@ -209,7 +209,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesMergedNodeWithEmptyIntersection) {
   const HcTimeWindow time_window({});
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, ManagerGatesSlotPrecheckByFlag) {
@@ -232,7 +231,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, ManagerGatesSlotPrecheckByFlag) {
   EXPECT_EQ(manager.precheck_slot(load, changed), HcPrecheckVerdict::kInfeasible);
   // 没有受影响节点时不推断
   EXPECT_EQ(manager.precheck_slot(load, std::vector<const Node*>{}), HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotWhenTravelTimeEatsWindow) {
@@ -255,7 +253,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotWhenTravelTimeEatsWindow) {
   // 只看窗口时 100 ≤ 400 ≤ 2100 可以依次服务; 加上前驱到本节点 1000 的行驶时间后赶不上
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, ManagerTakesMatricesFromScenarioNotFromLoadVehicle) {
@@ -281,7 +278,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, ManagerTakesMatricesFromScenarioNotFromLoad
   // 换不换 load 的车型都不影响结论
   load->vehicle = this->MakeVehicle(vehicle_model);
   EXPECT_EQ(manager.precheck_slot(load, changed), HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesBySmallestTravelTimeAcrossMatrices) {
@@ -307,7 +303,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesBySmallestTravelTimeAcrossMatrices) {
   const HcTimeWindow mixed_time_window({MakeDistMatrix(1000), MakeDistMatrix(100)});
   EXPECT_EQ(mixed_time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 }  // namespace

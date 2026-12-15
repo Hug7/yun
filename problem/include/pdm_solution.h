@@ -34,7 +34,7 @@ class Solution {
   /**
    * @brief 车次集合
    */
-  std::vector<Load*> loads;
+  Load::VecUPtr loads;
 
   Solution() = default;
 
@@ -44,11 +44,11 @@ class Solution {
 
   [[nodiscard]] double total_penalty() const;
 
-  void add_load(Load* load);
+  void add_load(Load::UPtr load);
 
-  void add_load(Load* load, const std::vector<const Order*>& orders);
+  void add_load(Load::UPtr load, const std::vector<const Order*>& orders);
 
-  void update_load(int load_ind, Load* load);
+  void update_load(int load_ind, Load::UPtr load);
 
   void remove_load_by_ind(int load_ind);
 

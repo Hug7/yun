@@ -318,15 +318,14 @@ inline std::unique_ptr<Solution> AlnsRepairFixture::make_solution() const {
   for (int i = 0; i < kAssignedOrderCount; ++i) {
     const Order* order = this->orders_[i].get();
     const std::vector<const Order*> orders{order};
-    Load* load = this->load_editor_->build(orders, *solution->vehicle_resource);
+    auto load = this->load_editor_->build(orders, *solution->vehicle_resource);
     if (load == nullptr) {
       throw std::runtime_error("AlnsRepairFixture: initial load build returned nullptr");
     }
     if (load->is_infeasible()) {
-      delete load;
       throw std::runtime_error("AlnsRepairFixture: initial load build is infeasible");
     }
-    solution->add_load(load, orders);
+    solution->add_load(std::move(load), orders);
   }
 
   // 3 个未指派订单 -> 3 个 segment

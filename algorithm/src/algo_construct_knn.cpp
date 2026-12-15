@@ -70,16 +70,14 @@ void select_order_construct_load(std::unordered_set<int>& candidate_load_indices
     // 判断seed order是否可以构造load
     const auto seed_order = sol->unassigned_orders[seed_order_ind];
     auto cur_orders = std::vector<const Order*>{seed_order};
-    Load* load = load_editor->build(cur_orders, *sol->vehicle_resource);
-    if (load->is_infeasible()) {
-      delete load;
-    } else {
+    Load::UPtr load = load_editor->build(cur_orders, *sol->vehicle_resource);
+    if (!load->is_infeasible()) {
       // 从 unassigned_order_indices 移除
       unassigned_order_indices.erase(seed_order_ind);
       sol->remove_unassigned_order_by_key(seed_order_ind);  // 移除未指派订单
       // 归档load
       candidate_load_indices.insert(static_cast<int>(sol->loads.size()));
-      sol->add_load(load, cur_orders);
+      sol->add_load(std::move(load), cur_orders);
       return;
     }
   }
@@ -124,7 +122,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
     std::vector<int> archived_load_indices;
     KnnCandidatePicker candidate_picker;
     for (const int& candidate_load_ind : candidate_load_indices) {
-      const auto cur_load = sol->loads[candidate_load_ind];
+      const auto* cur_load = sol->loads[candidate_load_ind].get();
       bool cur_load_can_insert = false;
       for (const int& unassigned_order_ind : unassigned_order_indices) {
         const auto& cur_order = sol->unassigned_orders[unassigned_order_ind];
@@ -138,10 +136,11 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
             // 尝试能否将 cur_order 插入到 cur_load 的最后
             const auto tmp_load = problem->pd_pattern->deep_copy_load(cur_load);
             // 插入到最后-并且快速判断能否插入
-            if (problem->pd_pattern->insert_last_delivery(tmp_load, cur_order)) {
-              problem->eval_load(tmp_load);
+            if (problem->pd_pattern->insert_last_delivery(tmp_load.get(), cur_order)) {
+              problem->eval_load(tmp_load.get());
               // 找到合适的车
-              context->load_editor->select_current_best_vehicle(tmp_load, *sol->vehicle_resource);
+              context->load_editor->select_current_best_vehicle(tmp_load.get(),
+                                                                *sol->vehicle_resource);
               if (tmp_load->is_feasible()) {
                 cur_load_can_insert = true;
                 candidate_picker.offer({.rank = cur_rank,
@@ -149,8 +148,6 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
                                         .load_ind = candidate_load_ind});
               }
             }
-            // release tmp_load
-            delete tmp_load;
           }
         }
       }
@@ -172,7 +169,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
       unassigned_order_indices.erase(best_order_ind);
       sol->remove_unassigned_order_by_key(best_order_ind);
       // 选择最优车辆
-      auto cur_load = sol->loads[candidate_picker.best().load_ind];
+      Load* cur_load = sol->loads[candidate_picker.best().load_ind].get();
       problem->pd_pattern->insert_last_delivery(cur_load, cur_order);
       problem->eval_load(cur_load);
       sol->release_vehicle_resource(cur_load);

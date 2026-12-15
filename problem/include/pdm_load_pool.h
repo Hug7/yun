@@ -7,8 +7,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <unordered_map>
 #include <vector>
+
+#include "pdm_load.h"
 
 class Load;
 class Order;
@@ -60,7 +63,7 @@ class LoadPool {
    * @brief 按条目的订单列表与车辆复现 Load
    * @return 新的 Load, 所有权归调用方
    */
-  [[nodiscard]] Load* build_load(const LoadPoolEntry& entry) const;
+  [[nodiscard]] Load::UPtr build_load(const LoadPoolEntry& entry) const;
 
   /**
    * @brief 记录 SPP 选中的列; 越界下标忽略

@@ -25,7 +25,8 @@ DistanceTable::DistanceTable(std::vector<RouteSnapshot> routes) : routes_(std::m
 DistanceTable DistanceTable::from_solution(const Solution& sol) {
   std::vector<RouteSnapshot> routes;
   routes.reserve(sol.loads.size());
-  for (const Load* load : sol.loads) {
+  for (const auto& load_ptr : sol.loads) {
+    const Load* load = load_ptr.get();
     RouteSnapshot route;
     if (load != nullptr && load->vehicle != nullptr) {
       route.dist_matrix = load->vehicle->get_dist_matrix();

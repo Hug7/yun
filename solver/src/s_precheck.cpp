@@ -44,8 +44,7 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
           InfeasibleReasonCollection::VEHICLE_RESOURCE, vehicle);
       continue;
     }
-    std::unique_ptr<Load> cur_load(
-        this->context->load_editor->build(orders, vehicle, &precheck_tw_buffer));
+    auto cur_load = this->context->load_editor->build(orders, vehicle, &precheck_tw_buffer);
     // check feasibility
     if (cur_load->constr_profile->is_infeasible()) {
       const auto& cur_constr_profile = cur_load->constr_profile;

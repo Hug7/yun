@@ -16,7 +16,7 @@ TEST(SolutionTotalObjValTest, UsesUnassignedOrderPenalty) {
   std::unique_ptr<Solution> solution(fixture.make_solution());
   ASSERT_EQ(solution->unassigned_orders.size(), 3U);
   double load_obj_val = 0.0;
-  for (const Load* load : solution->loads) {
+  for (const auto& load : solution->loads) {
     load_obj_val += load->get_obj_val();
   }
 

@@ -182,13 +182,13 @@ struct SppSolveOutcome {
   }
   input.pool_columns = input.columns.size();
   // 当前解车次排在池列之后: 模型至少能复现当前解, 池列也能与之互相替换
-  for (Load* load : current.loads) {
+  for (const auto& load : current.loads) {
     std::vector<HighsInt> rows;
     if (!rows_of(load->get_orders(OrderFillMode::kFast), rows)) {
       continue;
     }
     input.columns.push_back(SppColumn{
-        .entry = nullptr, .load = load, .rows = std::move(rows), .obj = load->get_obj_val()});
+        .entry = nullptr, .load = load.get(), .rows = std::move(rows), .obj = load->get_obj_val()});
   }
   input.has_unassigned = !current.unassigned_orders.empty();
   return true;
@@ -364,17 +364,16 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
       error = "selected columns exceed vehicle availability";
       return nullptr;
     }
-    Load* copy = column.entry != nullptr ? pool.build_load(*column.entry)
-                                         : problem->pd_pattern->deep_copy_load(column.load);
+    Load::UPtr copy = column.entry != nullptr ? pool.build_load(*column.entry)
+                                              : problem->pd_pattern->deep_copy_load(column.load);
     if (copy != nullptr) {
-      problem->eval_load(copy);
+      problem->eval_load(copy.get());
     }
     if (copy == nullptr || copy->is_infeasible()) {
-      delete copy;
       error = "selected column became infeasible";
       return nullptr;
     }
-    candidate->add_load(copy);
+    candidate->add_load(std::move(copy));
   }
   return candidate;
 }

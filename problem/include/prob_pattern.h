@@ -48,9 +48,9 @@ class PickDropPattern {
 
   virtual Node* find_load_last_drop_node(Load* load) const;
 
-  virtual Load* create_load(LoadContext* context) const = 0;
+  virtual Load::UPtr create_load(LoadContext* context) const = 0;
 
-  virtual Load* deep_copy_load(const Load* other) const = 0;
+  virtual Load::UPtr deep_copy_load(const Load* other) const = 0;
 
   virtual bool insert_last_delivery(Load* load, const Order* order) const = 0;
 
@@ -96,9 +96,9 @@ class PatternSPMD : public PickDropPattern {
 
   Node* find_load_last_drop_node(Load* load) const override;
 
-  LoadSPMD* create_load(LoadContext* context) const override;
+  Load::UPtr create_load(LoadContext* context) const override;
 
-  LoadSPMD* deep_copy_load(const Load* other) const override;
+  Load::UPtr deep_copy_load(const Load* other) const override;
 
   bool insert_last_delivery(Load* load, const Order* order) const override;
 

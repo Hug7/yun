@@ -26,7 +26,7 @@ std::vector<const Order*> make_order_index(const AlnsRepairFixture& fixture) {
 }
 
 void fill_order_view(Solution& sol) {
-  for (Load* load : sol.loads) {
+  for (const auto& load : sol.loads) {
     for (const Order* order : load->get_orders()) {
       sol.orders_view.emplace(order->ind, order);
     }
@@ -36,11 +36,10 @@ void fill_order_view(Solution& sol) {
   }
 }
 
-Load* build_load_on(AlnsRepairFixture& fixture, const Vehicle* vehicle,
-                    const std::vector<const Order*>& orders) {
-  Load* load = fixture.load_editor()->build(orders, vehicle);
+Load::UPtr build_load_on(AlnsRepairFixture& fixture, const Vehicle* vehicle,
+                         const std::vector<const Order*>& orders) {
+  auto load = fixture.load_editor()->build(orders, vehicle);
   if (load == nullptr || load->is_infeasible()) {
-    delete load;
     throw std::runtime_error("fixture load is infeasible");
   }
   return load;
@@ -102,7 +101,7 @@ TEST(SppTest, ReplacesUnassignedOrdersWithPoolColumns) {
   EXPECT_EQ(result->orders_view.size(), current->orders_view.size());
   // 每个订单恰好被覆盖一次
   std::vector<int> covered;
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     for (const Order* order : load->get_orders()) {
       covered.push_back(order->ind);
     }
@@ -137,11 +136,10 @@ TEST(SppTest, EqualObjectiveReturnsNull) {
   LoadPool pool(fixture.problem(), make_order_index(fixture));
   std::unique_ptr<Solution> current = make_three_load_solution(fixture);
   // 池里恰好是当前解的三条车次
-  for (Load* load : current->loads) {
+  for (const auto& load : current->loads) {
     std::unique_ptr<Solution> single = std::make_unique<Solution>();
     single->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
-    Load* copy = fixture.problem()->pd_pattern->deep_copy_load(load);
-    single->add_load(copy);
+    single->add_load(fixture.problem()->pd_pattern->deep_copy_load(load.get()));
     ASSERT_EQ(pool.add_batch(single.get()), 1u);
   }
 
@@ -235,10 +233,10 @@ TEST(SppTest, ForwardsHighsLogToLogger) {
   AlnsRepairFixture fixture;
   LoadPool pool(fixture.problem(), make_order_index(fixture));
   std::unique_ptr<Solution> current = make_three_load_solution(fixture);
-  for (Load* load : current->loads) {
+  for (const auto& load : current->loads) {
     std::unique_ptr<Solution> single = std::make_unique<Solution>();
     single->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
-    single->add_load(fixture.problem()->pd_pattern->deep_copy_load(load));
+    single->add_load(fixture.problem()->pd_pattern->deep_copy_load(load.get()));
     ASSERT_EQ(pool.add_batch(single.get()), 1u);
   }
 

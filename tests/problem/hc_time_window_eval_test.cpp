@@ -124,11 +124,12 @@ class HcTimeWindowEvalTest : public ::testing::Test {
 
   // 订单全部提货于同一站点: SPMD 下提货侧合并为一个 node
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders) {
-    auto* load = this->pattern.create_load(this->context);
+    auto load = this->pattern.create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load, order);
+      this->pattern.insert_last_delivery(load.get(), order);
     }
-    return load;
+    this->loads_.push_back(std::move(load));
+    return static_cast<LoadSPMD*>(this->loads_.back().get());
   }
 
   // 每个节点首个时间窗计划的关键量与计划个数, 用于比较两次前推的结果
@@ -169,6 +170,7 @@ class HcTimeWindowEvalTest : public ::testing::Test {
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
+  Load::VecUPtr loads_;
   VehicleModel::VecUPtr vehicle_models_;
 };
 
@@ -191,7 +193,6 @@ TEST_F(HcTimeWindowEvalTest, PropagatesWholeChainWhenFeasible) {
   for (const Node* node : load->unfold_node_linked()) {
     EXPECT_FALSE(node->ptws.empty());
   }
-  delete load;
 }
 
 // 前段节点超时、后段节点窗口宽裕: 判定必须在第一个超时节点处成立
@@ -209,7 +210,6 @@ TEST_F(HcTimeWindowEvalTest, DetectsInfeasibleEarlyNode) {
 
   HcTimeWindow time_window({});
   EXPECT_FALSE(time_window.eval(load).feasible);
-  delete load;
 }
 
 // 前段节点可行、尾段节点超时: 前推要走到最后一个节点才能判定
@@ -227,7 +227,6 @@ TEST_F(HcTimeWindowEvalTest, DetectsInfeasibleTailNode) {
 
   HcTimeWindow time_window({});
   EXPECT_FALSE(time_window.eval(load).feasible);
-  delete load;
 }
 
 // 原地复用 ptws 缓冲后, 重复前推的结果必须与首次一致
@@ -245,7 +244,6 @@ TEST_F(HcTimeWindowEvalTest, RepeatedEvalKeepsSamePlans) {
   const std::vector<PlanSnapshot> first = SnapshotPlans(load);
   ASSERT_TRUE(time_window.eval(load).feasible);
   EXPECT_EQ(SnapshotPlans(load), first);
-  delete load;
 }
 
 TEST_F(HcTimeWindowEvalTest, RepeatedEvalKeepsInfeasibleVerdict) {
@@ -258,7 +256,6 @@ TEST_F(HcTimeWindowEvalTest, RepeatedEvalKeepsInfeasibleVerdict) {
   HcTimeWindow time_window({});
   EXPECT_FALSE(time_window.eval(load).feasible);
   EXPECT_FALSE(time_window.eval(load).feasible);
-  delete load;
 }
 
 // 前推在首个不可行节点处返回后, 反向推导仍要拿到整条链的计划
@@ -282,7 +279,6 @@ TEST_F(HcTimeWindowEvalTest, InferPlansFillsChainAfterEarlyStop) {
   for (const Node* node : load->unfold_node_linked()) {
     EXPECT_FALSE(node->ptws.empty());
   }
-  delete load;
 }
 
 }  // namespace

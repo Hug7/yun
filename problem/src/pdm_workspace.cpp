@@ -30,16 +30,17 @@ Workspace::Workspace(const SolverContext* _context) : context(_context) {
 
 Workspace::~Workspace() {
   // 先释放车次，车次中的活动还引用着订单
-  for (const auto& load : this->loads) {
-    delete load;
-  }
   this->loads.clear();
+  while (!this->load_order_stack.empty()) {
+    this->load_order_stack.pop();
+  }
   this->unassigned_orders.clear();
 }
 
-void Workspace::push(const std::vector<Load*>& _loads,
-                     const std::unordered_map<int, const Order*>& _unassigned_orders) {
-  this->load_order_stack.push(std::make_unique<LoadOrderBuffer>(_loads, _unassigned_orders));
+void Workspace::push(Load::VecUPtr _loads,
+                     std::unordered_map<int, const Order*> _unassigned_orders) {
+  this->load_order_stack.push(
+      std::make_unique<LoadOrderBuffer>(std::move(_loads), std::move(_unassigned_orders)));
 }
 
 void Workspace::pop() {
@@ -49,7 +50,9 @@ void Workspace::pop() {
   const auto load_order = std::move(this->load_order_stack.top());
   this->load_order_stack.pop();
   this->loads.reserve(this->loads.size() + load_order->loads.size());
-  this->loads.insert(this->loads.end(), load_order->loads.begin(), load_order->loads.end());
+  for (auto& load : load_order->loads) {
+    this->loads.push_back(std::move(load));
+  }
 
   if (!load_order->unassigned_orders.empty()) {
     if (this->unassigned_orders.empty()) {
@@ -67,9 +70,9 @@ Solution::UPtr Workspace::generate_sol() const {
   // copy-load
   const auto* pd_pattern = this->context->problem->pd_pattern.get();
   const size_t load_len = this->loads.size();
-  sol->loads = std::vector<Load*>(load_len);
+  sol->loads.reserve(load_len);
   for (size_t u = 0; u < load_len; ++u) {
-    sol->loads[u] = pd_pattern->deep_copy_load(this->loads[u]);
+    sol->loads.push_back(pd_pattern->deep_copy_load(this->loads[u].get()));
   }
   // copy-未指派订单
   sol->unassigned_orders = this->unassigned_orders;
@@ -93,23 +96,22 @@ void Workspace::move_solution(Solution::UPtr sol) {
   this->vehicle_resource = std::move(sol->vehicle_resource);
   this->unassigned_orders.clear();
   this->unassigned_orders = std::move(sol->unassigned_orders);
-  // 释放 this->loads
-  for (const auto& load : this->loads) {
-    delete load;
-  }
-  this->loads.clear();
   this->loads = std::move(sol->loads);
 }
 
 std::vector<Load*> Workspace::loads_view() {
   std::vector<Load*> shadow_clone_loads;
-  shadow_clone_loads.insert(shadow_clone_loads.end(), this->loads.begin(), this->loads.end());
+  shadow_clone_loads.reserve(this->loads.size());
+  for (const auto& load : this->loads) {
+    shadow_clone_loads.push_back(load.get());
+  }
   std::stack<LoadOrderBuffer::UPtr> tmp_load_order_stack;
   while (!this->load_order_stack.empty()) {
     auto tmp_load_order = std::move(this->load_order_stack.top());
     this->load_order_stack.pop();
-    shadow_clone_loads.insert(shadow_clone_loads.end(), tmp_load_order->loads.begin(),
-                              tmp_load_order->loads.end());
+    for (const auto& load : tmp_load_order->loads) {
+      shadow_clone_loads.push_back(load.get());
+    }
 
     tmp_load_order_stack.push(std::move(tmp_load_order));
   }

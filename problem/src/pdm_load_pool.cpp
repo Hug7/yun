@@ -67,14 +67,15 @@ const std::vector<LoadPoolEntry>& LoadPool::entries() const { return this->entri
 
 const std::vector<const Order*>& LoadPool::order_index() const { return this->order_index_; }
 
-Load* LoadPool::build_load(const LoadPoolEntry& entry) const {
+Load::UPtr LoadPool::build_load(const LoadPoolEntry& entry) const {
   return LoadEditor{this->problem_}.build(entry.orders, entry.vehicle);
 }
 
 std::size_t LoadPool::add_batch(const Solution* sol) {
   ++this->epoch_;
   std::size_t added = 0;
-  for (Load* load : sol->loads) {
+  for (const auto& load_ptr : sol->loads) {
+    Load* load = load_ptr.get();
     if (load == nullptr || load->is_empty() || load->is_infeasible()) {
       continue;
     }

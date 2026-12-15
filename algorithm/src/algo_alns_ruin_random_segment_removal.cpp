@@ -98,7 +98,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomSegmentRemoval
         ruined_load_count >= this->parameter.max_ruin_load_count) {
       break;
     }
-    Load* cur_load = sol->loads[load_ind];
+    Load* cur_load = sol->loads[load_ind].get();
     if (cur_load->get_order_count() == 0) {
       continue;
     }

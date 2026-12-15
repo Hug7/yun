@@ -42,11 +42,11 @@ std::unique_ptr<Solution> make_solution(const AlnsRepairFixture& fixture,
   for (std::size_t i = 0; i < assignment.size(); ++i) {
     const std::vector<const Order*> orders{
         fixture.orders()[static_cast<std::size_t>(order_indices[i])]};
-    Load* load = fixture.load_editor()->build(orders, assignment[i], nullptr);
+    auto load = fixture.load_editor()->build(orders, assignment[i], nullptr);
     if (load == nullptr || load->is_infeasible()) {
       throw std::runtime_error("make_solution: build returned null or infeasible load");
     }
-    solution->add_load(load, orders);
+    solution->add_load(std::move(load), orders);
   }
   return solution;
 }
@@ -57,11 +57,11 @@ std::unique_ptr<Solution> make_solution(const AlnsRepairFixture& fixture,
  * @details 枚举结束后把所有 load 恢复到调用前的车型
  */
 double brute_force_optimum(const Problem* problem, const VehicleResource& resource,
-                           const std::vector<Load*>& loads, std::vector<const Vehicle*>& best) {
+                           const Load::VecUPtr& loads, std::vector<const Vehicle*>& best) {
   Problem* mutable_problem = const_cast<Problem*>(problem);
   std::vector<const Vehicle*> originals;
   originals.reserve(loads.size());
-  for (const Load* load : loads) {
+  for (const auto& load : loads) {
     originals.push_back(load->vehicle);
   }
 
@@ -83,7 +83,7 @@ double brute_force_optimum(const Problem* problem, const VehicleResource& resour
       if (used[static_cast<std::size_t>(vi)] >= resource.vehicle_usages[vi]->max_usable) {
         continue;
       }
-      const double cost = eval_cost(mutable_problem, loads[ind], vehicle);
+      const double cost = eval_cost(mutable_problem, loads[ind].get(), vehicle);
       if (!std::isfinite(cost) || acc + cost >= best_cost) {
         continue;
       }
@@ -98,7 +98,7 @@ double brute_force_optimum(const Problem* problem, const VehicleResource& resour
 
   for (std::size_t i = 0; i < loads.size(); ++i) {
     loads[i]->change_vehicle(originals[i]);
-    mutable_problem->eval_load(loads[i]);
+    mutable_problem->eval_load(loads[i].get());
   }
   return best_cost;
 }
@@ -108,14 +108,14 @@ void apply_assignment(Solution* solution, Problem* problem,
                       const std::vector<const Vehicle*>& assignment) {
   for (std::size_t i = 0; i < solution->loads.size(); ++i) {
     if (solution->loads[i]->vehicle != assignment[i]) {
-      solution->release_vehicle_resource(solution->loads[i]);
+      solution->release_vehicle_resource(solution->loads[i].get());
     }
   }
   for (std::size_t i = 0; i < solution->loads.size(); ++i) {
     if (solution->loads[i]->vehicle != assignment[i]) {
       solution->loads[i]->change_vehicle(assignment[i]);
-      problem->eval_load(solution->loads[i]);
-      solution->occupy_vehicle_resource(solution->loads[i]);
+      problem->eval_load(solution->loads[i].get());
+      solution->occupy_vehicle_resource(solution->loads[i].get());
     }
   }
 }
@@ -201,7 +201,7 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
   expect_resource_consistent(*solution);
 
   std::vector<const Vehicle*> vehicles_before;
-  for (const Load* load : solution->loads) {
+  for (const auto& load : solution->loads) {
     vehicles_before.push_back(load->vehicle);
   }
 

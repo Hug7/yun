@@ -129,7 +129,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
   std::vector<WorstCandidate> candidates;
 
   for (int load_ind = 0; load_ind < load_count; ++load_ind) {
-    Load* load = sol->loads[load_ind];
+    Load* load = sol->loads[load_ind].get();
     std::vector<Activity*> pick_activities = load->get_pick_activities();
     std::size_t pick_activity_count = pick_activities.size();
     if (pick_activity_count == 0) {
@@ -149,7 +149,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     }
 
     // 每个 load 只克隆一次: 在克隆体上反复"摘除-求值-接回", 原解不受影响
-    std::unique_ptr<Load> tmp_load(this->context->problem->pd_pattern->deep_copy_load(load));
+    Load::UPtr tmp_load = this->context->problem->pd_pattern->deep_copy_load(load);
     const double baseline = tmp_load->get_obj_val();
     if (baseline >= LoadParameter::INIT_LOAD_OBJ_VAL) {
       throw std::runtime_error(this->code + ": load " + std::to_string(load_ind) +

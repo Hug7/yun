@@ -26,14 +26,13 @@ class LoadOrderBuffer {
   /**
    * @brief 车次列表
    */
-  std::vector<Load*> loads;
+  Load::VecUPtr loads;
   /**
    * @brief 未指派的订单集合
    */
   std::unordered_map<int, const Order*> unassigned_orders;
 
-  LoadOrderBuffer(std::vector<Load*> _loads,
-                  std::unordered_map<int, const Order*> _unassigned_orders)
+  LoadOrderBuffer(Load::VecUPtr _loads, std::unordered_map<int, const Order*> _unassigned_orders)
       : loads(std::move(_loads)), unassigned_orders(std::move(_unassigned_orders)) {}
 };
 
@@ -57,7 +56,7 @@ class Workspace {
   /**
    * @brief 车次列表
    */
-  std::vector<Load*> loads;
+  Load::VecUPtr loads;
   /**
    * @brief 未指派的订单集合
    */
@@ -88,8 +87,7 @@ class Workspace {
    * @param _loads 车次集合
    * @param _unassigned_orders 未指派的订单集合
    */
-  void push(const std::vector<Load*>& _loads,
-            const std::unordered_map<int, const Order*>& _unassigned_orders);
+  void push(Load::VecUPtr _loads, std::unordered_map<int, const Order*> _unassigned_orders);
   /**
    * @brief 弹出
    */

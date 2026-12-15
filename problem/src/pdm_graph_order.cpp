@@ -112,8 +112,6 @@ OrderRelationshipGraph::UPtr build_order_relationship_graph(
           const auto cur_load_a_b = load_editor->build(orders_a_b, cur_vehicle);
           const auto cur_load_b_a = load_editor->build(orders_b_a, cur_vehicle);
           const bool infeasible = cur_load_a_b->is_infeasible() && cur_load_b_a->is_infeasible();
-          delete cur_load_a_b;
-          delete cur_load_b_a;
           if (infeasible) {
             continue;
           }

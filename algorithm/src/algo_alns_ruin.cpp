@@ -54,7 +54,7 @@ void AlnsRuinOperator::call(Solution* sol) {
       continue;
     }
     // 部分移除: activities 非空
-    Load* cur_load = sol->loads[load_activities->load_ind];
+    Load* cur_load = sol->loads[load_activities->load_ind].get();
     // 预判断：若 activities 覆盖了该 load 的全部 activity，等价于整 load 删除
     if (cur_load->get_activity_count() == cur_activity_len) {
       sol->remove_load_by_ind(load_activities->load_ind);

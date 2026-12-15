@@ -27,12 +27,11 @@ std::unique_ptr<Solution> make_solution_with(AlnsRepairFixture& fixture,
   auto sol = std::make_unique<Solution>();
   sol->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
   for (const auto& group : groups) {
-    Load* load = fixture.load_editor()->build(group, *sol->vehicle_resource);
+    auto load = fixture.load_editor()->build(group, *sol->vehicle_resource);
     if (load == nullptr || load->is_infeasible()) {
-      delete load;
       throw std::runtime_error("fixture load is infeasible");
     }
-    sol->add_load(load, group);
+    sol->add_load(std::move(load), group);
   }
   return sol;
 }
@@ -44,22 +43,21 @@ TEST(LoadPoolTest, StandardOrdersFollowDropVisitOrderAfterSegmentInsert) {
   const auto o = fixture.orders();
   auto sol = std::make_unique<Solution>();
   sol->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
-  Load* load = fixture.load_editor()->build({o[0]}, *sol->vehicle_resource);
+  auto load = fixture.load_editor()->build({o[0]}, *sol->vehicle_resource);
   ASSERT_NE(load, nullptr);
   const Segment segment({o[1]});
   ASSERT_FALSE(
       fixture.problem()
-          ->pd_pattern->insert_segment_at(load, &segment, InsertSlot(ActivityType::DROP, 0))
+          ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot(ActivityType::DROP, 0))
           .empty());
   const std::vector<const Order*> standard = load->get_orders();
   EXPECT_EQ(standard, (std::vector<const Order*>{o[0], o[1]}));
   EXPECT_EQ(load->get_orders(OrderFillMode::kFast), (std::vector<const Order*>{o[1], o[0]}));
 
-  std::unique_ptr<Load> rebuilt(fixture.load_editor()->build(standard, *sol->vehicle_resource));
+  auto rebuilt = fixture.load_editor()->build(standard, *sol->vehicle_resource);
   ASSERT_NE(rebuilt, nullptr);
   EXPECT_FALSE(rebuilt->is_infeasible());
   EXPECT_EQ(rebuilt->get_orders(), standard);
-  delete load;
 }
 
 TEST(LoadPoolTest, AddBatchStoresOrdersVehicleAndObjective) {
@@ -74,7 +72,7 @@ TEST(LoadPoolTest, AddBatchStoresOrdersVehicleAndObjective) {
   EXPECT_EQ(pool.entries()[0].orders[0]->ind, 0);
   EXPECT_DOUBLE_EQ(pool.entries()[0].obj_val, 67.0);
   EXPECT_EQ(pool.entries()[0].vehicle, sol->loads[0]->vehicle);
-  std::unique_ptr<Load> rebuilt(pool.build_load(pool.entries()[0]));
+  Load::UPtr rebuilt(pool.build_load(pool.entries()[0]));
   ASSERT_NE(rebuilt, nullptr);
   EXPECT_EQ(rebuilt->vehicle, sol->loads[0]->vehicle);
   EXPECT_EQ(rebuilt->get_orders(), sol->loads[0]->get_orders());

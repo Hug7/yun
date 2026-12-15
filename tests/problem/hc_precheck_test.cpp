@@ -136,12 +136,13 @@ class HcPrecheckTest : public ::testing::Test {
   }
 
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders, const Vehicle* vehicle) {
-    auto* load = this->pattern.create_load(this->context);
+    auto load = this->pattern.create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load, order);
+      this->pattern.insert_last_delivery(load.get(), order);
     }
     load->vehicle = vehicle;
-    return load;
+    this->loads_.push_back(std::move(load));
+    return static_cast<LoadSPMD*>(this->loads_.back().get());
   }
 
   VehicleResource MakeVehicleResource(const std::vector<Vehicle*>& vehicles) {
@@ -164,6 +165,7 @@ class HcPrecheckTest : public ::testing::Test {
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
+  Load::VecUPtr loads_;
   VehicleModel::VecUPtr vehicle_models_;
 };
 
@@ -194,10 +196,8 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   big_only.vehicle_usages[0]->release_vehicle();
   EXPECT_EQ(capacity.precheck({load, &segment, &big_only}), HcPrecheckVerdict::kPass);
 
-  delete load;
   load = this->MakeLoad({this->MakeOrder(2, pick, drop1, 3)}, big);
   EXPECT_EQ(capacity.precheck({load, &segment, &only_small}), HcPrecheckVerdict::kPass);
-  delete load;
 
   // 预检用的峰值推算必须与真实插入后的峰值一致, 否则剪枝会误杀可行插入
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
@@ -206,7 +206,6 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
       this->pattern.insert_segment_at(load, &check, InsertSlot(ActivityType::DROP, 0));
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, NodeCountBounds) {
@@ -245,7 +244,6 @@ TEST_F(HcPrecheckTest, NodeCountBounds) {
   EXPECT_EQ(max_pick_one.precheck({load, &pick_segment, &resource}), HcPrecheckVerdict::kUnknown);
   EXPECT_EQ(max_pick_zero.precheck({load, &pick_segment, &resource}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, AvailableVehiclePrunesWhenIntersectionEmpty) {
@@ -269,7 +267,6 @@ TEST_F(HcPrecheckTest, AvailableVehiclePrunesWhenIntersectionEmpty) {
 
   const Segment none({this->MakeOrder(2, pick, unreachable, 1)});
   EXPECT_EQ(available_vehicle.precheck({load, &none, &resource}), HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
@@ -296,7 +293,6 @@ TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
 
   const HcLabelValueMaxCount max_count_one(scope, 1);
   EXPECT_EQ(max_count_one.precheck({load, &compatible, &resource}), HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, ManagerDoesNotPruneOnVehicleOccupancy) {
@@ -319,7 +315,6 @@ TEST_F(HcPrecheckTest, ManagerDoesNotPruneOnVehicleOccupancy) {
   // 空出后结论不变: 预检对占用状态不敏感
   resource.vehicle_usages[1]->release_vehicle();
   EXPECT_EQ(manager.precheck(load, &segment, resource), HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, ManagerHonoursSwitchAndSkipsUntunableCases) {
@@ -345,7 +340,6 @@ TEST_F(HcPrecheckTest, ManagerHonoursSwitchAndSkipsUntunableCases) {
   const std::vector<const Order*> no_orders;
   const Segment empty_segment(no_orders);
   EXPECT_EQ(enabled_manager.precheck(load, &empty_segment, resource), HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST(HcPrecheckParameterTest, ParsesPrecheckSwitch) {

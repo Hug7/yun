@@ -52,8 +52,8 @@ using Clock = std::chrono::steady_clock;
   const Segment segment = make_segment(order);
   std::optional<std::pair<int, InsertPlan>> best;
   for (int ind = 0; ind < static_cast<int>(sol.loads.size()); ++ind) {
-    const auto plan =
-        load_editor->evaluate_insert(sol.loads[ind], &segment, *sol.vehicle_resource, nullptr);
+    const auto plan = load_editor->evaluate_insert(sol.loads[ind].get(), &segment,
+                                                   *sol.vehicle_resource, nullptr);
     if (!plan.has_value()) {
       continue;
     }
@@ -69,11 +69,12 @@ using Clock = std::chrono::steady_clock;
                                       const InsertPlan& plan, const int route_ind,
                                       const Order* order) {
   const Segment segment = make_segment(order);
-  Load* new_load = load_editor->apply_insert(sol->loads[route_ind], &segment, plan, nullptr);
+  Load::UPtr new_load =
+      load_editor->apply_insert(sol->loads[route_ind].get(), &segment, plan, nullptr);
   if (new_load == nullptr) {
     return false;
   }
-  sol->update_load(route_ind, new_load);
+  sol->update_load(route_ind, std::move(new_load));
   sol->remove_unassigned_order(order);
   return true;
 }
@@ -123,32 +124,29 @@ using Clock = std::chrono::steady_clock;
   }
   RouteEliminationParam narrowed = param;
   narrowed.max_eject_per_insert = std::min(param.max_eject_per_insert, eject_budget);
-  Load* best_load = nullptr;
+  Load::UPtr best_load;
   int best_route = -1;
   double best_cost = 0.0;
   std::vector<const Order*> best_ejected;
   for (int ind = 0; ind < static_cast<int>(sol->loads.size()); ++ind) {
     std::vector<const Order*> ejected;
-    Load* landed = route_elimination_detail::try_insert_with_eject(
-        problem, load_editor, sol->loads[ind], order, *sol->vehicle_resource, narrowed, penalty,
-        &ejected);
+    Load::UPtr landed = route_elimination_detail::try_insert_with_eject(
+        problem, load_editor, sol->loads[ind].get(), order, *sol->vehicle_resource, narrowed,
+        penalty, &ejected);
     if (landed == nullptr) {
       continue;
     }
     if (best_load == nullptr || landed->get_obj_val() < best_cost) {
-      delete best_load;
-      best_load = landed;
+      best_load = std::move(landed);
       best_route = ind;
-      best_cost = landed->get_obj_val();
+      best_cost = best_load->get_obj_val();
       best_ejected = std::move(ejected);
-    } else {
-      delete landed;
     }
   }
   if (best_load == nullptr) {
     return -1;
   }
-  sol->update_load(best_route, best_load);
+  sol->update_load(best_route, std::move(best_load));
   sol->remove_unassigned_order(order);
   // 被抽出客户 LIFO 压入池顶: 最后压入者最先插回
   for (const Order* ejected_order : best_ejected) {
@@ -229,7 +227,7 @@ using Clock = std::chrono::steady_clock;
 
   // 终态: 抽出后仍不可行的车次删掉并退回订单, 直到所有车次可行
   for (std::size_t ind = 0; ind < cand->loads.size();) {
-    problem->eval_load(cand->loads[ind]);
+    problem->eval_load(cand->loads[ind].get());
     if (cand->loads[ind]->is_feasible()) {
       ++ind;
       continue;
@@ -376,18 +374,18 @@ RouteEliminationReport run_route_elimination(Workspace* workspace,
 // ====== implement of route_elimination_detail ======
 namespace route_elimination_detail {
 
-Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_editor,
-                            const Load* target_load, const Order* order,
-                            const VehicleResource& vehicle_resource,
-                            const RouteEliminationParam& param,
-                            const std::unordered_map<const Order*, int>* penalty,
-                            std::vector<const Order*>* ejected) {
+Load::UPtr try_insert_with_eject(const Problem* problem, const LoadEditor* load_editor,
+                                 const Load* target_load, const Order* order,
+                                 const VehicleResource& vehicle_resource,
+                                 const RouteEliminationParam& param,
+                                 const std::unordered_map<const Order*, int>* penalty,
+                                 std::vector<const Order*>* ejected) {
   if (ejected != nullptr) {
     ejected->clear();
   }
   /** @brief 一层束状态: target 副本 + 已抽出客户 + 副本上 order 的插入方案 */
   struct BeamState {
-    std::unique_ptr<Load> load;
+    Load::UPtr load;
     std::vector<const Order*> ejected_orders;
     std::optional<InsertPlan> plan;
     double cost{0.0};    // 有 plan 时取插入后的目标值, 否则取副本当前目标值
@@ -405,7 +403,7 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
   std::vector<BeamState> beam;
   {
     BeamState root;
-    root.load = std::unique_ptr<Load>(problem->pd_pattern->deep_copy_load(target_load));
+    root.load = problem->pd_pattern->deep_copy_load(target_load);
     // 空 load 无法插入: insert_segment_at 要求 load 非空
     if (root.load->is_empty()) {
       return nullptr;
@@ -438,7 +436,7 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
           continue;
         }
         BeamState child;
-        child.load = std::unique_ptr<Load>(problem->pd_pattern->deep_copy_load(parent.load.get()));
+        child.load = problem->pd_pattern->deep_copy_load(parent.load.get());
         child.ejected_orders = parent.ejected_orders;
         child.ejected_orders.push_back(resident);
         child.penalty_sum = parent.penalty_sum + penalty_value(penalty, resident);
@@ -461,7 +459,7 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
     if (!terminals.empty()) {
       std::ranges::sort(terminals, better);
       for (const BeamState& terminal : terminals) {
-        Load* landed =
+        Load::UPtr landed =
             load_editor->apply_insert(terminal.load.get(), &segment, *terminal.plan, nullptr);
         if (landed == nullptr) {
           continue;

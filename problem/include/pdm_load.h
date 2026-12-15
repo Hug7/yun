@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "bdm_vehicle.h"
 #include "pdm_cache.h"
@@ -53,6 +54,8 @@ enum class OrderFillMode { kFast, kStandard };
  */
 class Load {
  public:
+  using UPtr = std::unique_ptr<Load>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief load context
    */

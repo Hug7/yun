@@ -70,7 +70,7 @@ void collect_touched_loads(const LsMove& move, int (&load_inds)[2], int& load_co
 struct LsPlan {
   int load_count{0};
   int load_indices[2]{-1, -1};
-  std::unique_ptr<Load> copies[2];
+  Load::UPtr copies[2];
   double delta{0};
 };
 
@@ -129,7 +129,7 @@ struct LsSearch::Impl {
           sol->loads[load_indices[u]] == nullptr) {
         return false;
       }
-      const Load* live_load = sol->loads[load_indices[u]];
+      const Load* live_load = sol->loads[load_indices[u]].get();
       if (live_load->get_order_count() == 0) {
         return false;
       }
@@ -140,9 +140,9 @@ struct LsSearch::Impl {
       old_obj_val += sol->loads[load_indices[u]]->get_obj_val();
     }
 
-    std::unique_ptr<Load> copies[2];
+    Load::UPtr copies[2];
     for (int u = 0; u < load_count; ++u) {
-      copies[u].reset(this->neighborhood->copy_load(*sol->loads[load_indices[u]]));
+      copies[u] = this->neighborhood->copy_load(*sol->loads[load_indices[u]]);
       if (copies[u] == nullptr) {
         return false;
       }
@@ -204,7 +204,7 @@ struct LsSearch::Impl {
       if (plan->copies[u]->store_buffer != nullptr) {
         throw std::logic_error("LsSearch: candidate load `store_buffer` must be nullptr");
       }
-      sol->update_load(plan->load_indices[u], plan->copies[u].release());
+      sol->update_load(plan->load_indices[u], std::move(plan->copies[u]));
     }
   }
 };

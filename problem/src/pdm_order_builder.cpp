@@ -250,8 +250,7 @@ bool can_any_vehicle_deliver(const std::vector<CargoOrder*>& cargo_orders,
     if (vehicle_ind < vehicle_bitset_len && !order->available_vehicle_bitset.test(vehicle_ind)) {
       continue;
     }
-    const std::unique_ptr<Load> cur_load(
-        context->load_editor->build(orders, vehicle, &store_buffer));
+    const auto cur_load = context->load_editor->build(orders, vehicle, &store_buffer);
     if (!cur_load->constr_profile->is_infeasible()) {
       return true;
     }

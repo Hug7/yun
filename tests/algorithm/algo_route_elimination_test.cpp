@@ -82,7 +82,7 @@ TEST_F(AlgoRouteEliminationTest, DeletesRouteAndMergesItsOrders) {
   EXPECT_GE(report.rounds, 1);
   EXPECT_TRUE(report.improved);
   // 写回条件: 每条车次都通过 eval_load
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     EXPECT_TRUE(load->is_feasible());
   }
   // 输入解只读
@@ -97,7 +97,7 @@ TEST_F(AlgoRouteEliminationTest, PlacesInputUnassignedOrdersWhenDeletingRoute) {
   ASSERT_EQ(input->loads.size(), 2U);
   ASSERT_EQ(input->unassigned_orders.size(), 3U);
   std::size_t input_order_count = input->unassigned_orders.size();
-  for (Load* load : input->loads) {
+  for (const auto& load : input->loads) {
     input_order_count += load->get_orders().size();
   }
 
@@ -112,11 +112,11 @@ TEST_F(AlgoRouteEliminationTest, PlacesInputUnassignedOrdersWhenDeletingRoute) {
   EXPECT_EQ(report.final_loads, 1U);
   EXPECT_TRUE(result->unassigned_orders.empty());
   EXPECT_EQ(report.final_unassigned, 0U);
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     EXPECT_TRUE(load->is_feasible());
   }
   std::size_t result_order_count = result->unassigned_orders.size();
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     result_order_count += load->get_orders().size();
   }
   EXPECT_EQ(result_order_count, input_order_count);
@@ -150,7 +150,7 @@ TEST_F(AlgoRouteEliminationTest, EjectsOneCustomerToInsert) {
   const Order* retained = orders[0];  // O0: weight 10, drop L2
   const Order* incoming = orders[4];  // O4: weight 30, drop L1
   // 目标车次装 O3+O0=30: 容量 40, 插入 O4(30) 后 60 > 40; 只能抽出 O3(20) -> 10+30=40 可行
-  std::unique_ptr<Load> target(
+  Load::UPtr target(
       this->fixture.load_editor()->build({resident, retained}, this->fixture.vehicles().front()));
   ASSERT_NE(target, nullptr);
   ASSERT_TRUE(target->is_feasible());
@@ -162,7 +162,7 @@ TEST_F(AlgoRouteEliminationTest, EjectsOneCustomerToInsert) {
 
   const RouteEliminationParam param;
   std::vector<const Order*> ejected;
-  std::unique_ptr<Load> landed(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr landed(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), incoming,
       *vehicle_resource, param, nullptr, &ejected));
 
@@ -190,7 +190,7 @@ TEST_F(AlgoRouteEliminationTest, RequiresTwoEjectsWhenNoSingleEjectFits) {
   // 满载 40: O1(10) + O2(10) + O3(20); 插入 O4(30) 需抽出 30 才能降到 40:
   // 单个客户最大 20 不够, 必须抽 2 个(O3 + 任一 10)
   const std::vector<const Order*> residents{orders[1], orders[2], orders[3]};
-  std::unique_ptr<Load> target(
+  Load::UPtr target(
       this->fixture.load_editor()->build(residents, this->fixture.vehicles().front()));
   ASSERT_NE(target, nullptr);
   ASSERT_TRUE(target->is_feasible());
@@ -210,7 +210,7 @@ TEST_F(AlgoRouteEliminationTest, RequiresTwoEjectsWhenNoSingleEjectFits) {
 
   RouteEliminationParam wide;
   wide.max_eject_per_insert = 2;
-  std::unique_ptr<Load> landed(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr landed(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), orders[4],
       *vehicle_resource, wide, nullptr, &ejected));
   ASSERT_NE(landed, nullptr);
@@ -223,7 +223,7 @@ TEST_F(AlgoRouteEliminationTest, BeamWidthOneStillFindsSingleEject) {
   this->set_vehicle_capacity(40);
   const auto& orders = this->fixture.orders();
   // 满载 30: O3(20) + O1(10); 插入 O4(30) 需抽出 O3, 即使 beam_width=1 也要能找到
-  std::unique_ptr<Load> target(
+  Load::UPtr target(
       this->fixture.load_editor()->build({orders[3], orders[1]}, this->fixture.vehicles().front()));
   ASSERT_NE(target, nullptr);
   ASSERT_EQ(target->get_order_count(), 2);
@@ -234,7 +234,7 @@ TEST_F(AlgoRouteEliminationTest, BeamWidthOneStillFindsSingleEject) {
   RouteEliminationParam param;
   param.beam_width = 1;
   std::vector<const Order*> ejected;
-  std::unique_ptr<Load> landed(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr landed(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), orders[4],
       *vehicle_resource, param, nullptr, &ejected));
   ASSERT_NE(landed, nullptr);
@@ -250,8 +250,8 @@ TEST_F(AlgoRouteEliminationTest, GlsPenaltyChangesBeamChoice) {
   const Order* resident_a = orders[3];  // O3: weight 20
   const Order* resident_b = orders[1];  // O1: weight 10
   const Order* incoming = orders[2];    // O2: weight 10
-  std::unique_ptr<Load> target(this->fixture.load_editor()->build(
-      {resident_a, resident_b}, this->fixture.vehicles().front()));
+  Load::UPtr target(this->fixture.load_editor()->build({resident_a, resident_b},
+                                                       this->fixture.vehicles().front()));
   ASSERT_NE(target, nullptr);
   ASSERT_TRUE(target->is_feasible());
   ASSERT_EQ(target->get_order_count(), 2);
@@ -262,7 +262,7 @@ TEST_F(AlgoRouteEliminationTest, GlsPenaltyChangesBeamChoice) {
 
   const RouteEliminationParam param;
   std::vector<const Order*> baseline_ejected;
-  std::unique_ptr<Load> baseline(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr baseline(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), incoming,
       *vehicle_resource, param, nullptr, &baseline_ejected));
   ASSERT_NE(baseline, nullptr);
@@ -272,7 +272,7 @@ TEST_F(AlgoRouteEliminationTest, GlsPenaltyChangesBeamChoice) {
 
   std::unordered_map<const Order*, int> penalty{{baseline_resident, 2}};
   std::vector<const Order*> penalized_ejected;
-  std::unique_ptr<Load> penalized(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr penalized(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), incoming,
       *vehicle_resource, param, &penalty, &penalized_ejected));
   ASSERT_NE(penalized, nullptr);
@@ -283,7 +283,7 @@ TEST_F(AlgoRouteEliminationTest, GlsPenaltyChangesBeamChoice) {
   RouteEliminationParam no_gls = param;
   no_gls.gls_beta = 0.0;
   std::vector<const Order*> unweighted_ejected;
-  std::unique_ptr<Load> unweighted(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr unweighted(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), incoming,
       *vehicle_resource, no_gls, &penalty, &unweighted_ejected));
   ASSERT_NE(unweighted, nullptr);
@@ -300,16 +300,16 @@ TEST_F(AlgoRouteEliminationTest, WholeSolutionEjectionKeepsUnassignedInvariant) 
                                            input.get(), param, &report);
   EXPECT_LE(result->unassigned_orders.size(), input->unassigned_orders.size());
   EXPECT_EQ(result->unassigned_orders.size(), report.final_unassigned);
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     EXPECT_TRUE(load->is_feasible());
   }
   // 订单守恒: 车次上的订单 + 未指派订单不因消除而增减
   std::size_t input_order_count = input->unassigned_orders.size();
-  for (Load* load : input->loads) {
+  for (const auto& load : input->loads) {
     input_order_count += load->get_orders().size();
   }
   std::size_t result_order_count = result->unassigned_orders.size();
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     result_order_count += load->get_orders().size();
   }
   EXPECT_EQ(result_order_count, input_order_count);
@@ -330,15 +330,15 @@ TEST_F(AlgoRouteEliminationTest, LargePoolRetryCountKeepsUnassignedInvariant) {
   EXPECT_LE(result->unassigned_orders.size(), input->unassigned_orders.size());
   EXPECT_LE(result->loads.size(), input->loads.size());
   EXPECT_EQ(result->unassigned_orders.size(), report.final_unassigned);
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     EXPECT_TRUE(load->is_feasible());
   }
   std::size_t input_order_count = input->unassigned_orders.size();
-  for (Load* load : input->loads) {
+  for (const auto& load : input->loads) {
     input_order_count += load->get_orders().size();
   }
   std::size_t result_order_count = result->unassigned_orders.size();
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     result_order_count += load->get_orders().size();
   }
   EXPECT_EQ(result_order_count, input_order_count);
@@ -350,7 +350,7 @@ TEST_F(AlgoRouteEliminationTest, SingleResidentTargetReturnsNullptr) {
   const Order* resident = orders[3];  // O3: weight 20, drop L3
   const Order* incoming = orders[4];  // O4: weight 30, drop L1
   // 目标车次只装 O3: 容量 40, 插入 O4(30) 后 50 > 40; 抽出 O3 会得到空车次, 不允许
-  std::unique_ptr<Load> target(
+  Load::UPtr target(
       this->fixture.load_editor()->build({resident}, this->fixture.vehicles().front()));
   ASSERT_NE(target, nullptr);
   ASSERT_TRUE(target->is_feasible());
@@ -361,7 +361,7 @@ TEST_F(AlgoRouteEliminationTest, SingleResidentTargetReturnsNullptr) {
 
   const RouteEliminationParam param;
   std::vector<const Order*> ejected;
-  std::unique_ptr<Load> landed(route_elimination_detail::try_insert_with_eject(
+  Load::UPtr landed(route_elimination_detail::try_insert_with_eject(
       this->fixture.problem(), this->fixture.load_editor(), target.get(), incoming,
       *vehicle_resource, param, nullptr, &ejected));
 
@@ -387,15 +387,15 @@ TEST_F(AlgoRouteEliminationTest, MultiStartRandomOrderKeepsInvariants) {
   EXPECT_LE(result->unassigned_orders.size(), input->unassigned_orders.size());
   EXPECT_EQ(result->loads.size(), report.final_loads);
   EXPECT_EQ(result->unassigned_orders.size(), report.final_unassigned);
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     EXPECT_TRUE(load->is_feasible());
   }
   std::size_t input_order_count = input->unassigned_orders.size();
-  for (Load* load : input->loads) {
+  for (const auto& load : input->loads) {
     input_order_count += load->get_orders().size();
   }
   std::size_t result_order_count = result->unassigned_orders.size();
-  for (Load* load : result->loads) {
+  for (const auto& load : result->loads) {
     result_order_count += load->get_orders().size();
   }
   EXPECT_EQ(result_order_count, input_order_count);

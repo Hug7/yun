@@ -27,6 +27,8 @@ DeleteRoute 把整条车次的客户弹入一个 LIFO ejection pool，再用 ins
 #include <unordered_map>
 #include <vector>
 
+#include "pdm_load.h"
+
 class Load;
 class LoadEditor;
 class Order;
@@ -119,13 +121,11 @@ namespace route_elimination_detail {
  * nullptr
  * @param penalty 非空时参与 GLS 评分: 弹出客户数 × gls_alpha + 被弹出客户惩罚和 × gls_beta
  * @param ejected 非空时写入被抽出的客户(按抽出顺序)
- * @return 插入成功的新 load(调用方 delete); 预算内无可行方案时返回 nullptr
+ * @return 插入成功的新 load; 预算内无可行方案时返回 nullptr
  */
-[[nodiscard]] Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_editor,
-                                          const Load* target_load, const Order* order,
-                                          const VehicleResource& vehicle_resource,
-                                          const RouteEliminationParam& param,
-                                          const std::unordered_map<const Order*, int>* penalty,
-                                          std::vector<const Order*>* ejected);
+[[nodiscard]] Load::UPtr try_insert_with_eject(
+    const Problem* problem, const LoadEditor* load_editor, const Load* target_load,
+    const Order* order, const VehicleResource& vehicle_resource, const RouteEliminationParam& param,
+    const std::unordered_map<const Order*, int>* penalty, std::vector<const Order*>* ejected);
 
 }  // namespace route_elimination_detail

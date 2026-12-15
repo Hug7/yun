@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -78,8 +79,8 @@ class LoadEditor {
    * @param orders 订单列表
    * @param vehicle_resource 车辆资源
    */
-  [[nodiscard]] Load* build(const std::vector<const Order*>& orders,
-                            const VehicleResource& vehicle_resource) const;
+  [[nodiscard]] Load::UPtr build(const std::vector<const Order*>& orders,
+                                 const VehicleResource& vehicle_resource) const;
 
   /**
    * @brief 根据订单列表和指定车辆构建 Load
@@ -88,8 +89,8 @@ class LoadEditor {
    * @param store_buffer 非 nullptr 时, 本 Load 的重算只落该丢弃式写缓冲、不污染共享冻结表
    *        (预检等使用临时 Order 的场景必须传入, 否则临时 Order 释放后键悬空 -> use-after-free)
    */
-  Load* build(const std::vector<const Order*>& orders, const Vehicle* vehicle,
-              CacheStoreBuffer* store_buffer = nullptr) const;
+  Load::UPtr build(const std::vector<const Order*>& orders, const Vehicle* vehicle,
+                   CacheStoreBuffer* store_buffer = nullptr) const;
 
   /**
    * @brief 为当前插入动作采集所有车型的评估快照
@@ -142,8 +143,9 @@ class LoadEditor {
    * @param store_buffer 任务私有的缓存写缓冲, 会挂载到新 load 副本上
    * @return 新的 load(所有权转移给调用方); 落实失败时返回 nullptr
    */
-  [[nodiscard]] Load* apply_insert(const Load* ori_load, const Segment* segment,
-                                   const InsertPlan& plan, CacheStoreBuffer* store_buffer) const;
+  [[nodiscard]] Load::UPtr apply_insert(const Load* ori_load, const Segment* segment,
+                                        const InsertPlan& plan,
+                                        CacheStoreBuffer* store_buffer) const;
 
   /**
    * @brief 将 segment 贪心插入 load
@@ -155,9 +157,9 @@ class LoadEditor {
    * 传 nullptr 表示串行阶段(直写请求内共享的冻结表)
    * @return 插入后的 load 副本; 无可行方案时返回 nullptr
    */
-  Load* greedy_insert(const Load* ori_load, const Segment* segment,
-                      const VehicleResource& vehicle_resource,
-                      CacheStoreBuffer* store_buffer) const;
+  Load::UPtr greedy_insert(const Load* ori_load, const Segment* segment,
+                           const VehicleResource& vehicle_resource,
+                           CacheStoreBuffer* store_buffer) const;
 
  private:
   const Problem* problem;

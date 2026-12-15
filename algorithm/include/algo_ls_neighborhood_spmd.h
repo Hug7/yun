@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "algo_ls_neighborhood.h"
+#include "pdm_load.h"
 
 class Load;
 class Solution;
@@ -37,7 +38,7 @@ class SpmdNeighborhood : public LsNeighborhood {
   [[nodiscard]] std::vector<int> target_slots(const Solution& sol, const LsBlock& moved,
                                               int to_load) const override;
 
-  [[nodiscard]] Load* copy_load(const Load& load) const override;
+  [[nodiscard]] Load::UPtr copy_load(const Load& load) const override;
 
   bool apply(Load* from, Load* to, const LsMove& move) const override;
 
