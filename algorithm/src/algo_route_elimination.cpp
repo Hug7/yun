@@ -178,8 +178,8 @@ using Clock = std::chrono::steady_clock;
   for (const auto& entry : cand->unassigned_orders) {
     unassigned_orders.push_back(entry.second);
   }
-  std::sort(unassigned_orders.begin(), unassigned_orders.end(),
-            [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
+  std::ranges::sort(unassigned_orders,
+                    [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
   // 车次的订单先进未指派表(remove_load_by_ind 的行为), 再移入本地弹入池(LIFO)
   const std::vector<const Order*> route_orders =
       cand->loads[route_ind]->get_orders(OrderFillMode::kFast);
@@ -300,11 +300,11 @@ Solution::UPtr eliminate_routes(const Problem* problem, const LoadEditor* load_e
       std::iota(order.begin(), order.end(), 0);
       if (start_index > 0) {
         // 其余起点随机化车次尝试顺序, 探索与确定性启发式不同的删除组合
-        std::shuffle(order.begin(), order.end(), rng);
+        std::ranges::shuffle(order, rng);
       } else {
         // 起点 0 用确定性启发式, 与 starts = 1 的单趟完全一致; 多起点结果因此不劣于单趟
         // 订单数少、目标值高的车次更可能被消掉, 按此顺序尝试
-        std::sort(order.begin(), order.end(), [&current](const int lhs, const int rhs) {
+        std::ranges::sort(order, [&current](const int lhs, const int rhs) {
           const int lhs_count = current->loads[lhs]->get_order_count();
           const int rhs_count = current->loads[rhs]->get_order_count();
           if (lhs_count != rhs_count) {
@@ -432,11 +432,9 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
         continue;
       }
       // 只抽 parent 副本上尚未抽出的客户, 同一车次副本内不重复
-      const std::vector<const Order*> residents =
-          parent.load->get_orders(OrderFillMode::kFast);
+      const std::vector<const Order*> residents = parent.load->get_orders(OrderFillMode::kFast);
       for (const Order* resident : residents) {
-        if (std::find(parent.ejected_orders.begin(), parent.ejected_orders.end(), resident) !=
-            parent.ejected_orders.end()) {
+        if (std::ranges::find(parent.ejected_orders, resident) != parent.ejected_orders.end()) {
           continue;
         }
         BeamState child;
@@ -461,7 +459,7 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
     }
     // 本层已有终止候选: 更浅的层已先检查过, 按评分落地最优者(再抽只会让评分变差)
     if (!terminals.empty()) {
-      std::sort(terminals.begin(), terminals.end(), better);
+      std::ranges::sort(terminals, better);
       for (const BeamState& terminal : terminals) {
         Load* landed =
             load_editor->apply_insert(terminal.load.get(), &segment, *terminal.plan, nullptr);
@@ -476,7 +474,7 @@ Load* try_insert_with_eject(const Problem* problem, const LoadEditor* load_edito
       return nullptr;
     }
     // 剪枝: GLS 评分升序, 再按目标值升序, 只留 beam_width 个
-    std::sort(next.begin(), next.end(), better);
+    std::ranges::sort(next, better);
     if (static_cast<int>(next.size()) > param.beam_width) {
       next.resize(static_cast<std::size_t>(param.beam_width));
     }
