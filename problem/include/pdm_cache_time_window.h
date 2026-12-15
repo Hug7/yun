@@ -5,7 +5,6 @@
 
 #pragma once
 
-#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <stdexcept>
@@ -16,27 +15,7 @@
 #include "pdm_node.h"
 #include "pdm_order.h"
 #include "pdm_parameter.h"
-
-/**
- * @brief 把订单时间窗模式 id 列表整理成缓存键的规范形式: 升序去重
- * @details 缓存值只取决于节点上各订单时间窗内容的集合, 与订单顺序和重复无关, 因此键必须先
- * 规范化; 持有键与非持有视图都只在规范形式上比较。
- */
-inline void tw_key_canonicalize(std::vector<int>& pattern_ids) {
-  std::ranges::sort(pattern_ids);
-  pattern_ids.erase(std::ranges::unique(pattern_ids).begin(), pattern_ids.end());
-}
-
-/**
- * @brief 键哈希值的唯一计算入口, 持有键与非持有视图必须算出同一个值
- */
-inline std::uint64_t tw_key_hash_code(const int* pattern_ids, int pattern_len) {
-  std::uint64_t hash_code = 1;
-  for (int u = 0; u < pattern_len; u++) {
-    hash_code = hash_code * 31 + pattern_ids[u];
-  }
-  return hash_code;
-}
+#include "pdm_time_window_key.h"
 
 /**
  * @brief 节点时间窗键的持有形式, 定义见后
@@ -62,6 +41,13 @@ class NodeTimeWindowKeyView {
       : pattern_ids(pattern_ids.data()),
         pattern_len(static_cast<int>(pattern_ids.size())),
         hash_code(tw_key_hash_code(pattern_ids.data(), static_cast<int>(pattern_ids.size()))) {}
+
+  /**
+   * @brief 借用已规范化的 pattern id 和已算好的哈希, 不再重算
+   */
+  NodeTimeWindowKeyView(const int* pattern_ids, const int pattern_len,
+                        const std::uint64_t hash_code)
+      : pattern_ids(pattern_ids), pattern_len(pattern_len), hash_code(hash_code) {}
 
   bool operator==(const NodeTimeWindowKey& other) const;
 };
@@ -151,11 +137,6 @@ struct equal_to<NodeTimeWindowKey> {
  */
 class NodeTimeWindowStoreBuffer {
  public:
-  /**
-   * @brief 构造查找 key 时复用的 pattern id 缓冲, 容量稳定后每次查找零分配
-   */
-  std::vector<int> patterns_scratch;
-
   std::unordered_map<NodeTimeWindowKey, std::vector<TimeWindow>> pick;
 
   std::unordered_map<NodeTimeWindowKey, std::vector<TimeWindow>> drop;
@@ -291,11 +272,6 @@ class NodeTimeWindowCache {
    */
   static void recycle_if_full(
       std::unordered_map<NodeTimeWindowKey, std::vector<TimeWindow>>& table);
-
-  /**
-   * @brief 串行路径专用的 pattern id 复用缓冲, 并行阶段不得触碰
-   */
-  std::vector<int> serial_patterns_scratch;
 
   std::atomic<bool> parallel{false};
 };

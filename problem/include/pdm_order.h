@@ -23,6 +23,7 @@ class TimeWindowPatternRegistry;
  */
 class Order {
  public:
+  using UPtr = std::unique_ptr<Order>;
   /**
    * @brief order ind
    */
@@ -71,7 +72,7 @@ class Order {
   /**
    * @brief 订单明细标签集合值
    */
-  LabelsetValue* labelset_value;
+  LabelsetValue::UPtr labelset_value;
   /**
    * @brief 订单明细标签集合值位图
    */
@@ -83,7 +84,7 @@ class Order {
 
   Order(const PlanDatetimeRange* plan_datetime_range, int ind,
         std::vector<CargoOrder*>& cargo_orders, std::vector<std::int64_t>& dim_vals,
-        LabelsetValue* labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset,
+        LabelsetValue::UPtr labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset,
         Bitset available_vehicle_bitset, TimeWindowPatternRegistry* pattern_registry);
 
   ~Order();
@@ -97,20 +98,20 @@ namespace OrderFactory {
  * @param plan_datetime_range 规划时间范围
  * @param scenario 场景
  * @param pattern_registry 时间窗模式登记表
- * @return order对象指针
+ * @return order对象
  */
-Order* creat_order(std::vector<CargoOrder*>& cargo_orders, int ind,
-                   const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
-                   TimeWindowPatternRegistry* pattern_registry);
+Order::UPtr creat_order(std::vector<CargoOrder*>& cargo_orders, int ind,
+                        const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
+                        TimeWindowPatternRegistry* pattern_registry);
 /**
  * @brief 创建临时order
  * @param cargo_orders cargo order列表
  * @param plan_datetime_range 规划时间范围
  * @param scenario 场景
  * @param pattern_registry 时间窗模式登记表
- * @return 临时order对象指针
+ * @return 临时order对象
  */
-Order* creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
-                       const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
-                       TimeWindowPatternRegistry* pattern_registry);
+Order::UPtr creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
+                            const PlanDatetimeRange* plan_datetime_range, const Scenario* scenario,
+                            TimeWindowPatternRegistry* pattern_registry);
 }  // namespace OrderFactory

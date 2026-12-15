@@ -72,22 +72,22 @@ void sort_order_relationships(std::vector<OrderRelationshipElement>& elements) {
 }  // namespace
 
 OrderRelationshipGraph::UPtr build_order_relationship_graph(
-    const SolverContext* context, const std::vector<Order*>& orders,
+    const SolverContext* context, const std::vector<Order::UPtr>& orders,
     const VehicleResource::UPtr& vehicle_resource) {
   const size_t order_len = orders.size();
   auto relationship_graph = std::make_unique<OrderRelationshipGraph>(order_len);
-  const auto carrier_manager = context->scenario->carrier_manager;
-  const auto load_editor = context->load_editor;
+  const auto* carrier_manager = context->scenario->carrier_manager.get();
+  const auto* load_editor = context->load_editor.get();
 
   for (size_t u = 0; u < order_len; ++u) {
-    const Order* from_order = orders[u];
+    const Order* from_order = orders[u].get();
     std::vector<OrderRelationshipElement> elements;
 
     for (size_t m = 0; m < order_len; ++m) {
       if (u == m) {
         continue;
       }
-      const Order* to_order = orders[m];
+      const Order* to_order = orders[m].get();
       // 取可用车型交集
       const auto available_vehicle_bitset = BitsetUtils::call_intersection(
           from_order->available_vehicle_bitset, to_order->available_vehicle_bitset);
@@ -105,15 +105,13 @@ OrderRelationshipGraph::UPtr build_order_relationship_graph(
       int eval_available_vehicle_count = 0;
       for (size_t v = 0; v < bitset_len; ++v) {
         if (available_vehicle_bitset.test(v)) {
-          const auto cur_vehicle = carrier_manager->vehicles[v];
+          const auto cur_vehicle = carrier_manager->vehicles[v].get();
           if (!vehicle_resource->has_available(cur_vehicle)) {
             continue;
           }
           const auto cur_load_a_b = load_editor->build(orders_a_b, cur_vehicle);
           const auto cur_load_b_a = load_editor->build(orders_b_a, cur_vehicle);
           const bool infeasible = cur_load_a_b->is_infeasible() && cur_load_b_a->is_infeasible();
-          delete cur_load_a_b;
-          delete cur_load_b_a;
           if (infeasible) {
             continue;
           }

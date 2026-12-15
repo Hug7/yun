@@ -83,7 +83,7 @@ class AlnsOperatorManager {
   /**
    * @brief ruin算子列表（按实例顺序，同算子可多实例不同参数）
    */
-  std::vector<AlnsRuinOperator*> ruin_operators;
+  AlnsRuinOperator::VecUPtr ruin_operators;
   /**
    * @brief ruin算子数量
    */
@@ -91,7 +91,7 @@ class AlnsOperatorManager {
   /**
    * @brief repair算子列表（按实例顺序）
    */
-  std::vector<AlnsRepairOperator*> repair_operators;
+  AlnsRepairOperator::VecUPtr repair_operators;
   /**
    * @brief repair算子数量
    */
@@ -133,17 +133,17 @@ class AlnsOperatorManager {
   /**
    * @brief 选取算子的随机数
    */
-  RandomUtils* select_operator_random;
+  RandomUtils::UPtr select_operator_random;
 
   explicit AlnsOperatorManager(const AlnsParameter* _alns_parameter)
       : parameter(_alns_parameter),
-        select_operator_random(new RandomUtils(_alns_parameter->seed)) {};
+        select_operator_random(std::make_unique<RandomUtils>(_alns_parameter->seed)) {};
 
   ~AlnsOperatorManager();
 
-  void add_ruin_operator(AlnsRuinOperator* ruin_operator);
+  void add_ruin_operator(AlnsRuinOperator::UPtr ruin_operator);
 
-  void add_repair_operator(AlnsRepairOperator* repair_operator);
+  void add_repair_operator(AlnsRepairOperator::UPtr repair_operator);
 
   /**
    * @brief 初始化权重与统计矩阵

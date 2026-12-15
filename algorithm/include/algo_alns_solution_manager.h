@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include "algo_alns_parameter.h"
 #include "algo_alns_sa.h"
 #include "pdm_solution.h"
@@ -19,19 +21,19 @@ class AlnsSolutionManager {
   /**
    * @brief 最优解
    */
-  Solution* best_sol;
+  Solution::UPtr best_sol;
   /**
    * @brief 当前解
    */
-  Solution* cur_sol;
+  Solution::UPtr cur_sol;
   /**
    * @brief 临时解
    */
-  Solution* tmp_sol;
+  Solution::UPtr tmp_sol;
   /**
    * @brief 模拟退火-判断是否接收解
    */
-  AlnsSimulatedAnnealing* sa;
+  std::unique_ptr<AlnsSimulatedAnnealing> sa;
 
   explicit AlnsSolutionManager(const Workspace* _workspace, const AlnsParameter* _parameter);
 

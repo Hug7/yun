@@ -43,5 +43,5 @@ class OrderRelationshipGraph {
  * @param vehicle_resource 车辆资源
  */
 OrderRelationshipGraph::UPtr build_order_relationship_graph(
-    const SolverContext* context, const std::vector<Order*>& orders,
+    const SolverContext* context, const std::vector<Order::UPtr>& orders,
     const VehicleResource::UPtr& vehicle_resource);

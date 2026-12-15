@@ -20,6 +20,8 @@
  */
 class Carrier : public Item {
  public:
+  using UPtr = std::unique_ptr<Carrier>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 承运商车辆列表
    */
@@ -31,21 +33,21 @@ class Carrier : public Item {
   /**
    * @brief 承运商标签集值
    */
-  LabelsetValue* labelset_value;
+  LabelsetValue::UPtr labelset_value;
   /**
    * @brief 承运商标签集值位图
    */
-  std::unique_ptr<LabelsetValueBitset> labelset_value_bitset;
+  LabelsetValueBitset::UPtr labelset_value_bitset;
 
   Carrier(const std::string& code, const std::string& name, const int ind,
-          LabelsetValue* labelset_value, std::unique_ptr<LabelsetValueBitset> labelset_value_bitset)
+          LabelsetValue::UPtr labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset)
       : Item(code, name, ind),
         vehicles(),
         vehicle_map(),
-        labelset_value(labelset_value),
+        labelset_value(std::move(labelset_value)),
         labelset_value_bitset(std::move(labelset_value_bitset)) {}
 
-  ~Carrier();
+  ~Carrier() = default;
 
   /**
    * @brief 根据车型编码获取车辆
@@ -80,7 +82,7 @@ class CarrierManager {
   /**
    * @brief 承运商列表
    */
-  std::vector<Carrier*> carriers;
+  Carrier::VecUPtr carriers;
   /**
    * @brief 承运商编码映射
    */
@@ -88,7 +90,7 @@ class CarrierManager {
   /**
    * @brief 车辆列表
    */
-  std::vector<Vehicle*> vehicles;
+  Vehicle::VecUPtr vehicles;
   /**
    * @brief 车辆数量
    */
@@ -106,8 +108,6 @@ class CarrierManager {
         vehicles(),
         vehicle_len(0),
         labelset(labelset) {};
-
-  ~CarrierManager();
 
   /**
    * @brief 创建承运商
@@ -150,11 +150,11 @@ class CarrierManager {
    * @brief 创建空的可用车辆对象
    * @return 可用车辆对象指针
    */
-  AvailableVehicle* empty_available_vehicle() const;
+  std::unique_ptr<AvailableVehicle> empty_available_vehicle() const;
 
   /**
    * @brief 创建全为真的可用车辆对象
    * @return 可用车辆对象指针
    */
-  AvailableVehicle* full_available_vehicle() const;
+  std::unique_ptr<AvailableVehicle> full_available_vehicle() const;
 };

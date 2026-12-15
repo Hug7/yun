@@ -59,7 +59,7 @@ RepairRun run_repair(const AlnsRepairFixture& fixture,
   matrix.commit_trace = &run.commits;
   execute(&matrix, &executor);
 
-  run.obj_val = sol->total_obj_val();
+  run.obj_val = fixture.problem()->total_obj_val(*sol);
   run.cost = sol->total_cost();
   run.penalty = sol->total_penalty();
   run.load_count = sol->loads.size();
@@ -421,12 +421,12 @@ TEST(AlgoAlnsRepairMatrixTest, SnapshotVehiclesReportsCostAndResource) {
   ASSERT_FALSE(sol->vehicle_resource->vehicle_usages[1]->has_available_vehicle());
 
   const std::vector<const Order*> orders{fixture.orders()[2]};
-  Load* load = fixture.load_editor()->build(orders, *sol->vehicle_resource);
+  auto load = fixture.load_editor()->build(orders, *sol->vehicle_resource);
   ASSERT_NE(load, nullptr);
   ASSERT_TRUE(load->is_feasible());
 
   const std::vector<VehicleInsertSnapshot> snapshots =
-      fixture.load_editor()->snapshot_vehicles(load, *sol->vehicle_resource);
+      fixture.load_editor()->snapshot_vehicles(load.get(), *sol->vehicle_resource);
   ASSERT_EQ(snapshots.size(), 3U);
   for (std::size_t i = 1; i < snapshots.size(); ++i) {
     EXPECT_LE(snapshots[i - 1].obj_val, snapshots[i].obj_val);
@@ -437,11 +437,10 @@ TEST(AlgoAlnsRepairMatrixTest, SnapshotVehiclesReportsCostAndResource) {
   }
 
   const Vehicle* chosen =
-      fixture.load_editor()->select_current_best_vehicle(load, *sol->vehicle_resource);
+      fixture.load_editor()->select_current_best_vehicle(load.get(), *sol->vehicle_resource);
   ASSERT_NE(chosen, nullptr);
   EXPECT_EQ(chosen->ind, 2);
   EXPECT_TRUE(load->is_feasible());
-  delete load;
 }
 
 /**
@@ -624,7 +623,7 @@ TEST(AlgoAlnsRepairMatrixTest, ApplyInsertRejectsOutOfRangeSlot) {
   std::vector<Segment> segments = segment_builder.call(sol.get());
   ASSERT_FALSE(segments.empty());
   const InsertPlan plan{-1, nullptr, 0.0};
-  EXPECT_EQ(fixture.load_editor()->apply_insert(sol->loads[0], &segments[0], plan, nullptr),
+  EXPECT_EQ(fixture.load_editor()->apply_insert(sol->loads[0].get(), &segments[0], plan, nullptr),
             nullptr);
 }
 /**

@@ -34,7 +34,7 @@ class ChargeCsvReader {
    * @brief 读取计费表
    * @details 场景目录不存在 ChargeRule.csv 时返回一个未启用的 ChargeManager
    */
-  [[nodiscard]] ChargeManager* load() const;
+  [[nodiscard]] std::unique_ptr<ChargeManager> load() const;
 
  private:
   /**

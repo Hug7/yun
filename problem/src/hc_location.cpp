@@ -100,13 +100,12 @@ HcPrecheckVerdict precheck_node_count(Load* load, const Segment* segment, const 
 }  // namespace
 
 // ====== implement of HcMaxPickNodeCount ======
-HardConstrScore::UPtr HcMaxPickNodeCount::eval(Load* load) {
+HardConstrScore HcMaxPickNodeCount::eval(Load* load) {
   if (load->get_pick_node_count() > this->max_pick_node_count) {
-    return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                             this->vehicle_type,
-                                             InfeasibleReasonCollection::MAX_PICK_NODE_COUNT);
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           InfeasibleReasonCollection::MAX_PICK_NODE_COUNT);
   }
-  return std::make_unique<HardConstrScore>(this->code);
+  return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcMaxPickNodeCount::precheck(const HcPrecheckInput& input) const {
@@ -115,13 +114,12 @@ HcPrecheckVerdict HcMaxPickNodeCount::precheck(const HcPrecheckInput& input) con
 }
 
 // ====== implement of HcMaxDropNodeCount ======
-HardConstrScore::UPtr HcMaxDropNodeCount::eval(Load* load) {
+HardConstrScore HcMaxDropNodeCount::eval(Load* load) {
   if (load->get_drop_node_count() > this->max_drop_node_count) {
-    return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                             this->vehicle_type,
-                                             InfeasibleReasonCollection::MAX_DROP_NODE_COUNT);
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           InfeasibleReasonCollection::MAX_DROP_NODE_COUNT);
   }
-  return std::make_unique<HardConstrScore>(this->code);
+  return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcMaxDropNodeCount::precheck(const HcPrecheckInput& input) const {
@@ -130,16 +128,15 @@ HcPrecheckVerdict HcMaxDropNodeCount::precheck(const HcPrecheckInput& input) con
 }
 
 // ====== implement of HcAvailableVehicle ======
-HardConstrScore::UPtr HcAvailableVehicle::eval(Load* load) {
+HardConstrScore HcAvailableVehicle::eval(Load* load) {
   const auto& available_vehicle_bitset = load->get_available_vehicle_bitset();
 
   if (!available_vehicle_bitset.test(load->vehicle->ind)) {
-    return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                             this->vehicle_type,
-                                             InfeasibleReasonCollection::AVAILABLE_VEHICLE);
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           InfeasibleReasonCollection::AVAILABLE_VEHICLE);
   }
 
-  return std::make_unique<HardConstrScore>(this->code);
+  return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcAvailableVehicle::precheck(const HcPrecheckInput& input) const {
@@ -160,43 +157,40 @@ HcPrecheckVerdict HcAvailableVehicle::precheck(const HcPrecheckInput& input) con
 }
 
 // ====== implement of HcTimeWindow ======
-HardConstrScore::UPtr HcTimeWindow::eval(Load* load) {
+HardConstrScore HcTimeWindow::eval(Load* load) {
   // 更新站点间距离和时间
   load->update_node_dist_time();
-  // 更新并时间窗
-  load->update_time_window();
+  // 前推时间窗, 并就地判定不可行
+  if (!load->update_time_window()) {
+    return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                           InfeasibleReasonCollection::TIME_WINDOW);
+  }
 
-  auto tail_node = load->last_node;
-  while (tail_node != nullptr) {
-    if (tail_node->ptws.empty() || tail_node->ptws[0].over_time > 0) {
-      return std::make_unique<HardConstrScore>(this->code, false, 1, 1, this->seq_type,
-                                               this->vehicle_type,
-                                               InfeasibleReasonCollection::TIME_WINDOW);
+  return HardConstrScore(this->code);
+}
+
+std::int64_t HcTimeWindow::min_travel_time(const int orig_ind, const int dest_ind) const {
+  // 矩阵集合由场景车型决定, 与占用无关, 整张表只构建一次
+  if (this->dist_matrices.empty()) {
+    return -1;
+  }
+  std::call_once(this->min_travel_time_once, [this] {
+    this->min_travel_time_matrix.assign(this->matrix_len * this->matrix_len, -1);
+    for (std::size_t orig = 0; orig < this->matrix_len; ++orig) {
+      for (std::size_t dest = 0; dest < this->matrix_len; ++dest) {
+        std::int64_t min_time = -1;
+        for (const DistMatrix* dist_matrix : this->dist_matrices) {
+          const std::int64_t cur_time =
+              dist_matrix->get_time(static_cast<int>(orig), static_cast<int>(dest));
+          min_time = min_time < 0 ? cur_time : std::min(min_time, cur_time);
+        }
+        this->min_travel_time_matrix[orig * this->matrix_len + dest] = min_time;
+      }
     }
-    tail_node = tail_node->prev;
-  }
-
-  return std::make_unique<HardConstrScore>(this->code);
+  });
+  return this->min_travel_time_matrix[static_cast<std::size_t>(orig_ind) * this->matrix_len +
+                                      static_cast<std::size_t>(dest_ind)];
 }
-
-namespace {
-
-/**
- * @brief 两个节点之间的最短行驶时间
- * @details 取传入矩阵上的最小值, 保证对任一车型都成立; 矩阵集合由场景车型决定, 与占用无关
- * @return -1 表示没有可用的距离矩阵
- */
-std::int64_t min_travel_time(const std::span<const DistMatrix* const> dist_matrices,
-                             const int orig_ind, const int dest_ind) {
-  std::int64_t min_time = -1;
-  for (const DistMatrix* dist_matrix : dist_matrices) {
-    const std::int64_t cur_time = dist_matrix->get_time(orig_ind, dest_ind);
-    min_time = min_time < 0 ? cur_time : std::min(min_time, cur_time);
-  }
-  return min_time;
-}
-
-}  // namespace
 
 HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) const {
   for (const Node* node : input.changed_nodes) {
@@ -209,8 +203,7 @@ HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) 
     std::int64_t early = cur.early;
     if (node->prev != nullptr) {
       const TimeWindowEnvelope prev = input.load->node_time_window_envelope(node->prev);
-      const std::int64_t travel_time =
-          min_travel_time(this->dist_matrices, node->prev->loc->ind, node->loc->ind);
+      const std::int64_t travel_time = this->min_travel_time(node->prev->loc->ind, node->loc->ind);
       const std::int64_t arrival =
           travel_time < 0 ? prev.early : prev.early + node->prev->get_work_time() + travel_time;
       // 前驱最早出发也赶不上本节点的最晚开始: 服务时间无法不递减
@@ -223,8 +216,7 @@ HcPrecheckVerdict HcTimeWindow::precheck_slot(const HcSlotPrecheckInput& input) 
     }
     if (node->next != nullptr) {
       const TimeWindowEnvelope next = input.load->node_time_window_envelope(node->next.get());
-      const std::int64_t travel_time =
-          min_travel_time(this->dist_matrices, node->loc->ind, node->next->loc->ind);
+      const std::int64_t travel_time = this->min_travel_time(node->loc->ind, node->next->loc->ind);
       const std::int64_t arrival =
           travel_time < 0 ? early : early + node->get_work_time() + travel_time;
       // 本节点最早开始也赶不上后继的最晚开始: 后继必然超时

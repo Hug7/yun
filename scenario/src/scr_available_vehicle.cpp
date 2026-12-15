@@ -28,7 +28,7 @@ void StandardCsvReader::loading_available_vehicle(CarrierManager* carrier_manage
                                LocationAvailableVehicleSchema::file_name);
 
   // 站点可用车型的集合
-  std::unordered_map<std::string, AvailableVehicle*> loc_available_vehicle_map;
+  std::unordered_map<std::string, std::unique_ptr<AvailableVehicle>> loc_available_vehicle_map;
 
   size_t location_available_vehicle_count = location_available_vehicle_doc.GetRowCount();
   for (size_t u = 0; u < location_available_vehicle_count; u++) {
@@ -68,7 +68,7 @@ void StandardCsvReader::loading_available_vehicle(CarrierManager* carrier_manage
   for (auto& [location_code, location] : location_manager->location_map) {
     auto it = loc_available_vehicle_map.find(location_code);
     if (it != loc_available_vehicle_map.end()) {
-      location->set_available_vehicle(it->second);
+      location->set_available_vehicle(std::move(it->second));
     } else {
       location->set_available_vehicle(carrier_manager->full_available_vehicle());
     }

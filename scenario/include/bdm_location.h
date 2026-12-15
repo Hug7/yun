@@ -31,31 +31,24 @@ class Location : public Item {
   /**
    * @brief 工作计划
    */
-  WorkPlan* work_plan;
+  std::unique_ptr<WorkPlan> work_plan;
   /**
    * @brief 标签集合
    */
-  LabelsetValue* labelset_value;
+  LabelsetValue::UPtr labelset_value;
   /**
    * @brief 标签位图集合
    */
-  std::unique_ptr<LabelsetValueBitset> labelset_value_bitset;
+  LabelsetValueBitset::UPtr labelset_value_bitset;
   /**
    * @brief 可用车辆
    */
-  AvailableVehicle* available_vehicle;
+  std::unique_ptr<AvailableVehicle> available_vehicle;
 
-  explicit Location(const std::string& code, const std::string& name, const int ind,
-                    const double lat, const double lng, WorkPlan* work_plan,
-                    LabelsetValue* labelset_value,
-                    std::unique_ptr<LabelsetValueBitset> labelset_value_bitset)
-      : Item(code, name, ind),
-        lat(lat),
-        lng(lng),
-        work_plan(work_plan),
-        labelset_value(labelset_value),
-        labelset_value_bitset(std::move(labelset_value_bitset)),
-        available_vehicle(nullptr) {}
+  explicit Location(const std::string& code, const std::string& name, int ind, double lat,
+                    double lng, std::unique_ptr<WorkPlan> work_plan,
+                    LabelsetValue::UPtr labelset_value,
+                    LabelsetValueBitset::UPtr labelset_value_bitset);
 
   ~Location();
 
@@ -64,13 +57,13 @@ class Location : public Item {
    * @param label_ind 站点标签索引
    * @param label_value 标签属性值对象指针
    */
-  void add_label_value(int label_ind, LabelValue* label_value);
+  void add_label_value(int label_ind, LabelValue* label_value) const;
 
   /**
    * @brief 设置可用车辆
    * @param available_vehicle 可用车辆集合对象指针
    */
-  void set_available_vehicle(AvailableVehicle* available_vehicle);
+  void set_available_vehicle(std::unique_ptr<AvailableVehicle> available_vehicle);
 
   /**
    * @brief 是否为默认站点
@@ -96,7 +89,7 @@ class LocationManager {
   /**
    * @brief 站点列表
    */
-  std::vector<Location*> locations;
+  std::vector<std::unique_ptr<Location>> locations;
   /**
    * @brief 站点编码映射
    */
@@ -115,8 +108,6 @@ class LocationManager {
   int len;
 
   LocationManager(Labelset* labelset, const DimensionManager* dim_manager);
-
-  ~LocationManager();
 
   /**
    * @brief 添加站点

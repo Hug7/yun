@@ -25,7 +25,7 @@ class HardConstraintManager {
    * @brief 硬约束列表
    * @details 拥有指针的归属权
    */
-  std::vector<HardConstraint*> constrs;
+  HardConstraint::VecUPtr constrs;
   /**
    * @brief 硬约束列表长度
    */
@@ -38,12 +38,10 @@ class HardConstraintManager {
 
   explicit HardConstraintManager(const Scenario* scenario, const Parameter* parameter);
 
-  ~HardConstraintManager();
-
   /**
    * @brief 添加硬约束到管理器中
    */
-  void add_constr(HardConstraint* constr);
+  void add_constr(HardConstraint::UPtr constr);
 
   /**
    * @brief 评价所有硬约束
@@ -70,17 +68,17 @@ class HardConstraintManager {
 
 namespace HardConstrParser {
 
-HcMaxPickNodeCount* max_pick_node_count(const HardConstrItem& hard_constr_item);
+std::unique_ptr<HcMaxPickNodeCount> max_pick_node_count(const HardConstrItem& hard_constr_item);
 
-HcMaxDropNodeCount* max_drop_node_count(const HardConstrItem& hard_constr_item);
+std::unique_ptr<HcMaxDropNodeCount> max_drop_node_count(const HardConstrItem& hard_constr_item);
 
-HcLabelValueExclusive* label_value_exclusive(const Scenario* scenario,
-                                             const HardConstrItem& hard_constr_item);
+std::unique_ptr<HcLabelValueExclusive> label_value_exclusive(
+    const Scenario* scenario, const HardConstrItem& hard_constr_item);
 
-HcLabelValueCompatible* label_value_compatible(const Scenario* scenario,
-                                               const HardConstrItem& hard_constr_item);
+std::unique_ptr<HcLabelValueCompatible> label_value_compatible(
+    const Scenario* scenario, const HardConstrItem& hard_constr_item);
 
-HcLabelValueMaxCount* label_value_max_count(const Scenario* scenario,
-                                            const HardConstrItem& hard_constr_item);
+std::unique_ptr<HcLabelValueMaxCount> label_value_max_count(const Scenario* scenario,
+                                                            const HardConstrItem& hard_constr_item);
 
 }  // namespace HardConstrParser

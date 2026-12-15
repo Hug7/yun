@@ -9,9 +9,9 @@
 #include <unordered_map>
 
 // ====== implement of HcLoadUnloadPolicyFILO ======
-HardConstrScore::UPtr HcLoadUnloadPolicyFILO::eval(Load* load) {
+HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
   if (load->get_pick_node_count() == 1 || load->get_drop_node_count() == 1) {
-    return std::make_unique<HardConstrScore>(code);
+    return HardConstrScore(code);
   }
   Node* head_node = load->first_node->next.get();
   std::unordered_map<int, int> order_indices;
@@ -36,14 +36,12 @@ HardConstrScore::UPtr HcLoadUnloadPolicyFILO::eval(Load* load) {
         const int cur_order_ind = tail_activity->order->ind;
         auto it = order_indices.find(cur_order_ind);
         if (it == order_indices.end()) {
-          return std::make_unique<HardConstrScore>(
-              this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-              InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY);
+          return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                                 InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY);
         }
         if (it->second > top_pick_node_ind) {
-          return std::make_unique<HardConstrScore>(
-              this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-              InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY);
+          return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                                 InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY);
         }
         tail_activity = tail_activity->prev;
         tmp_top_pick_node_ind = std::min(tmp_top_pick_node_ind, it->second);
@@ -54,13 +52,13 @@ HardConstrScore::UPtr HcLoadUnloadPolicyFILO::eval(Load* load) {
     head_node = head_node->next.get();
   }
 
-  return std::make_unique<HardConstrScore>(code);
+  return HardConstrScore(code);
 }
 
 // ====== implement of HcLoadUnloadPolicyFIFO ======
-HardConstrScore::UPtr HcLoadUnloadPolicyFIFO::eval(Load* load) {
+HardConstrScore HcLoadUnloadPolicyFIFO::eval(Load* load) {
   if (load->get_pick_node_count() == 1 || load->get_drop_node_count() == 1) {
-    return std::make_unique<HardConstrScore>(code);
+    return HardConstrScore(code);
   }
   Node* head_node = load->first_node->next.get();
   std::unordered_map<int, int> order_indices;
@@ -82,14 +80,12 @@ HardConstrScore::UPtr HcLoadUnloadPolicyFIFO::eval(Load* load) {
         const int cur_order_ind = tail_activity->order->ind;
         auto it = order_indices.find(cur_order_ind);
         if (it == order_indices.end()) {
-          return std::make_unique<HardConstrScore>(
-              this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-              InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY);
+          return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                                 InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY);
         }
         if (it->second < top_pick_node_ind) {
-          return std::make_unique<HardConstrScore>(
-              this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-              InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY);
+          return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                                 InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY);
         }
         tail_activity = tail_activity->prev;
         tmp_top_pick_node_ind = std::max(tmp_top_pick_node_ind, it->second);
@@ -100,5 +96,5 @@ HardConstrScore::UPtr HcLoadUnloadPolicyFIFO::eval(Load* load) {
     head_node = head_node->next.get();
   }
 
-  return std::make_unique<HardConstrScore>(code);
+  return HardConstrScore(code);
 }

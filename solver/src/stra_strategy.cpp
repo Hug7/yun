@@ -7,20 +7,41 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "algo_alns_model.h"
 #include "algo_alns_operator.h"
 #include "algo_construct.h"
 #include "algo_ls.h"
+#include "algo_route_elimination.h"
 #include "pdm_func_timing.h"
+#include "pdm_load_pool.h"
 #include "stra_alns_config.h"
 #include "stra_construct_config.h"
+#include "stra_load_pool_config.h"
 #include "stra_ls_config.h"
+#include "stra_route_elimination_config.h"
+#include "stra_spp_config.h"
 #include "visual_manager.h"
+
+namespace {
+// 从配置表取车次池: 缺省返回空; 类型不对时报字段名
+[[nodiscard]] std::shared_ptr<LoadPool> cfg_load_pool(const sol::table& cfg) {
+  const sol::object pool_obj = cfg["load_pool"];
+  if (!pool_obj.valid() || pool_obj.get_type() == sol::type::lua_nil) {
+    return nullptr;
+  }
+  if (!pool_obj.is<std::shared_ptr<LoadPool>>()) {
+    throw std::invalid_argument("pool: 必须是 load_pool({...}) 创建的车次池");
+  }
+  return pool_obj.as<std::shared_ptr<LoadPool>>();
+}
+}  // namespace
 
 // ====== implement of StrategyManager::Private ======
 void StrategyManager::register_common_func(Workspace* workspace) {
@@ -49,6 +70,19 @@ void StrategyManager::register_common_func(Workspace* workspace) {
         workspace->loads_view(), workspace->unassigned_orders_view(), workspace->func_timings,
         target_dir);
   });
+  // 注册-车次池工厂: 池由脚本持有, 生命周期随 lua 变量
+  this->lua.set_function(StrategyKey::LOAD_POOL, [workspace](const sol::object& cfg) {
+    const LoadPoolParam param = parse_load_pool_strategy_config(cfg, workspace->context->logger);
+    std::vector<const Order*> order_index;
+    order_index.reserve(workspace->orders.size());
+    for (const auto& order : workspace->orders) {
+      order_index.push_back(order.get());
+    }
+    std::ranges::sort(order_index,
+                      [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
+    return std::make_shared<LoadPool>(workspace->context->problem.get(), std::move(order_index),
+                                      param);
+  });
 }
 
 void StrategyManager::register_construct_heuristic_func(Workspace* workspace) {
@@ -76,12 +110,14 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
    * 可缺省，算子内部用默认值
    * }
    */
-  this->lua.set_function(StrategyKey::ALNS, [workspace, this](const sol::table& cfg) {
+  const auto run_alns = [workspace, this](const sol::table& cfg) {
     // 统计alns函数计时
     auto alns_func_timing = std::make_unique<FuncTiming>(StrategyKey::ALNS);
     // lua 参数一次性转换成结构化参数
     const auto alns_config = parse_alns_strategy_config(cfg, workspace->context->logger,
                                                         workspace->context->parameter->global_seed);
+    // 车次池: 传给 alns 时归档候选解
+    const std::shared_ptr<LoadPool> load_pool = cfg_load_pool(cfg);
     // 获取执行器
     const auto parallel_executor = this->get_parallel_executor(alns_config.parameter->worker_count);
     // 创建alns算子
@@ -90,15 +126,17 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
                              alns_config.parameter.get(), workspace->context, parallel_executor,
                              workspace->order_relationship_graph.get());
     // 构建alns model, 内嵌 local search 配置默认为空(关闭)
-    const auto alns_model = std::make_unique<AlnsModel>(
-        workspace, alns_config.parameter.get(), operator_manager.get(), alns_config.local_search);
+    const auto alns_model =
+        std::make_unique<AlnsModel>(workspace, alns_config.parameter.get(), operator_manager.get(),
+                                    alns_config.local_search, load_pool.get());
     // 求解
-    Solution* res_sol = alns_model->solve();
+    Solution::UPtr res_sol = alns_model->solve();
     // 将结果 res_sol 替换
-    workspace->move_solution(res_sol);
+    workspace->move_solution(std::move(res_sol));
     // 归档alns函数计时
     workspace->add_func_timing(std::move(alns_func_timing));
-  });
+  };
+  this->lua.set_function(StrategyKey::ALNS, run_alns);
 }
 
 void StrategyManager::register_local_search_func(Workspace* workspace) {
@@ -110,17 +148,66 @@ void StrategyManager::register_local_search_func(Workspace* workspace) {
     // lua 参数一次性转换成结构化参数, 缺省字段使用 LsParameter 默认值
     const LsStrategyConfig config = parse_local_search_strategy_config(cfg, LsParameter{}, logger);
     // 用 workspace 当前解构造待搜索解
-    std::unique_ptr<Solution> sol(workspace->generate_sol());
+    Solution::UPtr sol = workspace->generate_sol();
     // 搜索成功后才回写 workspace; 抛异常时 sol 由 unique_ptr 回收
     // KNN 剪枝图由搜索器按 config.parameter.knn_neighbor_count 自行构建
     const LsReport report =
         run_local_search(sol.get(), config.parameter, config.operators, workspace->context,
                          workspace->order_relationship_graph.get());
-    // move_solution 接管并释放传入的 solution
-    workspace->move_solution(sol.release());
+    workspace->move_solution(std::move(sol));
     logger->info("{}", report.format());
     // 归档local_search函数计时
     workspace->add_func_timing(std::move(local_search_func_timing));
+  });
+}
+
+void StrategyManager::register_spp_func(Workspace* workspace) {
+  // 注册-集合划分: 在 workspace 当前解上求精确覆盖, 严格改进时写回
+  this->lua.set_function(StrategyKey::SPP, [workspace](const sol::object& cfg) {
+    const auto logger = workspace->context->logger;
+    // 统计 spp 函数计时
+    auto spp_func_timing = std::make_unique<FuncTiming>(StrategyKey::SPP);
+    // lua 参数一次性转换成结构化参数
+    const SppParam param = parse_spp_strategy_config(cfg, logger);
+    // 车次池: 从配置的 load_pool 字段读取, 缺池无法求划分
+    const std::shared_ptr<LoadPool> load_pool =
+        cfg.is<sol::table>() ? cfg_load_pool(cfg.as<sol::table>()) : nullptr;
+    if (load_pool == nullptr) {
+      throw std::invalid_argument(
+          "spp: 需要车次池, 先用 load_pool({...}) 创建并写入 spp 配置的 load_pool 字段");
+    }
+    Solution::UPtr current = workspace->generate_sol();
+    SppReport report;
+    Solution::UPtr best =
+        run_spp(workspace->context->problem.get(), *load_pool, *current, param, &report, logger);
+    logger->info("{}", report.format());
+    if (report.improved) {
+      logger->info("spp: unassigned orders {} -> {}", current->unassigned_orders.size(),
+                   best->unassigned_orders.size());
+      logger->info("spp: loads {} -> {}", current->loads.size(), best->loads.size());
+      const Problem* problem = workspace->context->problem.get();
+      logger->info("spp: total object value {:.2f} -> {:.2f}", problem->total_obj_val(*current),
+                   problem->total_obj_val(*best));
+      workspace->move_solution(std::move(best));
+    }
+    // 归档 spp 函数计时
+    workspace->add_func_timing(std::move(spp_func_timing));
+  });
+}
+
+void StrategyManager::register_route_elimination_func(Workspace* workspace) {
+  // 注册-车次消除: 独立策略步, 在 workspace 当前解上搜索, 严格改进时写回
+  this->lua.set_function(StrategyKey::ROUTE_ELIMINATION, [workspace](const sol::object& cfg) {
+    const auto logger = workspace->context->logger;
+    // 统计 route_elimination 函数计时
+    auto route_elimination_func_timing =
+        std::make_unique<FuncTiming>(StrategyKey::ROUTE_ELIMINATION);
+    // lua 参数一次性转换成结构化参数
+    const RouteEliminationParam param = parse_route_elimination_strategy_config(cfg, logger);
+    const RouteEliminationReport report = run_route_elimination(workspace, param);
+    logger->info("{}", report.format());
+    // 归档 route_elimination 函数计时
+    workspace->add_func_timing(std::move(route_elimination_func_timing));
   });
 }
 
@@ -158,6 +245,8 @@ StrategyManager::StrategyManager(Workspace* workspace) {
   }
   // 为lua虚拟机提供基本库
   this->lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table, sol::lib::math);
+  // 注册车次池类型, 池的生命周期由脚本侧变量持有; 构造入口统一走 load_pool 工厂
+  this->lua.new_usertype<LoadPool>("LoadPool", sol::no_constructor, "size", &LoadPool::size);
   // 注册-公共方法
   this->register_common_func(workspace);
   // 注册-构造启发式方法
@@ -166,6 +255,10 @@ StrategyManager::StrategyManager(Workspace* workspace) {
   this->register_alns_func(workspace);
   // 注册-邻域搜索
   this->register_local_search_func(workspace);
+  // 注册-车次消除方法
+  this->register_route_elimination_func(workspace);
+  // 注册-集合划分
+  this->register_spp_func(workspace);
   // 加载脚本
   this->load_script();
 }

@@ -7,12 +7,6 @@
 
 #include <stdexcept>
 
-// ====== implement of Carrier ======
-Carrier::~Carrier() {
-  vehicles.clear();
-  vehicle_map.clear();
-}
-
 Vehicle* Carrier::get_vehicle(const std::string& vehicle_model_code) {
   auto iter = this->vehicle_map.find(vehicle_model_code);
   if (iter == this->vehicle_map.end()) {
@@ -27,30 +21,18 @@ void Carrier::update_labelset_value(const int label_ind4labelset, LabelValue* la
 }
 
 // ====== implement of Carrier ======
-CarrierManager::~CarrierManager() {
-  for (auto& carrier : carriers) {
-    delete carrier;
-  }
-  carriers.clear();
-  carrier_map.clear();
-  for (auto& vehicle : vehicles) {
-    delete vehicle;
-  }
-  vehicles.clear();
-}
-
 Carrier* CarrierManager::create_carrier(const std::string& code, const std::string& name) {
   if (this->carrier_map.contains(code)) {
     throw std::runtime_error("Carrier with code " + code + " already exists.");
   }
-  auto* carrier = new Carrier(code, name, this->carrier_generate_index->next(),
-                              this->labelset->empty_labelset_value(),
-                              this->labelset->empty_labelset_value_bitset());
+  auto carrier = std::make_unique<Carrier>(code, name, this->carrier_generate_index->next(),
+                                           this->labelset->empty_labelset_value(),
+                                           this->labelset->empty_labelset_value_bitset());
+  Carrier* carrier_ptr = carrier.get();
+  this->carriers.push_back(std::move(carrier));
+  this->carrier_map[code] = carrier_ptr;
 
-  this->carriers.push_back(carrier);
-  this->carrier_map[code] = carrier;
-
-  return carrier;
+  return carrier_ptr;
 }
 
 Carrier* CarrierManager::get_carrier(const std::string& code) {
@@ -68,13 +50,14 @@ Vehicle* CarrierManager::create_vehicle(const std::string& carrier_code,
   if (carrier == nullptr) {
     throw std::runtime_error("Carrier with code " + carrier_code + " does not exist.");
   }
-  auto* vehicle = new Vehicle(carrier, this->vehicle_generate_index->next(), vehicle_model, count,
-                              orig_loc, dest_loc);
-  this->vehicles.push_back(vehicle);
-  carrier->vehicles.push_back(vehicle);
-  carrier->vehicle_map[vehicle_model->code] = vehicle;
+  auto vehicle = std::make_unique<Vehicle>(carrier, this->vehicle_generate_index->next(),
+                                           vehicle_model, count, orig_loc, dest_loc);
+  Vehicle* vehicle_ptr = vehicle.get();
+  this->vehicles.push_back(std::move(vehicle));
+  carrier->vehicles.push_back(vehicle_ptr);
+  carrier->vehicle_map[vehicle_model->code] = vehicle_ptr;
   ++this->vehicle_len;
-  return vehicle;
+  return vehicle_ptr;
 }
 
 Bitset CarrierManager::empty_vehicle_bitset() const { return Bitset(this->vehicle_len); }
@@ -85,12 +68,16 @@ Bitset CarrierManager::full_vehicle_bitset() const {
   return bitset;
 }
 
-AvailableVehicle* CarrierManager::empty_available_vehicle() const {
+std::unique_ptr<AvailableVehicle> CarrierManager::empty_available_vehicle() const {
   const std::vector<Vehicle*> cur_vehicles = std::vector<Vehicle*>();
-  return new AvailableVehicle(cur_vehicles, this->empty_vehicle_bitset());
+  return std::make_unique<AvailableVehicle>(cur_vehicles, this->empty_vehicle_bitset());
 }
 
-AvailableVehicle* CarrierManager::full_available_vehicle() const {
-  const std::vector<Vehicle*> cur_vehicles = this->vehicles;
-  return new AvailableVehicle(cur_vehicles, this->full_vehicle_bitset());
+std::unique_ptr<AvailableVehicle> CarrierManager::full_available_vehicle() const {
+  std::vector<Vehicle*> cur_vehicles;
+  cur_vehicles.reserve(this->vehicles.size());
+  for (const auto& vehicle : this->vehicles) {
+    cur_vehicles.push_back(vehicle.get());
+  }
+  return std::make_unique<AvailableVehicle>(cur_vehicles, this->full_vehicle_bitset());
 }

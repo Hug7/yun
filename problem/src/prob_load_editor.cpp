@@ -45,11 +45,11 @@ void collect_changed_nodes(const std::vector<Activity*>& inserted,
 }  // namespace
 
 // ====== implement of LoadEditor ======
-Load* LoadEditor::build(const std::vector<const Order*>& orders,
-                        const VehicleResource& vehicle_resource) const {
-  Load* load = this->problem->pd_pattern->create_load(this->problem->load_context);
+Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders,
+                             const VehicleResource& vehicle_resource) const {
+  auto load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
   for (const auto order : orders) {
-    this->problem->pd_pattern->insert_last_delivery(load, order);
+    this->problem->pd_pattern->insert_last_delivery(load.get(), order);
   }
   // try using different vehicle
   LoadConstrProfile::UPtr best_profile = nullptr;
@@ -62,7 +62,7 @@ Load* LoadEditor::build(const std::vector<const Order*>& orders,
     // change vehicle
     load->change_vehicle(vehicle_usage->vehicle);
     // temporary evaluate of load
-    auto cur_constr_profile = this->problem->evaluate(load);
+    auto cur_constr_profile = this->problem->evaluate(load.get());
     if (cur_constr_profile->is_infeasible()) {
       continue;
     }
@@ -78,21 +78,21 @@ Load* LoadEditor::build(const std::vector<const Order*>& orders,
   }
   // change vehicle
   load->change_vehicle(best_vehicle);
-  this->problem->eval_load(load);
+  this->problem->eval_load(load.get());
 
   return load;
 }
 
-Load* LoadEditor::build(const std::vector<const Order*>& orders, const Vehicle* vehicle,
-                        CacheStoreBuffer* store_buffer) const {
-  Load* load = this->problem->pd_pattern->create_load(this->problem->load_context);
+Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders, const Vehicle* vehicle,
+                             CacheStoreBuffer* store_buffer) const {
+  auto load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
   // 局部丢弃式写缓冲: 调用方传入非空时, 本 Load 的时间窗重算只落该缓冲、不污染共享冻结表
   load->store_buffer = store_buffer;
   for (const auto order : orders) {
-    this->problem->pd_pattern->insert_last_delivery(load, order);
+    this->problem->pd_pattern->insert_last_delivery(load.get(), order);
   }
   load->change_vehicle(vehicle);
-  this->problem->eval_load(load);
+  this->problem->eval_load(load.get());
   load->store_buffer = nullptr;
   return load;
 }
@@ -100,19 +100,27 @@ Load* LoadEditor::build(const std::vector<const Order*>& orders, const Vehicle* 
 std::vector<VehicleInsertSnapshot> LoadEditor::snapshot_vehicles(
     Load* load, const VehicleResource& vehicle_resource) const {
   const Vehicle* const ori_vehicle = load->vehicle;
+  // 调用方已按当前车型 eval 过: 先把结论取出来, 循环里的 change_vehicle 会覆盖 constr_profile
+  const bool ori_feasible = load->is_feasible();
+  const double ori_obj_val = load->constr_profile->obj_val;
   std::vector<VehicleInsertSnapshot> snapshots;
   snapshots.reserve(vehicle_resource.vehicle_usages.size());
   for (int vehicle_ind = 0; vehicle_ind < vehicle_resource.len; ++vehicle_ind) {
     const VehicleUsage& usage =
         *vehicle_resource.vehicle_usages[static_cast<std::size_t>(vehicle_ind)];
-    load->change_vehicle(usage.vehicle);
-    this->problem->eval_load(load);
-    const bool feasible = load->is_feasible();
+    bool feasible = ori_feasible;
+    double obj_val = ori_obj_val;
+    if (usage.vehicle != ori_vehicle) {
+      load->change_vehicle(usage.vehicle);
+      this->problem->eval_load(load);
+      feasible = load->is_feasible();
+      obj_val = load->constr_profile->obj_val;
+    }
     snapshots.push_back(VehicleInsertSnapshot{
         .vehicle = usage.vehicle,
         .vehicle_ind = vehicle_ind,
         .feasible = feasible,
-        .obj_val = feasible ? load->constr_profile->obj_val : std::numeric_limits<double>::max(),
+        .obj_val = feasible ? obj_val : std::numeric_limits<double>::max(),
         .has_resource = usage.has_available_vehicle(),
     });
   }
@@ -161,7 +169,7 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
   }
   const Problem* problem = this->problem;
   // 只拷贝一次: 后续所有试插都在这份副本上进行, 每次试插后回滚
-  std::unique_ptr<Load> load(problem->pd_pattern->deep_copy_load(ori_load));
+  Load::UPtr load(problem->pd_pattern->deep_copy_load(ori_load));
   // 挂载任务私有写缓冲: 副本内的重复查找(逐槽试插同一个 node 的键)落在这里, 不触碰冻结表
   load->store_buffer = store_buffer;
   const Vehicle* ori_vehicle = load->vehicle;
@@ -221,8 +229,7 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
         if (!snapshot.feasible) {
           continue;
         }
-        // 原车型即使已无空位也算可用
-        if (snapshot.has_resource || snapshot.vehicle == ori_vehicle) {
+        if (snapshot.has_resource) {
           chosen = snapshot.vehicle;
           break;
         }
@@ -230,7 +237,13 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
         // 位图按 vehicle_ind % 64 分桶, 车型数超过 64 时多个车型共用一位
         watched |= std::uint64_t{1} << (snapshot.vehicle_ind & 63);
       }
-      load->change_vehicle(chosen != nullptr ? chosen : ori_vehicle);
+      // 当前车型本次已判定不可行, 换不到有空位的车型时该槽位整体不可行: 直接回滚, 不再 eval
+      if (chosen == nullptr) {
+        load->remove_activities(inserted);
+        load->change_vehicle(ori_vehicle);
+        continue;
+      }
+      load->change_vehicle(chosen);
       problem->eval_load(load.get());
     }
     // 同分时优先保留原车型
@@ -259,10 +272,10 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
   return InsertPlan{best_slot_ind, best_vehicle, best_obj_val};
 }
 
-Load* LoadEditor::apply_insert(const Load* ori_load, const Segment* segment, const InsertPlan& plan,
-                               CacheStoreBuffer* store_buffer) const {
+Load::UPtr LoadEditor::apply_insert(const Load* ori_load, const Segment* segment,
+                                    const InsertPlan& plan, CacheStoreBuffer* store_buffer) const {
   const Problem* problem = this->problem;
-  std::unique_ptr<Load> load(problem->pd_pattern->deep_copy_load(ori_load));
+  Load::UPtr load(problem->pd_pattern->deep_copy_load(ori_load));
   load->store_buffer = store_buffer;
   // 重新枚举槽位: plan.slot_ind 索引的是同一条 ori_load + segment 的确定性枚举结果
   const std::vector<InsertSlot> slots =
@@ -281,18 +294,18 @@ Load* LoadEditor::apply_insert(const Load* ori_load, const Segment* segment, con
   if (load->is_infeasible()) {
     return nullptr;
   }
-  return load.release();
+  return load;
 }
 
-Load* LoadEditor::greedy_insert(const Load* ori_load, const Segment* segment,
-                                const VehicleResource& vehicle_resource,
-                                CacheStoreBuffer* store_buffer) const {
+Load::UPtr LoadEditor::greedy_insert(const Load* ori_load, const Segment* segment,
+                                     const VehicleResource& vehicle_resource,
+                                     CacheStoreBuffer* store_buffer) const {
   const std::optional<InsertPlan> plan =
       this->evaluate_insert(ori_load, segment, vehicle_resource, store_buffer);
   if (!plan.has_value()) {
     return nullptr;
   }
-  Load* load = this->apply_insert(ori_load, segment, *plan, store_buffer);
+  Load::UPtr load = this->apply_insert(ori_load, segment, *plan, store_buffer);
   if (load == nullptr) {
     throw std::runtime_error("插入segment后出现无解 in function `LoadEditor::greedy_insert`");
   }

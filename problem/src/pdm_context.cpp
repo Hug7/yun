@@ -77,13 +77,14 @@ SolverContext::SolverContext(std::string _root_dir, const std::string& log_dir,
     throw;
   }
   // 读取参数
-  this->parameter = load_parameter(this->root_dir, this->scenario, this->logger);
+  this->parameter = load_parameter(this->root_dir, this->scenario.get(), this->logger);
   // 可视化管理器
-  this->visual_manager = new VisualManager(this->output_dir, this->scenario, this->logger);
+  this->visual_manager =
+      std::make_unique<VisualManager>(this->output_dir, this->scenario.get(), this->logger);
   // 创建问题
-  this->problem = new Problem(this->scenario, this->parameter);
+  this->problem = std::make_unique<Problem>(this->scenario.get(), this->parameter.get());
   // 求解操作：依赖问题定义，故在其后创建
-  this->load_editor = new LoadEditor(this->problem);
+  this->load_editor = std::make_unique<LoadEditor>(this->problem.get());
 }
 
 SolverContext::~SolverContext() {
@@ -91,10 +92,10 @@ SolverContext::~SolverContext() {
   if (this->logger != nullptr) {
     this->logger->flush();
   }
-  delete this->scenario;
-  delete this->parameter;
-  delete this->visual_manager;
   // 求解操作持有 problem 指针，必须先于 problem 释放
-  delete this->load_editor;
-  delete this->problem;
+  this->load_editor.reset();
+  this->problem.reset();
+  this->visual_manager.reset();
+  this->parameter.reset();
+  this->scenario.reset();
 }

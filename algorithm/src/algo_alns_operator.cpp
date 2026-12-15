@@ -49,26 +49,15 @@ void AlnsOperatorCombination::cal_operator_score(const AlnsSaAcceptStatusCode& s
 }
 
 // ====== implement of AlnsOperatorManager ======
-AlnsOperatorManager::~AlnsOperatorManager() {
-  // 释放 select_operator_random
-  delete this->select_operator_random;
-  // 释放 ruin算子
-  for (const auto& op : this->ruin_operators) {
-    delete op;
-  }
-  // 释放 repair算子
-  for (const auto& op : this->repair_operators) {
-    delete op;
-  }
-}
+AlnsOperatorManager::~AlnsOperatorManager() = default;
 
-void AlnsOperatorManager::add_ruin_operator(AlnsRuinOperator* ruin_operator) {
-  this->ruin_operators.push_back(ruin_operator);
+void AlnsOperatorManager::add_ruin_operator(AlnsRuinOperator::UPtr ruin_operator) {
+  this->ruin_operators.push_back(std::move(ruin_operator));
   ++this->ruin_operator_count;
 }
 
-void AlnsOperatorManager::add_repair_operator(AlnsRepairOperator* repair_operator) {
-  this->repair_operators.push_back(repair_operator);
+void AlnsOperatorManager::add_repair_operator(AlnsRepairOperator::UPtr repair_operator) {
+  this->repair_operators.push_back(std::move(repair_operator));
   ++this->repair_operator_count;
 }
 
@@ -95,12 +84,12 @@ void AlnsOperatorManager::init_weights() {
 
 AlnsRuinOperator* AlnsOperatorManager::ruin_operator(
     const AlnsOperatorCombination::UPtr& operator_combination) const {
-  return this->ruin_operators[operator_combination->ruin_operator_ind];
+  return this->ruin_operators[operator_combination->ruin_operator_ind].get();
 }
 
 AlnsRepairOperator* AlnsOperatorManager::repair_operator(
     const AlnsOperatorCombination::UPtr& operator_combination) const {
-  return this->repair_operators[operator_combination->repair_operator_ind];
+  return this->repair_operators[operator_combination->repair_operator_ind].get();
 }
 
 std::vector<AlnsOperatorCombination::UPtr> AlnsOperatorManager::roulette_wheel_operator(
@@ -186,10 +175,10 @@ void AlnsOperatorManager::update_operator_weights(
                  this->repair_operator_weights);
 
   // 4) 重置 segment 累计池, 开始下一个 segment
-  std::fill(this->segment_ruin_score_sums.begin(), this->segment_ruin_score_sums.end(), 0.0);
-  std::fill(this->segment_repair_score_sums.begin(), this->segment_repair_score_sums.end(), 0.0);
-  std::fill(this->segment_ruin_usages.begin(), this->segment_ruin_usages.end(), 0);
-  std::fill(this->segment_repair_usages.begin(), this->segment_repair_usages.end(), 0);
+  std::ranges::fill(this->segment_ruin_score_sums, 0.0);
+  std::ranges::fill(this->segment_repair_score_sums, 0.0);
+  std::ranges::fill(this->segment_ruin_usages, 0);
+  std::ranges::fill(this->segment_repair_usages, 0);
   this->segment_iter_count = 0;
 }
 
@@ -198,13 +187,13 @@ std::string AlnsOperatorManager::format_operators() const {
                                  this->ruin_operator_count, this->repair_operator_count);
   text += "\nruin operators:";
   for (int u = 0; u < this->ruin_operator_count; ++u) {
-    const auto* ruin_operator = this->ruin_operators[u];
+    const auto* ruin_operator = this->ruin_operators[u].get();
     text += std::format("\n  ruin[{}]={} params={{{}}}", u, ruin_operator->code,
                         ruin_operator->format_parameters());
   }
   text += "\nrepair operators:";
   for (int m = 0; m < this->repair_operator_count; ++m) {
-    const auto* repair_operator = this->repair_operators[m];
+    const auto* repair_operator = this->repair_operators[m].get();
     text += std::format("\n  repair[{}]={} params={{{}}}", m, repair_operator->code,
                         repair_operator->format_parameters());
   }
@@ -309,17 +298,17 @@ void create_ruin_operator(AlnsOperatorManager* alns_operator_manager,
       [alns_operator_manager, context,
        order_relationship_graph]<typename Param>(const Param& param) {
         if constexpr (std::is_same_v<Param, AlnsRuinRandomRemovalLoadParam>) {
-          alns_operator_manager->add_ruin_operator(
-              new AlnsRuinRandomRemovalLoad(context, order_relationship_graph, param));
+          alns_operator_manager->add_ruin_operator(std::make_unique<AlnsRuinRandomRemovalLoad>(
+              context, order_relationship_graph, param));
         } else if constexpr (std::is_same_v<Param, AlnsRuinRandomRemovalOrderParam>) {
-          alns_operator_manager->add_ruin_operator(
-              new AlnsRuinRandomRemovalOrder(context, order_relationship_graph, param));
+          alns_operator_manager->add_ruin_operator(std::make_unique<AlnsRuinRandomRemovalOrder>(
+              context, order_relationship_graph, param));
         } else if constexpr (std::is_same_v<Param, AlnsRuinWorstRemovalOrderParam>) {
-          alns_operator_manager->add_ruin_operator(
-              new AlnsRuinWorstRemovalOrder(context, order_relationship_graph, param));
+          alns_operator_manager->add_ruin_operator(std::make_unique<AlnsRuinWorstRemovalOrder>(
+              context, order_relationship_graph, param));
         } else {
-          alns_operator_manager->add_ruin_operator(
-              new AlnsRuinRandomSegmentRemoval(context, order_relationship_graph, param));
+          alns_operator_manager->add_ruin_operator(std::make_unique<AlnsRuinRandomSegmentRemoval>(
+              context, order_relationship_graph, param));
         }
       },
       operator_param);
@@ -339,13 +328,13 @@ void create_repair_operator(AlnsOperatorManager* alns_operator_manager,
       [alns_operator_manager, context, parallel_executor]<typename Param>(const Param& param) {
         if constexpr (std::is_same_v<Param, AlnsRepairGreedyParam>) {
           alns_operator_manager->add_repair_operator(
-              new AlnsRepairGreedy(context, parallel_executor, param));
+              std::make_unique<AlnsRepairGreedy>(context, parallel_executor, param));
         } else if constexpr (std::is_same_v<Param, AlnsRepairRegretKParam>) {
           alns_operator_manager->add_repair_operator(
-              new AlnsRepairRegretK(context, parallel_executor, param));
+              std::make_unique<AlnsRepairRegretK>(context, parallel_executor, param));
         } else if constexpr (std::is_same_v<Param, AlnsRepairNoiseGreedyParam>) {
           alns_operator_manager->add_repair_operator(
-              new AlnsRepairNoiseGreedy(context, parallel_executor, param));
+              std::make_unique<AlnsRepairNoiseGreedy>(context, parallel_executor, param));
         } else {
           throw std::invalid_argument("invalid AlnsRepairOperatorParam");
         }

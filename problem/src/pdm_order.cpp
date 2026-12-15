@@ -36,7 +36,7 @@ std::vector<TimeWindow> intersect_windows(const std::vector<TimeWindow>& base,
 // ====== implement of Order ======
 Order::Order(const PlanDatetimeRange* plan_datetime_range, int ind,
              std::vector<CargoOrder*>& cargo_orders, std::vector<std::int64_t>& dim_vals,
-             LabelsetValue* labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset,
+             LabelsetValue::UPtr labelset_value, LabelsetValueBitset::UPtr labelset_value_bitset,
              Bitset available_vehicle_bitset, TimeWindowPatternRegistry* pattern_registry)
     : ind(ind) {
   this->cargo_orders = cargo_orders;
@@ -58,7 +58,7 @@ Order::Order(const PlanDatetimeRange* plan_datetime_range, int ind,
         intersect_windows(this->drop_time_windows, cargo_order->drop_time_window.value());
   }
   // intersection pick and drop time windows for location calendar
-  const Calendar* pick_calendar = this->pick_loc->work_plan->pick_calendar;
+  const Calendar* pick_calendar = this->pick_loc->work_plan->pick_calendar.get();
   if (pick_calendar != nullptr) {
     std::vector<TimeWindow> res_pick_time_windows;
     for (const auto& tw : this->pick_time_windows) {
@@ -68,7 +68,7 @@ Order::Order(const PlanDatetimeRange* plan_datetime_range, int ind,
     }
     this->pick_time_windows = TimeWindowUntils::merge_time_windows(res_pick_time_windows);
   }
-  const Calendar* drop_calendar = this->drop_loc->work_plan->drop_calendar;
+  const Calendar* drop_calendar = this->drop_loc->work_plan->drop_calendar.get();
   if (drop_calendar != nullptr) {
     std::vector<TimeWindow> res_drop_time_windows;
     for (const auto& tw : this->drop_time_windows) {
@@ -88,7 +88,7 @@ Order::Order(const PlanDatetimeRange* plan_datetime_range, int ind,
   // 2. accumulate labelset value
   // 3. accumulate available vehicle bitset
   this->dim_vals = dim_vals;
-  this->labelset_value = labelset_value;
+  this->labelset_value = std::move(labelset_value);
   this->labelset_value_bitset = std::move(labelset_value_bitset);
   this->available_vehicle_bitset = std::move(available_vehicle_bitset);
   const size_t dim_vals_len = this->dim_vals.size();
@@ -99,7 +99,7 @@ Order::Order(const PlanDatetimeRange* plan_datetime_range, int ind,
         this->dim_vals[u] += sub_order->dim_vals[u];
       }
       // accumulate labelset value
-      this->labelset_value->merge(sub_order->labelset_value);
+      this->labelset_value->merge(sub_order->labelset_value.get());
       if (sub_order->labelset_value_bitset != nullptr) {
         this->labelset_value_bitset->merge(*sub_order->labelset_value_bitset);
       }
@@ -125,28 +125,27 @@ Order::~Order() {
   this->cargo_orders.clear();
   this->pick_time_windows.clear();
   this->drop_time_windows.clear();
-  delete this->labelset_value;
 }
 
 // ====== implement of OrderFactory ======
-Order* OrderFactory::creat_order(std::vector<CargoOrder*>& cargo_orders, const int ind,
-                                 const PlanDatetimeRange* plan_datetime_range,
-                                 const Scenario* scenario,
-                                 TimeWindowPatternRegistry* pattern_registry) {
+Order::UPtr OrderFactory::creat_order(std::vector<CargoOrder*>& cargo_orders, const int ind,
+                                      const PlanDatetimeRange* plan_datetime_range,
+                                      const Scenario* scenario,
+                                      TimeWindowPatternRegistry* pattern_registry) {
   auto dim_vals = scenario->dim_manager->empty_dim_values();
   auto labelset_value = scenario->label_manager->order_labelset->empty_labelset_value();
   auto labelset_value_bitset =
       scenario->label_manager->order_labelset->empty_labelset_value_bitset();
   auto available_vehicle_bitset = scenario->carrier_manager->full_vehicle_bitset();
 
-  return new Order(plan_datetime_range, ind, cargo_orders, dim_vals, labelset_value,
-                   std::move(labelset_value_bitset), std::move(available_vehicle_bitset),
-                   pattern_registry);
+  return std::make_unique<Order>(plan_datetime_range, ind, cargo_orders, dim_vals,
+                                 std::move(labelset_value), std::move(labelset_value_bitset),
+                                 std::move(available_vehicle_bitset), pattern_registry);
 }
 
-Order* OrderFactory::creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
-                                     const PlanDatetimeRange* plan_datetime_range,
-                                     const Scenario* scenario,
-                                     TimeWindowPatternRegistry* pattern_registry) {
+Order::UPtr OrderFactory::creat_tmp_order(std::vector<CargoOrder*>& cargo_orders,
+                                          const PlanDatetimeRange* plan_datetime_range,
+                                          const Scenario* scenario,
+                                          TimeWindowPatternRegistry* pattern_registry) {
   return creat_order(cargo_orders, -1, plan_datetime_range, scenario, pattern_registry);
 }

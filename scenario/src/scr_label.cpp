@@ -14,8 +14,8 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-LabelManager* StandardCsvReader::loading_label() const {
-  LabelManager* label_manager = new LabelManager();
+std::unique_ptr<LabelManager> StandardCsvReader::loading_label() const {
+  auto label_manager = std::make_unique<LabelManager>();
   // === loading Label.csv ===
   this->logger->info("Loading {} ...", LabelSchema::file_name);
   const std::string label_file_path = this->root_dir + "/" + LabelSchema::file_name;

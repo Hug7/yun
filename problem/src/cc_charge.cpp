@@ -111,23 +111,20 @@ class LoadChargeView final : public ChargeLoadView {
 }  // namespace
 
 // ====== implement of CcCharge ======
-CostConstrScore::UPtr CcCharge::eval(Load* load) {
+CostConstrScore CcCharge::eval(Load* load) {
   if (this->charge_manager == nullptr || !this->charge_manager->enabled || load->is_empty() ||
       load->vehicle == nullptr) {
-    return std::make_unique<CostConstrScore>(this->code, 1, 0.0, this->seq_type,
-                                             this->vehicle_type);
+    return CostConstrScore(this->code, 1, 0.0, this->seq_type, this->vehicle_type);
   }
 
   const LoadChargeView view(load);
   const ChargeResult result = this->charge_manager->evaluate(view);
   if (!result.matched) {
-    return std::make_unique<CostConstrScore>(this->code, false, 1, 0.0, this->seq_type,
-                                             this->vehicle_type,
-                                             InfeasibleReasonCollection::NO_CHARGE_RATE);
+    return CostConstrScore(this->code, false, 1, 0.0, this->seq_type, this->vehicle_type,
+                           InfeasibleReasonCollection::NO_CHARGE_RATE);
   }
 
   const double value =
       static_cast<double>(result.amount) / static_cast<double>(ChargeParameter::MONEY_SCALE);
-  return std::make_unique<CostConstrScore>(this->code, 1, value, this->seq_type,
-                                           this->vehicle_type);
+  return CostConstrScore(this->code, 1, value, this->seq_type, this->vehicle_type);
 }

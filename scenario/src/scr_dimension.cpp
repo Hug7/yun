@@ -13,14 +13,14 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-DimensionManager* StandardCsvReader::loading_dimension() const {
+std::unique_ptr<DimensionManager> StandardCsvReader::loading_dimension() const {
   this->logger->info("Loading {} ...", DimensionSchema::file_name);
   const std::string dimension_file_path = this->root_dir + "/" + DimensionSchema::file_name;
   FileUtils::file_exists(dimension_file_path, DimensionSchema::file_name);
   rapidcsv::Document dim_doc(dimension_file_path);
   CsvUtils::check_column_exist(dim_doc, DimensionSchema::headers, DimensionSchema::file_name);
 
-  DimensionManager* dimension_manager = new DimensionManager();
+  auto dimension_manager = std::make_unique<DimensionManager>();
   size_t row_count = dim_doc.GetRowCount();
   for (size_t u = 0; u < row_count; u++) {
     const std::string dimension_code =

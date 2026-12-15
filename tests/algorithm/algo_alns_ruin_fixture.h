@@ -26,17 +26,16 @@ inline std::unique_ptr<Solution> make_solution_with_loads(
     const AlnsRepairFixture& fixture, const std::vector<std::vector<const Order*>>& load_orders) {
   auto solution = std::make_unique<Solution>();
   solution->vehicle_resource =
-      ResourceFactory::create_vehicle_resource(fixture.scenario()->carrier_manager);
+      ResourceFactory::create_vehicle_resource(fixture.scenario()->carrier_manager.get());
   for (const std::vector<const Order*>& orders : load_orders) {
-    Load* load = fixture.load_editor()->build(orders, *solution->vehicle_resource);
+    auto load = fixture.load_editor()->build(orders, *solution->vehicle_resource);
     if (load == nullptr) {
       throw std::runtime_error("initial load build returned nullptr");
     }
     if (load->is_infeasible()) {
-      delete load;
       throw std::runtime_error("initial load build is infeasible");
     }
-    solution->add_load(load, orders);
+    solution->add_load(std::move(load), orders);
   }
   return solution;
 }

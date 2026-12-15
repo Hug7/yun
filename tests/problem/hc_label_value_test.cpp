@@ -36,27 +36,33 @@
 namespace {
 
 // Both Load constructors dereference their argument (pdm_load.cpp:27 / :39), so the
-// fake needs a real, minimally-initialized LoadContext. The Scenario owns all managers
-// and has raw pointers with no initializers (scenario/include/se_scenario.h:26-54),
-// so zero-init with `new Scenario{}` and set exactly the managers LoadContext and
-// LoadRouteProfile read: dim_manager, label_manager, location_manager, carrier_manager.
-LoadContext* MakeContext() {
-  auto* scenario = new Scenario{};
-  auto* dim_manager = new DimensionManager();
-  auto* label_manager = new LabelManager();
-  auto* location_manager = new LocationManager(label_manager->location_labelset, dim_manager);
-  auto* carrier_manager = new CarrierManager(label_manager->carrier_labelset);
-  scenario->set_dim_manager(dim_manager);
-  scenario->set_label_manager(label_manager);
-  scenario->set_location_manager(location_manager);
-  scenario->set_carrier_manager(carrier_manager);
+// fake needs a real, minimally-initialized LoadContext. Set exactly the managers
+// LoadContext and LoadRouteProfile read: dim_manager, label_manager,
+// location_manager, carrier_manager.
+struct FakeLoadContext {
+  std::unique_ptr<Scenario> scenario;
+  std::unique_ptr<Parameter> parameter;
+  std::unique_ptr<LoadContext> context;
+};
+
+FakeLoadContext MakeContext() {
+  FakeLoadContext context;
+  context.scenario = std::make_unique<Scenario>();
+  context.scenario->dim_manager = std::make_unique<DimensionManager>();
+  context.scenario->label_manager = std::make_unique<LabelManager>();
+  context.scenario->location_manager =
+      std::make_unique<LocationManager>(context.scenario->label_manager->location_labelset.get(),
+                                        context.scenario->dim_manager.get());
+  context.scenario->carrier_manager =
+      std::make_unique<CarrierManager>(context.scenario->label_manager->carrier_labelset.get());
   // Build an unregistered logger directly: spdlog::null_logger_mt() would register
   // a named logger and throw on the second MakeContext() call in this test suite.
   auto logger =
       std::make_shared<spdlog::logger>("test", std::make_shared<spdlog::sinks::null_sink_mt>());
-  auto* parameter = new Parameter(logger);
-  parameter->plan_datetime_range = new PlanDatetimeRange();
-  return new LoadContext(scenario, parameter);
+  context.parameter = std::make_unique<Parameter>(logger);
+  context.parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
+  context.context = std::make_unique<LoadContext>(context.scenario.get(), context.parameter.get());
+  return context;
 }
 
 // Minimal Load stand-in: eval only uses the label value bitset accessors.
@@ -65,10 +71,8 @@ class FakeLoad : public Load {
   explicit FakeLoad(LabelsetValueBitset::UPtr order_bitset,
                     LabelsetValueBitset::UPtr pick_bitset = nullptr,
                     LabelsetValueBitset::UPtr drop_bitset = nullptr)
-      : Load(MakeContext()),
-        order_bitset_(std::move(order_bitset)),
-        pick_bitset_(std::move(pick_bitset)),
-        drop_bitset_(std::move(drop_bitset)) {}
+      : FakeLoad(MakeContext(), std::move(order_bitset), std::move(pick_bitset),
+                 std::move(drop_bitset)) {}
 
   const std::vector<std::int64_t>& get_peak_load_dims() const override { return dims_; }
   const std::vector<std::int64_t>& get_total_load_dims() const override { return dims_; }
@@ -83,48 +87,69 @@ class FakeLoad : public Load {
   LabelsetValueBitset* get_order_labelset_value_bitset() override {
     return this->order_bitset_.get();
   }
-  std::vector<const Order*> get_orders() override { return {}; }
-  void fill_orders(std::vector<const Order*>& orders) override { orders.clear(); }
+  std::vector<const Order*> get_orders(OrderFillMode) override { return {}; }
+  void fill_orders(std::vector<const Order*>& orders, OrderFillMode) override { orders.clear(); }
   std::vector<Activity*> get_pick_activities() override { return {}; }
   int get_order_count() const override { return 0; }
   int get_activity_count() const override { return 0; }
 
  private:
+  FakeLoad(FakeLoadContext context, LabelsetValueBitset::UPtr order_bitset,
+           LabelsetValueBitset::UPtr pick_bitset, LabelsetValueBitset::UPtr drop_bitset)
+      : Load(context.context.get()),
+        context_(std::move(context)),
+        order_bitset_(std::move(order_bitset)),
+        pick_bitset_(std::move(pick_bitset)),
+        drop_bitset_(std::move(drop_bitset)) {}
+
+  FakeLoadContext context_;
   std::vector<std::int64_t> dims_;
   LabelsetValueBitset::UPtr order_bitset_;
   LabelsetValueBitset::UPtr pick_bitset_;
   LabelsetValueBitset::UPtr drop_bitset_;
 };
 
-std::unique_ptr<Labelset> MakeLabelset(const std::string& code,
-                                       std::initializer_list<const char*> values) {
-  auto labelset = std::make_unique<Labelset>();
-  auto* label = new Label(code, code, 0);
+struct LabelsetFixture {
+  std::unique_ptr<Labelset> labelset = std::make_unique<Labelset>();
+  Label::VecUPtr labels;
+
+  Labelset* operator->() const { return this->labelset.get(); }
+  Labelset* get() const { return this->labelset.get(); }
+
+  void add_label(std::unique_ptr<Label> label) {
+    this->labelset->add_label(label.get());
+    this->labels.push_back(std::move(label));
+  }
+};
+
+LabelsetFixture MakeLabelset(const std::string& code, std::initializer_list<const char*> values) {
+  LabelsetFixture labelset;
+  auto label = std::make_unique<Label>(code, code, 0);
   for (const char* value : values) {
     label->add_label_value(value);
   }
-  labelset->add_label(label);
+  labelset.add_label(std::move(label));
   return labelset;
 }
 
 // temperature: cold=0, ambient=1, dangerous=2, fragile=3.
-std::unique_ptr<Labelset> MakeTemperatureLabelset() {
+LabelsetFixture MakeTemperatureLabelset() {
   return MakeLabelset("temperature", {"cold", "ambient", "dangerous", "fragile"});
 }
 
 // region: north=0, south=1, east=2, west=3.
-std::unique_ptr<Labelset> MakeRegionLabelset() {
+LabelsetFixture MakeRegionLabelset() {
   return MakeLabelset("region", {"north", "south", "east", "west"});
 }
 
 // big: v0=0 ... v129=129, used to exercise multi-word label bitmaps.
-std::unique_ptr<Labelset> MakeBigLabelset() {
-  auto labelset = std::make_unique<Labelset>();
-  auto* label = new Label("big", "big", 0);
+LabelsetFixture MakeBigLabelset() {
+  LabelsetFixture labelset;
+  auto label = std::make_unique<Label>("big", "big", 0);
   for (int value_ind = 0; value_ind < 130; ++value_ind) {
     label->add_label_value("v" + std::to_string(value_ind));
   }
-  labelset->add_label(label);
+  labelset.add_label(std::move(label));
   return labelset;
 }
 
@@ -134,8 +159,8 @@ void SetValues(LabelsetValueBitset& bitset, int label_ind, const std::vector<int
   }
 }
 
-HardConstrScore::UPtr EvalExclusiveOrder(const std::vector<std::vector<int>>& groups,
-                                         const std::vector<int>& values) {
+HardConstrScore EvalExclusiveOrder(const std::vector<std::vector<int>>& groups,
+                                   const std::vector<int>& values) {
   auto labelset = MakeTemperatureLabelset();
   auto bitset = labelset->empty_labelset_value_bitset();
   SetValues(*bitset, 0, values);
@@ -144,8 +169,8 @@ HardConstrScore::UPtr EvalExclusiveOrder(const std::vector<std::vector<int>>& gr
   return constraint.eval(&load);
 }
 
-HardConstrScore::UPtr EvalCompatibleOrder(const std::vector<std::vector<int>>& groups,
-                                          const std::vector<int>& values) {
+HardConstrScore EvalCompatibleOrder(const std::vector<std::vector<int>>& groups,
+                                    const std::vector<int>& values) {
   auto labelset = MakeTemperatureLabelset();
   auto bitset = labelset->empty_labelset_value_bitset();
   SetValues(*bitset, 0, values);
@@ -154,10 +179,10 @@ HardConstrScore::UPtr EvalCompatibleOrder(const std::vector<std::vector<int>>& g
   return constraint.eval(&load);
 }
 
-HardConstrScore::UPtr EvalExclusiveLocation(const std::vector<std::vector<int>>& groups,
-                                            const std::vector<int>& pick_values,
-                                            const std::vector<int>& drop_values,
-                                            LabelValueSide side = LabelValueSide::Both) {
+HardConstrScore EvalExclusiveLocation(const std::vector<std::vector<int>>& groups,
+                                      const std::vector<int>& pick_values,
+                                      const std::vector<int>& drop_values,
+                                      LabelValueSide side = LabelValueSide::Both) {
   auto labelset = MakeRegionLabelset();
   auto pick_bitset = labelset->empty_labelset_value_bitset();
   auto drop_bitset = labelset->empty_labelset_value_bitset();
@@ -168,10 +193,10 @@ HardConstrScore::UPtr EvalExclusiveLocation(const std::vector<std::vector<int>>&
   return constraint.eval(&load);
 }
 
-HardConstrScore::UPtr EvalCompatibleLocation(const std::vector<std::vector<int>>& groups,
-                                             const std::vector<int>& pick_values,
-                                             const std::vector<int>& drop_values,
-                                             LabelValueSide side = LabelValueSide::Both) {
+HardConstrScore EvalCompatibleLocation(const std::vector<std::vector<int>>& groups,
+                                       const std::vector<int>& pick_values,
+                                       const std::vector<int>& drop_values,
+                                       LabelValueSide side = LabelValueSide::Both) {
   auto labelset = MakeRegionLabelset();
   auto pick_bitset = labelset->empty_labelset_value_bitset();
   auto drop_bitset = labelset->empty_labelset_value_bitset();
@@ -182,7 +207,7 @@ HardConstrScore::UPtr EvalCompatibleLocation(const std::vector<std::vector<int>>
   return constraint.eval(&load);
 }
 
-HardConstrScore::UPtr EvalMaxCountOrder(const std::vector<int>& values, const int max_count) {
+HardConstrScore EvalMaxCountOrder(const std::vector<int>& values, const int max_count) {
   auto labelset = MakeTemperatureLabelset();
   auto bitset = labelset->empty_labelset_value_bitset();
   SetValues(*bitset, 0, values);
@@ -191,9 +216,9 @@ HardConstrScore::UPtr EvalMaxCountOrder(const std::vector<int>& values, const in
   return constraint.eval(&load);
 }
 
-HardConstrScore::UPtr EvalMaxCountLocation(const std::vector<int>& pick_values,
-                                           const std::vector<int>& drop_values, const int max_count,
-                                           LabelValueSide side = LabelValueSide::Both) {
+HardConstrScore EvalMaxCountLocation(const std::vector<int>& pick_values,
+                                     const std::vector<int>& drop_values, const int max_count,
+                                     LabelValueSide side = LabelValueSide::Both) {
   auto labelset = MakeRegionLabelset();
   auto pick_bitset = labelset->empty_labelset_value_bitset();
   auto drop_bitset = labelset->empty_labelset_value_bitset();
@@ -204,23 +229,25 @@ HardConstrScore::UPtr EvalMaxCountLocation(const std::vector<int>& pick_values,
   return constraint.eval(&load);
 }
 
-// Scenario has raw owning pointers with no initializers; zero-init with {} before use.
+// Scenario owns its managers through unique_ptr members; zero-init with {} before use.
 std::unique_ptr<Scenario> MakeScenarioWithLabels() {
   auto scenario = std::unique_ptr<Scenario>(new Scenario{});
   auto* label_manager = new LabelManager();
-  scenario->set_label_manager(label_manager);
+  scenario->label_manager.reset(label_manager);
 
-  auto* order_label = new Label("temperature", "温度", 0);
+  auto order_label = std::make_unique<Label>("temperature", "温度", 0);
   for (const char* value : {"cold", "ambient", "dangerous", "fragile"}) {
     order_label->add_label_value(value);
   }
-  label_manager->order_labelset->add_label(order_label);
+  label_manager->order_labelset->add_label(order_label.get());
+  label_manager->labels.push_back(std::move(order_label));
 
-  auto* location_label = new Label("region", "区域", 0);
+  auto location_label = std::make_unique<Label>("region", "区域", 0);
   for (const char* value : {"north", "south", "east", "west"}) {
     location_label->add_label_value(value);
   }
-  label_manager->location_labelset->add_label(location_label);
+  label_manager->location_labelset->add_label(location_label.get());
+  label_manager->labels.push_back(std::move(location_label));
   return scenario;
 }
 
@@ -257,7 +284,8 @@ TEST(HcLabelValueReasonTest, ReasonCodesAreUnique) {
   std::unordered_set<std::string> codes;
   codes.reserve(reasons.size());
   for (const auto* reason : reasons) {
-    EXPECT_TRUE(codes.insert(reason->code).second) << "duplicate code " << reason->code;
+    EXPECT_TRUE(codes.insert(std::string(reason->code)).second)
+        << "duplicate code " << reason->code;
   }
   EXPECT_EQ(InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY.code, "1007");
   EXPECT_EQ(InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY.code, "1008");
@@ -285,56 +313,56 @@ TEST(HcLabelValueCodeTest, EnumRoundTrip) {
 
 TEST(HcLabelValueExclusiveTest, OrderSameGroupIsInfeasible) {
   const auto score = EvalExclusiveOrder({{0, 1}, {2, 3}}, {0, 1});
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->code, HardConstrCode::LabelValueExclusive);
-  EXPECT_EQ(score->reason.code, InfeasibleReasonCollection::ORDER_LABEL_VALUE_EXCLUSIVE.code);
-  EXPECT_DOUBLE_EQ(score->get_score(), 1.0);
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.code, HardConstrCode::LabelValueExclusive);
+  EXPECT_EQ(score.reason.code, InfeasibleReasonCollection::ORDER_LABEL_VALUE_EXCLUSIVE.code);
+  EXPECT_DOUBLE_EQ(score.get_score(), 1.0);
 }
 
 TEST(HcLabelValueExclusiveTest, OrderDifferentGroupsIsFeasible) {
   const auto score = EvalExclusiveOrder({{0, 1}, {2, 3}}, {0, 2});
-  EXPECT_TRUE(score->is_feasible());
-  EXPECT_EQ(score->reason.code, InfeasibleReasonCollection::FEASIBLE.code);
+  EXPECT_TRUE(score.is_feasible());
+  EXPECT_EQ(score.reason.code, InfeasibleReasonCollection::FEASIBLE.code);
 }
 
 TEST(HcLabelValueExclusiveTest, OrderOverlappingGroupsAreNotMerged) {
   // [cold, ambient, dangerous] and [dangerous, fragile]: dangerous/fragile are
   // exclusive, but cold/fragile and ambient/fragile are allowed.
   const auto cold_fragile = EvalExclusiveOrder({{0, 1, 2}, {2, 3}}, {0, 3});
-  EXPECT_TRUE(cold_fragile->is_feasible());
+  EXPECT_TRUE(cold_fragile.is_feasible());
 
   const auto ambient_fragile = EvalExclusiveOrder({{0, 1, 2}, {2, 3}}, {1, 3});
-  EXPECT_TRUE(ambient_fragile->is_feasible());
+  EXPECT_TRUE(ambient_fragile.is_feasible());
 
   const auto dangerous_fragile = EvalExclusiveOrder({{0, 1, 2}, {2, 3}}, {2, 3});
-  EXPECT_TRUE(dangerous_fragile->is_infeasible());
+  EXPECT_TRUE(dangerous_fragile.is_infeasible());
 
   const auto cold_dangerous = EvalExclusiveOrder({{0, 1, 2}, {2, 3}}, {0, 2});
-  EXPECT_TRUE(cold_dangerous->is_infeasible());
+  EXPECT_TRUE(cold_dangerous.is_infeasible());
 }
 
 TEST(HcLabelValueExclusiveTest, OrderUnlistedValuesAreIgnored) {
   const auto score = EvalExclusiveOrder({{0, 1}}, {2, 3});
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueExclusiveTest, OrderSingleValueIsFeasible) {
   const auto score = EvalExclusiveOrder({{0}, {1}}, {0});
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueExclusiveTest, OrderOtherLabelDoesNotInterfere) {
   auto labelset = MakeTemperatureLabelset();
-  auto* other = new Label("route_type", "线路类型", 1);
+  auto other = std::make_unique<Label>("route_type", "线路类型", 1);
   other->add_label_value("urban");
-  labelset->add_label(other);
+  labelset.add_label(std::move(other));
 
   auto bitset = labelset->empty_labelset_value_bitset();
   bitset->set(1, 0);  // other label's value
   bitset->set(0, 0);  // cold only
   HcLabelValueExclusive constraint({labelset.get(), 0, LabelValueEntity::Order}, {{0, 1}, {2, 3}});
   FakeLoad load(std::move(bitset));
-  EXPECT_TRUE(constraint.eval(&load)->is_feasible());
+  EXPECT_TRUE(constraint.eval(&load).is_feasible());
 }
 
 TEST(HcLabelValueExclusiveTest, CrossWordGroups) {
@@ -348,34 +376,34 @@ TEST(HcLabelValueExclusiveTest, CrossWordGroups) {
     return constraint.eval(&load);
   };
 
-  EXPECT_TRUE(eval({{0, 64, 128}}, {0, 128})->is_infeasible());
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 65})->is_feasible());
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 64})->is_infeasible());
-  EXPECT_TRUE(eval({{0, 65}, {64, 129}}, {64, 129})->is_infeasible());
-  EXPECT_TRUE(eval({{0, 65}, {64, 129}}, {0, 64})->is_feasible());
+  EXPECT_TRUE(eval({{0, 64, 128}}, {0, 128}).is_infeasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 65}).is_feasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 64}).is_infeasible());
+  EXPECT_TRUE(eval({{0, 65}, {64, 129}}, {64, 129}).is_infeasible());
+  EXPECT_TRUE(eval({{0, 65}, {64, 129}}, {0, 64}).is_feasible());
 }
 
 TEST(HcLabelValueCompatibleTest, OrderSameGroupIsFeasible) {
   const auto score = EvalCompatibleOrder({{0, 1}, {2, 3}}, {0, 1});
-  EXPECT_TRUE(score->is_feasible());
-  EXPECT_EQ(score->code, HardConstrCode::LabelValueCompatible);
+  EXPECT_TRUE(score.is_feasible());
+  EXPECT_EQ(score.code, HardConstrCode::LabelValueCompatible);
 }
 
 TEST(HcLabelValueCompatibleTest, OrderDifferentGroupsIsInfeasible) {
   const auto score = EvalCompatibleOrder({{0, 1}, {2, 3}}, {0, 2});
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code, InfeasibleReasonCollection::ORDER_LABEL_VALUE_COMPATIBLE.code);
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code, InfeasibleReasonCollection::ORDER_LABEL_VALUE_COMPATIBLE.code);
 }
 
 TEST(HcLabelValueCompatibleTest, OrderUnlistedValuesFormDefaultGroup) {
   // dangerous and fragile are unlisted together, so they can share a load.
   const auto score = EvalCompatibleOrder({{0, 1}}, {2, 3});
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueCompatibleTest, OrderListedAndUnlistedIsInfeasible) {
   const auto score = EvalCompatibleOrder({{0, 1}}, {0, 2});
-  EXPECT_TRUE(score->is_infeasible());
+  EXPECT_TRUE(score.is_infeasible());
 }
 
 TEST(HcLabelValueCompatibleTest, OrderAllValuesListedHasNoDefaultGroup) {
@@ -388,41 +416,41 @@ TEST(HcLabelValueCompatibleTest, OrderAllValuesListedHasNoDefaultGroup) {
 
 TEST(HcLabelValueExclusiveTest, LocationPickViolationIsInfeasible) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {0, 1}, {});
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code,
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code,
             InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_EXCLUSIVE.code);
 }
 
 TEST(HcLabelValueExclusiveTest, LocationDropViolationIsInfeasible) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {}, {0, 1});
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code,
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code,
             InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_EXCLUSIVE.code);
 }
 
 TEST(HcLabelValueExclusiveTest, LocationCrossSideIsNotJudged) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {0}, {2});
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueExclusiveTest, LocationPickSideIgnoresDropViolation) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {0}, {0, 1}, LabelValueSide::Pick);
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueExclusiveTest, LocationPickSideChecksPickViolation) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {0, 1}, {}, LabelValueSide::Pick);
-  EXPECT_TRUE(score->is_infeasible());
+  EXPECT_TRUE(score.is_infeasible());
 }
 
 TEST(HcLabelValueExclusiveTest, LocationDropSideIgnoresPickViolation) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {0, 1}, {2}, LabelValueSide::Drop);
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueExclusiveTest, LocationDropSideChecksDropViolation) {
   const auto score = EvalExclusiveLocation({{0, 1}, {2, 3}}, {}, {0, 1}, LabelValueSide::Drop);
-  EXPECT_TRUE(score->is_infeasible());
+  EXPECT_TRUE(score.is_infeasible());
 }
 
 TEST(HcLabelValueCompatibleTest, CrossWordDefaultGroup) {
@@ -437,99 +465,99 @@ TEST(HcLabelValueCompatibleTest, CrossWordDefaultGroup) {
   };
 
   // Explicit groups {0, 64} and {65, 129}; the remaining values form the default group.
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 64})->is_feasible());
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 65})->is_infeasible());
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {1, 2})->is_feasible());
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {128, 1})->is_feasible());
-  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 1})->is_infeasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 64}).is_feasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 65}).is_infeasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {1, 2}).is_feasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {128, 1}).is_feasible());
+  EXPECT_TRUE(eval({{0, 64}, {65, 129}}, {0, 1}).is_infeasible());
 }
 
 TEST(HcLabelValueCompatibleTest, LocationPickViolationIsInfeasible) {
   const auto score = EvalCompatibleLocation({{0, 1}, {2, 3}}, {0, 2}, {});
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code,
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code,
             InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_COMPATIBLE.code);
 }
 
 TEST(HcLabelValueCompatibleTest, LocationCrossSideIsNotJudged) {
   const auto score = EvalCompatibleLocation({{0, 1}, {2, 3}}, {0}, {2});
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueCompatibleTest, LocationPickSideIgnoresDropViolation) {
   const auto score = EvalCompatibleLocation({{0, 1}, {2, 3}}, {0}, {0, 2}, LabelValueSide::Pick);
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueCompatibleTest, LocationDropSideChecksDropViolation) {
   const auto score = EvalCompatibleLocation({{0, 1}, {2, 3}}, {}, {0, 2}, LabelValueSide::Drop);
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code,
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code,
             InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_COMPATIBLE.code);
 }
 
 TEST(HcLabelValueMaxCountTest, OrderCountAtLimitIsFeasible) {
   const auto score = EvalMaxCountOrder({0, 1, 2}, 3);
-  EXPECT_TRUE(score->is_feasible());
-  EXPECT_EQ(score->code, HardConstrCode::LabelValueMaxCount);
+  EXPECT_TRUE(score.is_feasible());
+  EXPECT_EQ(score.code, HardConstrCode::LabelValueMaxCount);
 }
 
 TEST(HcLabelValueMaxCountTest, OrderCountOverLimitIsInfeasible) {
   const auto score = EvalMaxCountOrder({0, 1, 2, 3}, 3);
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code, InfeasibleReasonCollection::ORDER_LABEL_VALUE_MAX_COUNT.code);
-  EXPECT_DOUBLE_EQ(score->get_score(), 1.0);
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code, InfeasibleReasonCollection::ORDER_LABEL_VALUE_MAX_COUNT.code);
+  EXPECT_DOUBLE_EQ(score.get_score(), 1.0);
 }
 
 TEST(HcLabelValueMaxCountTest, OrderEmptyIsFeasible) {
-  EXPECT_TRUE(EvalMaxCountOrder({}, 0)->is_feasible());
+  EXPECT_TRUE(EvalMaxCountOrder({}, 0).is_feasible());
 }
 
 TEST(HcLabelValueMaxCountTest, OrderZeroLimitRejectsAnyValue) {
-  EXPECT_TRUE(EvalMaxCountOrder({0}, 0)->is_infeasible());
+  EXPECT_TRUE(EvalMaxCountOrder({0}, 0).is_infeasible());
 }
 
 TEST(HcLabelValueMaxCountTest, LocationPickSideOnlyCountsPick) {
   const auto score = EvalMaxCountLocation({0, 1}, {2, 3}, 2, LabelValueSide::Pick);
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueMaxCountTest, LocationPickSideViolation) {
   const auto score = EvalMaxCountLocation({0, 1, 2}, {}, 2, LabelValueSide::Pick);
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code,
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code,
             InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_MAX_COUNT.code);
 }
 
 TEST(HcLabelValueMaxCountTest, LocationDropSideOnlyCountsDrop) {
   const auto score = EvalMaxCountLocation({0, 1}, {2, 3}, 2, LabelValueSide::Drop);
-  EXPECT_TRUE(score->is_feasible());
+  EXPECT_TRUE(score.is_feasible());
 }
 
 TEST(HcLabelValueMaxCountTest, LocationDropSideViolation) {
   const auto score = EvalMaxCountLocation({}, {0, 1, 2}, 2, LabelValueSide::Drop);
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code,
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code,
             InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_MAX_COUNT.code);
 }
 
 TEST(HcLabelValueMaxCountTest, LocationBothMergesSidesAndDeduplicates) {
   // 提货 {north, south} 与卸货 {south, east}：单侧都是 2 种，合并去重后是 3 种。
-  EXPECT_TRUE(EvalMaxCountLocation({0, 1}, {1, 2}, 3)->is_feasible());
+  EXPECT_TRUE(EvalMaxCountLocation({0, 1}, {1, 2}, 3).is_feasible());
   const auto score = EvalMaxCountLocation({0, 1}, {1, 2}, 2);
-  EXPECT_TRUE(score->is_infeasible());
-  EXPECT_EQ(score->reason.code, InfeasibleReasonCollection::LOCATION_LABEL_VALUE_MAX_COUNT.code);
+  EXPECT_TRUE(score.is_infeasible());
+  EXPECT_EQ(score.reason.code, InfeasibleReasonCollection::LOCATION_LABEL_VALUE_MAX_COUNT.code);
 }
 
 TEST(HcLabelValueMaxCountTest, LocationBothIsNotTwoSeparateChecks) {
   // 每侧各 2 种（都在上限 2 内），但合并后共 4 种，必须判为不可行。
-  EXPECT_TRUE(EvalMaxCountLocation({0, 1}, {2, 3}, 2)->is_infeasible());
+  EXPECT_TRUE(EvalMaxCountLocation({0, 1}, {2, 3}, 2).is_infeasible());
 }
 
 TEST(HcLabelValueMaxCountTest, LocationCrossSideSameValueCountsOnce) {
   // north 同时出现在两侧，合并后只有 {north, south} 两种。
-  EXPECT_TRUE(EvalMaxCountLocation({0}, {0, 1}, 2)->is_feasible());
-  EXPECT_TRUE(EvalMaxCountLocation({0}, {0, 1}, 1)->is_infeasible());
+  EXPECT_TRUE(EvalMaxCountLocation({0}, {0, 1}, 2).is_feasible());
+  EXPECT_TRUE(EvalMaxCountLocation({0}, {0, 1}, 1).is_infeasible());
 }
 
 TEST(HcLabelValueMaxCountTest, CrossWordUnion) {
@@ -545,10 +573,10 @@ TEST(HcLabelValueMaxCountTest, CrossWordUnion) {
     return constraint.eval(&load);
   };
 
-  EXPECT_TRUE(eval({0, 128}, {64}, 3)->is_feasible());
-  EXPECT_TRUE(eval({0, 128}, {64}, 2)->is_infeasible());
-  EXPECT_TRUE(eval({128}, {128}, 1)->is_feasible());
-  EXPECT_TRUE(eval({129}, {129}, 0)->is_infeasible());
+  EXPECT_TRUE(eval({0, 128}, {64}, 3).is_feasible());
+  EXPECT_TRUE(eval({0, 128}, {64}, 2).is_infeasible());
+  EXPECT_TRUE(eval({128}, {128}, 1).is_feasible());
+  EXPECT_TRUE(eval({129}, {129}, 0).is_infeasible());
 }
 
 TEST(HcLabelValueParserTest, ExclusiveParsesGroups) {
@@ -609,7 +637,7 @@ TEST(HcLabelValueParserTest, LocationEntityUsesLocationLabelset) {
   EXPECT_EQ(constraint->scope.label_ind, 0);
   EXPECT_EQ(constraint->scope.entity, LabelValueEntity::Location);
   EXPECT_EQ(constraint->scope.side, LabelValueSide::Both);
-  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset);
+  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset.get());
 }
 
 TEST(HcLabelValueParserTest, ParsesLocationSide) {
@@ -721,7 +749,7 @@ TEST(HcLabelValueParserTest, MaxCountParsesScopeAndLimit) {
   EXPECT_EQ(constraint->scope.label_ind, 0);
   EXPECT_EQ(constraint->scope.entity, LabelValueEntity::Location);
   EXPECT_EQ(constraint->scope.side, LabelValueSide::Pick);
-  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset);
+  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->location_labelset.get());
   EXPECT_EQ(constraint->max_count, 2);
 }
 
@@ -743,7 +771,7 @@ TEST(HcLabelValueParserTest, MaxCountOrderUsesOrderLabelset) {
       HardConstrParser::label_value_max_count(scenario.get(), item));
   ASSERT_NE(constraint, nullptr);
   EXPECT_EQ(constraint->scope.entity, LabelValueEntity::Order);
-  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->order_labelset);
+  EXPECT_EQ(constraint->scope.labelset, scenario->label_manager->order_labelset.get());
   EXPECT_EQ(constraint->max_count, 0);
 }
 
@@ -808,7 +836,7 @@ TEST(HcLabelValueManagerTest, RegistersConfiguredConstraints) {
   bool has_exclusive = false;
   bool has_compatible = false;
   bool has_max_count = false;
-  for (const HardConstraint* constraint : manager.constrs) {
+  for (const auto& constraint : manager.constrs) {
     has_exclusive |= constraint->code == HardConstrCode::LabelValueExclusive;
     has_compatible |= constraint->code == HardConstrCode::LabelValueCompatible;
     has_max_count |= constraint->code == HardConstrCode::LabelValueMaxCount;

@@ -4,7 +4,6 @@
 SDK 内容：
   include/             yun 各组件头文件 + vendored 依赖头文件
   lib/libyun_sdk.a     单体静态库（yun_* + spdlog/fmt/yaml-cpp/lua）
-                       Windows 下为 lib/yun_sdk.lib
   lib/cmake/yun/       yunConfig.cmake / yunConfigVersion.cmake
   src/                 yun_solver_binding.cpp
   CMakeLists.txt       消费方用 pybind11 构建 _core 的入口
@@ -94,8 +93,8 @@ def _platform_tag() -> str:
     raise SystemExit(f"不支持的平台: {system}/{machine}")
 
 
-def _lib_name(tag: str) -> str:
-    return "yun_sdk.lib" if tag.startswith("windows-") else "libyun_sdk.a"
+def _lib_name() -> str:
+    return "libyun_sdk.a"
 
 
 def _system_libs(tag: str) -> str:
@@ -158,9 +157,8 @@ def _configure_args(
             [
                 "-G",
                 "Ninja",
-                "-DCMAKE_C_COMPILER=clang-cl",
-                "-DCMAKE_CXX_COMPILER=clang-cl",
-                "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL",
+                "-DCMAKE_C_COMPILER=gcc",
+                "-DCMAKE_CXX_COMPILER=g++",
             ]
         )
     return args
@@ -203,7 +201,7 @@ def _merge_archives(archives: list[Path], target: Path, tag: str) -> None:
 
     if tag.startswith("macos-"):
         _run(["libtool", "-static", "-o", str(target), *map(str, archives)])
-    elif tag.startswith("linux-"):
+    elif tag.startswith(("linux-", "windows-")):
         if any(" " in str(path) for path in (*archives, target)):
             raise SystemExit(
                 "GNU ar 的 MRI 脚本不支持带空格的路径；"
@@ -211,8 +209,8 @@ def _merge_archives(archives: list[Path], target: Path, tag: str) -> None:
             )
         script = "\n".join(
             [
-                f"CREATE {target}",
-                *(f"ADDLIB {archive}" for archive in archives),
+                f"CREATE {target.as_posix()}",
+                *(f"ADDLIB {archive.as_posix()}" for archive in archives),
                 "SAVE",
                 "END",
                 "",
@@ -220,20 +218,6 @@ def _merge_archives(archives: list[Path], target: Path, tag: str) -> None:
         )
         print(f"+ ar -M ({len(archives)} archives)", flush=True)
         subprocess.run(["ar", "-M"], input=script, text=True, check=True)
-    elif tag.startswith("windows-"):
-        archiver = shutil.which("llvm-lib") or shutil.which("lib")
-        if archiver is None:
-            raise SystemExit(
-                "找不到 llvm-lib 或 lib；请安装 LLVM，或从 VS 开发者环境运行"
-            )
-        _run(
-            [
-                archiver,
-                "/nologo",
-                f"/OUT:{target}",
-                *map(str, archives),
-            ]
-        )
     else:
         raise SystemExit(f"未知平台标签: {tag}")
 
@@ -286,7 +270,7 @@ def _stage_sdk(
         if not (include_root / "yun" / component).is_dir():
             raise SystemExit(f"SDK 缺少组件头文件目录: include/yun/{component}")
 
-    lib_name = _lib_name(tag)
+    lib_name = _lib_name()
     _merge_archives(archives, sdk_root / "lib" / lib_name, tag)
 
     config = SDK_CONFIG_TEMPLATE.read_text(encoding="utf-8")
@@ -356,12 +340,10 @@ def main() -> None:
     elif tag.startswith("linux-"):
         _require_tool("ar", "binutils 应随 GCC 提供")
     elif tag.startswith("windows-"):
-        _require_tool("clang-cl", "安装 LLVM 或从 VS 开发者环境运行")
-        _require_tool("ninja", "python -m pip install ninja")
-        if shutil.which("llvm-lib") is None and shutil.which("lib") is None:
-            raise SystemExit(
-                "找不到 llvm-lib 或 lib；请安装 LLVM，或从 VS 开发者环境运行"
-            )
+        _require_tool("gcc", "MSYS2 UCRT64: pacman -S mingw-w64-ucrt-x86_64-gcc")
+        _require_tool("g++", "MSYS2 UCRT64: pacman -S mingw-w64-ucrt-x86_64-gcc")
+        _require_tool("ar", "binutils 应随 MinGW-w64 GCC 提供")
+        _require_tool("ninja", "MSYS2 UCRT64: pacman -S mingw-w64-ucrt-x86_64-ninja")
     if not CONAN_LOCK.is_file():
         raise SystemExit(f"找不到依赖锁文件: {CONAN_LOCK}")
 

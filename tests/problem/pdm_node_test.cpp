@@ -245,3 +245,17 @@ TEST(NodeOpsDeepCopyChain, RemapsRelatedPointersIntoCopiedChain) {
   EXPECT_EQ(src_pick_node->first->related, src_drop_node->first.get());
   EXPECT_EQ(src_pick_node->first->owner_node, src_pick_node);
 }
+
+TEST(NodeOpsDeepCopyChain, ClearsRelatedPointingOutsideChain) {
+  Node::UPtr src_head = BuildChain();
+  Node* src_pick_node = src_head->next.get();
+  auto outside = ActivityFactory::create_pair_activity(nullptr);
+  src_pick_node->first->set_related(outside.second.get());
+
+  Node::UPtr copy_head = NodeOps::deep_copy_chain(src_head.get());
+
+  Node* copy_pick_node = copy_head->next.get();
+  EXPECT_EQ(copy_pick_node->first->related, nullptr);
+  // 源链未被改写
+  EXPECT_EQ(src_pick_node->first->related, outside.second.get());
+}

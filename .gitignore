@@ -59,6 +59,14 @@ __pycache__/
 .DS_Store
 .DS_Store?
 
+# 本地插件 #
+######################
+.memsearch
+
+# profile文件 #
+######################
+*.collapsed
+
 # 说明：
 # - .codegraph/ 由 .codegraph/.gitignore 自行忽略（该目录保留一个 .gitignore 入库）。
 # - docs/superpowers/ 是否入库由人工决定，见 AGENTS.md；不要擅自 git add。

@@ -48,6 +48,32 @@ TEST_F(StraAlnsConfigTest, EmptyConfigKeepsGlobalDefaultsAndEmptyOperatorLists) 
   EXPECT_TRUE(config.repair_operator_params.empty());
 }
 
+TEST_F(StraAlnsConfigTest, ZeroMaxUnimprovedIterIsAccepted) {
+  this->lua.script(R"(
+    cfg = { max_unimproved_iter = 0 }
+  )");
+  const sol::table cfg = this->lua["cfg"];
+
+  const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
+
+  ASSERT_NE(config.parameter, nullptr);
+  EXPECT_EQ(config.parameter->max_unimproved_iter, 0);
+}
+
+TEST_F(StraAlnsConfigTest, NegativeMaxUnimprovedIterThrows) {
+  this->lua.script(R"(
+    cfg = { max_unimproved_iter = -1 }
+  )");
+  const sol::table cfg = this->lua["cfg"];
+
+  try {
+    const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    EXPECT_NE(std::string(e.what()).find("max_unimproved_iter"), std::string::npos);
+  }
+}
+
 TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
   this->lua.script(R"(
     cfg = {

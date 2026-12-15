@@ -101,10 +101,18 @@ std::vector<TimeWindowPlan> TimeWindowInfer::forward(
     const std::vector<TimeWindowPlan>& pre_node_plan_tws, const std::int64_t cost_time,
     const std::int64_t work_time, const std::vector<TimeWindow>& ori_tws) {
   std::vector<TimeWindowPlan> plan_node_tws;
-  for (const auto& pre_node_plan_tw : pre_node_plan_tws) {
-    forward_s_m(pre_node_plan_tw, cost_time, work_time, ori_tws, plan_node_tws);
-  }
+  forward_into(pre_node_plan_tws, cost_time, work_time, ori_tws, plan_node_tws);
   return plan_node_tws;
+}
+
+void TimeWindowInfer::forward_into(const std::vector<TimeWindowPlan>& pre_node_plan_tws,
+                                   const std::int64_t cost_time, const std::int64_t work_time,
+                                   const std::vector<TimeWindow>& ori_tws,
+                                   std::vector<TimeWindowPlan>& out) {
+  out.clear();
+  for (const auto& pre_node_plan_tw : pre_node_plan_tws) {
+    forward_s_m(pre_node_plan_tw, cost_time, work_time, ori_tws, out);
+  }
 }
 
 std::optional<TimeWindow> TimeWindowUntils::intersection(const TimeWindow& tw_a,

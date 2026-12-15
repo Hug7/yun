@@ -21,11 +21,14 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# ── 编译器支持门禁：Linux GCC / macOS AppleClang / Windows clang-cl ──
+# ── 编译器支持门禁 ────────────────────────────────────────
+# Linux GCC、macOS AppleClang；Windows 只接受 MinGW-w64 GCC。
+# clang++、clang-cl、cl.exe、Cygwin 与 32 位构建均被拒绝。
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
     message(FATAL_ERROR
-        "yun 支持 Linux GCC、macOS AppleClang、Windows clang-cl；"
-        "当前 C++ 编译器为 ${CMAKE_CXX_COMPILER_ID}，不支持 MSVC。")
+        "yun 支持 Linux GCC、macOS AppleClang，以及 Windows 上的 "
+        "MinGW-w64 GCC；"
+        "当前 C++ 编译器为 ${CMAKE_CXX_COMPILER_ID}。")
 endif()
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
@@ -39,25 +42,21 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang"
     message(FATAL_ERROR "需要 AppleClang >= 16（当前 ${CMAKE_CXX_COMPILER_VERSION}）")
 endif()
 
-# Linux 只支持 GCC；Clang 仅用于 macOS（AppleClang）和 Windows（clang-cl）
-if(UNIX AND NOT APPLE AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+# Linux 只支持 GCC；Cygwin/MSYS 不算 Linux，交给下面的 Windows 门禁
+if(UNIX AND NOT APPLE AND NOT CYGWIN AND NOT MSYS
+   AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     message(FATAL_ERROR "Linux 仅支持 GCC（当前 ${CMAKE_CXX_COMPILER_ID}）")
 endif()
 
 if(WIN32)
-    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
-       OR (DEFINED CMAKE_CXX_COMPILER_FRONTEND_VARIANT
-           AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
-        message(FATAL_ERROR
-            "Windows 仅支持 clang-cl（当前 ${CMAKE_CXX_COMPILER_ID}/"
-            "${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}）")
+    if(CYGWIN OR MSYS)
+        message(FATAL_ERROR "不支持 Cygwin/MSYS；Windows 仅支持 MinGW-w64 GCC")
     endif()
     if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
         message(FATAL_ERROR "Windows 仅支持 64 位构建")
     endif()
-    if(MSVC AND DEFINED CMAKE_MSVC_RUNTIME_LIBRARY
-       AND NOT CMAKE_MSVC_RUNTIME_LIBRARY MATCHES "DLL")
-        message(FATAL_ERROR "Windows 仅支持动态 MSVC 运行时（/MD 或 /MDd）")
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR "Windows 仅支持 MinGW-w64 GCC（当前 ${CMAKE_CXX_COMPILER_ID}）")
     endif()
 endif()
 
@@ -67,25 +66,14 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # ── 编译器诊断标志 ────────────────────────────────────────
-if(MSVC)
-    # clang-cl 也定义 MSVC；真正的 MSVC 已在上面被拒绝
-    add_compile_options(/W4 /utf-8)
-    add_compile_options($<$<CONFIG:Release>:/O2>)
-else()
-    add_compile_options(-Wall -Wextra -Wpedantic)
-    add_compile_options($<$<CONFIG:Release>:-O2>)
-endif()
+add_compile_options(-Wall -Wextra -Wpedantic)
+add_compile_options($<$<CONFIG:Release>:-O2>)
 
 # ── 平台特定设置 ──────────────────────────────────────────
 if(APPLE)
     # macOS：可选指定架构，默认跟随主机
     # set(CMAKE_OSX_ARCHITECTURES "arm64")   # M 系列
     # set(CMAKE_OSX_ARCHITECTURES "x86_64")  # Intel
-elseif(WIN32)
-    # Windows：MSVC 需要 _CRT_SECURE_NO_WARNINGS 等，视需要开启
-    # add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
-elseif(UNIX)
-    # Linux
 endif()
 
 # ── ASan（按需开启）──────────────────────────────────────

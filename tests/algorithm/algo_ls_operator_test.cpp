@@ -60,7 +60,7 @@ class StubLsNeighborhood final : public LsNeighborhood {
     return {};
   }
 
-  [[nodiscard]] Load* copy_load(const Load& /*load*/) const override { return nullptr; }
+  [[nodiscard]] Load::UPtr copy_load(const Load& /*load*/) const override { return nullptr; }
 
   bool apply(Load* /*from*/, Load* /*to*/, const LsMove& /*move*/) const override { return false; }
 
@@ -74,7 +74,8 @@ class StubLsNeighborhood final : public LsNeighborhood {
  * @brief 桩不访问 Load 内容，指向 nullptr 只为确定车次数量
  */
 void reset_loads(Solution& sol, const std::size_t load_count) {
-  sol.loads.assign(load_count, nullptr);
+  sol.loads.clear();
+  sol.loads.resize(load_count);
 }
 
 [[nodiscard]] std::string format_exchange(const LsMove& move) {

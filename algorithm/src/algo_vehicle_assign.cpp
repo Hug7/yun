@@ -32,8 +32,7 @@ struct CurrentAssignment {
   std::vector<int> load_count_on_vehicle;
 };
 
-CurrentAssignment collect_current_assignment(const std::vector<Load*>& loads,
-                                             const int vehicle_count) {
+CurrentAssignment collect_current_assignment(const Load::VecUPtr& loads, const int vehicle_count) {
   CurrentAssignment current;
   current.vehicle_ind.resize(loads.size());
   current.cost.resize(loads.size());
@@ -61,7 +60,7 @@ std::vector<int> compute_usable(const VehicleResource& resource,
 
 // 快照: 每行一个 load, 每列一个车型; 返回时所有 load 已恢复到原车型
 std::vector<double> snapshot_cost_matrix(const Problem* problem, const VehicleResource& resource,
-                                         const std::vector<Load*>& loads,
+                                         const Load::VecUPtr& loads,
                                          const CurrentAssignment& current,
                                          const std::vector<int>& usable) {
   const std::size_t col_count = static_cast<std::size_t>(resource.len);
@@ -75,7 +74,7 @@ std::vector<double> snapshot_cost_matrix(const Problem* problem, const VehicleRe
         cost[l * col_count + static_cast<std::size_t>(v)] = current.cost[l];
         continue;
       }
-      Load* load = loads[l];
+      Load* load = loads[l].get();
       load->change_vehicle(resource.vehicle_usages[static_cast<std::size_t>(v)]->vehicle);
       problem->eval_load(load);
       if (load->is_feasible()) {
@@ -84,7 +83,7 @@ std::vector<double> snapshot_cost_matrix(const Problem* problem, const VehicleRe
     }
   }
   for (std::size_t l = 0; l < loads.size(); ++l) {
-    Load* load = loads[l];
+    Load* load = loads[l].get();
     if (load->vehicle->ind != current.vehicle_ind[l]) {
       load->change_vehicle(
           resource.vehicle_usages[static_cast<std::size_t>(current.vehicle_ind[l])]->vehicle);
@@ -188,15 +187,15 @@ double assign_remaining(const std::vector<double>& cost, const int vehicle_count
 void apply_targets(const Problem* problem, Solution* sol, const VehicleResource& resource,
                    const std::vector<int>& current_vehicle_ind,
                    const std::vector<int>& target_vehicle) {
-  const std::vector<Load*>& loads = sol->loads;
+  const auto& loads = sol->loads;
   for (std::size_t i = 0; i < loads.size(); ++i) {
     if (target_vehicle[i] != current_vehicle_ind[i]) {
-      sol->release_vehicle_resource(loads[i]);
+      sol->release_vehicle_resource(loads[i].get());
     }
   }
   for (std::size_t i = 0; i < loads.size(); ++i) {
     if (target_vehicle[i] != current_vehicle_ind[i]) {
-      Load* load = loads[i];
+      Load* load = loads[i].get();
       load->change_vehicle(
           resource.vehicle_usages[static_cast<std::size_t>(target_vehicle[i])]->vehicle);
       problem->eval_load(load);
@@ -210,7 +209,7 @@ void apply_targets(const Problem* problem, Solution* sol, const VehicleResource&
 VehicleAssigner::VehicleAssigner(const Problem* problem) : problem(problem) {}
 
 double VehicleAssigner::call(Solution* sol) const {
-  const std::vector<Load*>& loads = sol->loads;
+  const auto& loads = sol->loads;
   const VehicleResource& resource = *sol->vehicle_resource;
   // 判断是否需要重新匹配车辆
   if (resource.len <= 1) {

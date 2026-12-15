@@ -41,29 +41,33 @@ namespace {
 class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    this->scenario = new Scenario{};
-    this->dim_manager = new DimensionManager();
-    this->label_manager = new LabelManager();
-    this->location_manager =
-        new LocationManager(this->label_manager->location_labelset, this->dim_manager);
-    this->vehicle_model_manager =
-        new VehicleModelManager(this->dim_manager, this->label_manager->vehicle_model_labelset);
-    this->carrier_manager = new CarrierManager(this->label_manager->carrier_labelset);
-    this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset, this->dim_manager);
-    this->scenario->set_dim_manager(this->dim_manager);
-    this->scenario->set_label_manager(this->label_manager);
-    this->scenario->set_location_manager(this->location_manager);
-    this->scenario->set_vehicle_model_manager(this->vehicle_model_manager);
-    this->scenario->set_carrier_manager(this->carrier_manager);
-    this->scenario->set_cargo_order_manager(this->cargo_order_manager);
+    this->scenario_owner = std::make_unique<Scenario>();
+    this->scenario = this->scenario_owner.get();
+    this->scenario->dim_manager = std::make_unique<DimensionManager>();
+    this->dim_manager = this->scenario->dim_manager.get();
+    this->scenario->label_manager = std::make_unique<LabelManager>();
+    this->label_manager = this->scenario->label_manager.get();
+    this->scenario->location_manager = std::make_unique<LocationManager>(
+        this->label_manager->location_labelset.get(), this->dim_manager);
+    this->location_manager = this->scenario->location_manager.get();
+    this->scenario->vehicle_model_manager = std::make_unique<VehicleModelManager>(
+        this->dim_manager, this->label_manager->vehicle_model_labelset.get());
+    this->vehicle_model_manager = this->scenario->vehicle_model_manager.get();
+    this->scenario->carrier_manager =
+        std::make_unique<CarrierManager>(this->label_manager->carrier_labelset.get());
+    this->carrier_manager = this->scenario->carrier_manager.get();
+    this->scenario->cargo_order_manager = std::make_unique<CargoOrderManager>(
+        this->label_manager->order_labelset.get(), this->dim_manager);
+    this->cargo_order_manager = this->scenario->cargo_order_manager.get();
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     auto logger = std::make_shared<spdlog::logger>("hc_time_window_slot_precheck_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
-    this->parameter = new Parameter(logger);
-    this->parameter->plan_datetime_range = new PlanDatetimeRange();
-    this->context = new LoadContext(this->scenario, this->parameter);
+    this->parameter_owner = std::make_unique<Parameter>(logger);
+    this->parameter = this->parameter_owner.get();
+    this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
+    this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
+    this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
   }
 
@@ -73,7 +77,11 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, DistMatrix* dist_matrix) {
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
     dim_vals[0] = 100;
-    return new VehicleModel(code, code, ind, nullptr, dist_matrix, dim_vals, nullptr, nullptr);
+    auto vehicle_model = std::make_unique<VehicleModel>(code, code, ind, nullptr, dist_matrix,
+                                                        dim_vals, nullptr, nullptr);
+    VehicleModel* vehicle_model_ptr = vehicle_model.get();
+    this->vehicle_models_.push_back(std::move(vehicle_model));
+    return vehicle_model_ptr;
   }
 
   Vehicle* MakeVehicle(VehicleModel* vehicle_model) {
@@ -82,14 +90,16 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   }
 
   // 全部站点对之间取同一耗时, 便于构造"行驶时间吃掉窗口"的用例
-  static DistMatrix* MakeDistMatrix(std::int64_t travel_time) {
-    auto* dist_matrix = new DistMatrix(0, DIST_MATRIX_LEN);
+  DistMatrix* MakeDistMatrix(std::int64_t travel_time) {
+    auto dist_matrix = std::make_unique<DistMatrix>(0, DIST_MATRIX_LEN);
     for (int orig_ind = 0; orig_ind < DIST_MATRIX_LEN; ++orig_ind) {
       for (int dest_ind = 0; dest_ind < DIST_MATRIX_LEN; ++dest_ind) {
         dist_matrix->set_dist_time(orig_ind, dest_ind, 0, travel_time);
       }
     }
-    return dist_matrix;
+    DistMatrix* dist_matrix_ptr = dist_matrix.get();
+    this->dist_matrices_.push_back(std::move(dist_matrix));
+    return dist_matrix_ptr;
   }
 
   Location* MakeLocation(const std::string& code) {
@@ -110,21 +120,28 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
     auto labelset_value = this->label_manager->order_labelset->empty_labelset_value();
     auto labelset_value_bitset = this->label_manager->order_labelset->empty_labelset_value_bitset();
     cargo_order->create_cargo_sub_order("SUB" + std::to_string(ind), "sub", dim_vals,
-                                        labelset_value, std::move(labelset_value_bitset), 1);
+                                        std::move(labelset_value), std::move(labelset_value_bitset),
+                                        1);
     std::vector<CargoOrder*> cargo_orders = {cargo_order};
-    return OrderFactory::creat_order(cargo_orders, ind, this->parameter->plan_datetime_range,
-                                     this->scenario, &this->tw_pattern_registry);
+    this->orders_.push_back(OrderFactory::creat_order(cargo_orders, ind,
+                                                      this->parameter->plan_datetime_range.get(),
+                                                      this->scenario, &this->tw_pattern_registry));
+    return this->orders_.back().get();
   }
 
   // 订单全部提货于同一站点: SPMD 下提货侧合并为一个 node
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders) {
-    auto* load = this->pattern.create_load(this->context);
+    auto load = this->pattern.create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load, order);
+      this->pattern.insert_last_delivery(load.get(), order);
     }
-    return load;
+    this->loads_.push_back(std::move(load));
+    return static_cast<LoadSPMD*>(this->loads_.back().get());
   }
 
+  std::unique_ptr<Scenario> scenario_owner;
+  std::unique_ptr<Parameter> parameter_owner;
+  std::unique_ptr<LoadContext> context_owner;
   Scenario* scenario{nullptr};
   DimensionManager* dim_manager{nullptr};
   LabelManager* label_manager{nullptr};
@@ -137,6 +154,10 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   Carrier* carrier{nullptr};
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
+  std::vector<Order::UPtr> orders_;
+  Load::VecUPtr loads_;
+  std::vector<std::unique_ptr<DistMatrix>> dist_matrices_;
+  VehicleModel::VecUPtr vehicle_models_;
 };
 
 // 链: first_node(车场) → pick → drop1 → drop2 → drop3 → last_node(车场)
@@ -162,7 +183,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotBeforePreviousWindow) {
   const std::vector<const Node*> compatible = {nodes[4]};
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = compatible}),
             HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotAfterNextWindow) {
@@ -182,7 +202,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotAfterNextWindow) {
   const HcTimeWindow time_window({});
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesMergedNodeWithEmptyIntersection) {
@@ -200,7 +219,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesMergedNodeWithEmptyIntersection) {
   const HcTimeWindow time_window({});
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, ManagerGatesSlotPrecheckByFlag) {
@@ -223,7 +241,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, ManagerGatesSlotPrecheckByFlag) {
   EXPECT_EQ(manager.precheck_slot(load, changed), HcPrecheckVerdict::kInfeasible);
   // 没有受影响节点时不推断
   EXPECT_EQ(manager.precheck_slot(load, std::vector<const Node*>{}), HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotWhenTravelTimeEatsWindow) {
@@ -246,7 +263,6 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesSlotWhenTravelTimeEatsWindow) {
   // 只看窗口时 100 ≤ 400 ≤ 2100 可以依次服务; 加上前驱到本节点 1000 的行驶时间后赶不上
   EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcTimeWindowSlotPrecheckTest, ManagerTakesMatricesFromScenarioNotFromLoadVehicle) {
@@ -272,7 +288,31 @@ TEST_F(HcTimeWindowSlotPrecheckTest, ManagerTakesMatricesFromScenarioNotFromLoad
   // 换不换 load 的车型都不影响结论
   load->vehicle = this->MakeVehicle(vehicle_model);
   EXPECT_EQ(manager.precheck_slot(load, changed), HcPrecheckVerdict::kInfeasible);
-  delete load;
+}
+
+TEST_F(HcTimeWindowSlotPrecheckTest, PrunesBySmallestTravelTimeAcrossMatrices) {
+  Location* pick = this->MakeLocation("L0");
+  Location* drop1 = this->MakeLocation("L1");
+  Location* drop2 = this->MakeLocation("L2");
+  Location* drop3 = this->MakeLocation("L3");
+  Order* o1 = this->MakeOrder(0, pick, drop1, 0, 1000, 100, 200);
+  Order* o2 = this->MakeOrder(1, pick, drop2, 0, 1000, 300, 400);
+  Order* o3 = this->MakeOrder(2, pick, drop3, 0, 1000, 2000, 2100);
+  LoadSPMD* load = this->MakeLoad({o1, o2, o3});
+
+  const std::vector<Node*> nodes = load->unfold_node_linked();
+  ASSERT_EQ(nodes.size(), 6);
+  const std::vector<const Node*> changed = {nodes[3]};
+
+  // 只有 1000 的慢矩阵时, 前驱赶不上本节点
+  const HcTimeWindow slow_time_window({MakeDistMatrix(1000)});
+  EXPECT_EQ(slow_time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kInfeasible);
+
+  // 任一车型能跑完就不该被剪: 最短行驶时间取自全部矩阵
+  const HcTimeWindow mixed_time_window({MakeDistMatrix(1000), MakeDistMatrix(100)});
+  EXPECT_EQ(mixed_time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kUnknown);
 }
 
 }  // namespace

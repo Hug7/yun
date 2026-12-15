@@ -91,6 +91,22 @@ class CargoOrderGroupRule {
 };
 
 /**
+ * @brief solution级约束参数
+ */
+class SolutionConstraints {
+ public:
+  /**
+   * @brief 未指派订单惩罚系数的默认值
+   */
+  static constexpr double DEFAULT_UNASSIGNED_ORDER_PENALTY = 10000.0;
+  /**
+   * @brief 未指派订单的惩罚系数
+   * @details 每个cargo order计一次
+   */
+  double unassigned_order_penalty{DEFAULT_UNASSIGNED_ORDER_PENALTY};
+};
+
+/**
  * @brief parameter configuration
  */
 class Parameter {
@@ -102,7 +118,7 @@ class Parameter {
   /**
    * @brief 计划时间范围
    */
-  PlanDatetimeRange* plan_datetime_range{nullptr};
+  std::unique_ptr<PlanDatetimeRange> plan_datetime_range{nullptr};
   /**
    * @brief 策略文件名
    */
@@ -125,7 +141,7 @@ class Parameter {
   /**
    * @brief cargo order分组规则
    */
-  CargoOrderGroupRule* cargo_order_group_rule{nullptr};
+  std::unique_ptr<CargoOrderGroupRule> cargo_order_group_rule{nullptr};
 
   // constraints
   /**
@@ -142,9 +158,12 @@ class Parameter {
    */
   std::vector<SoftConstrItem> soft_constr_items{};
 
-  explicit Parameter(const std::shared_ptr<spdlog::logger>& logger) : logger{logger} {};
+  /**
+   * @brief solution级约束参数
+   */
+  SolutionConstraints solution_constraints{};
 
-  ~Parameter();
+  explicit Parameter(const std::shared_ptr<spdlog::logger>& logger) : logger{logger} {};
 
   void parse_plan_datetime_range(const YamlNode& param_node);
 
@@ -169,6 +188,12 @@ class Parameter {
   void parse_hard_constr_precheck(const YamlNode& param_node);
 
   void parse_soft_constraints(const YamlNode& param_node);
+
+  /**
+   * @brief 解析solution级约束参数
+   */
+  void parse_solution_constraints(const YamlNode& param_node);
+
   /**
    * @brief 后处理
    * @details 根据场景数据更新参数
@@ -183,5 +208,5 @@ class Parameter {
  * @param scenario 场景
  * @param logger logger
  */
-Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
-                          const std::shared_ptr<spdlog::logger>& logger);
+std::unique_ptr<Parameter> load_parameter(const std::string& root_dir, const Scenario* scenario,
+                                          const std::shared_ptr<spdlog::logger>& logger);

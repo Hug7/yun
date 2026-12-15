@@ -75,8 +75,6 @@ jobs:
             arch: arm64
             python_arch: x64
             toolchain: apple
-            msvc_arch: ""
-            cmake_target: ""
             experimental: false
           - name: Linux x86_64 GCC 14
             slug: linux-x64-gcc-14
@@ -87,8 +85,6 @@ jobs:
             arch: x64
             python_arch: x64
             toolchain: gcc
-            msvc_arch: ""
-            cmake_target: ""
             experimental: false
           - name: Linux arm64 GCC 14
             slug: linux-arm64-gcc-14
@@ -99,33 +95,17 @@ jobs:
             arch: arm64
             python_arch: arm64
             toolchain: gcc
-            msvc_arch: ""
-            cmake_target: ""
             experimental: false
-          - name: Windows x64 clang-cl
-            slug: windows-x64-clang-cl
+          - name: Windows x64 MinGW-w64
+            slug: windows-x64-mingw
             os: windows-2022
-            cc: clang-cl
-            cxx: clang-cl
+            cc: gcc
+            cxx: g++
             generator: -G Ninja
             arch: x64
             python_arch: x64
-            toolchain: clang-cl
-            msvc_arch: x64
-            cmake_target: ""
-            experimental: false
-          - name: Windows arm64 clang-cl
-            slug: windows-arm64-clang-cl
-            os: windows-11-arm
-            cc: clang-cl
-            cxx: clang-cl
-            generator: -G Ninja
-            arch: arm64
-            python_arch: arm64
-            toolchain: clang-cl
-            msvc_arch: arm64
-            cmake_target: aarch64-pc-windows-msvc
-            # windows-11-arm 仍是 public preview；稳定后改成 false
+            toolchain: mingw
+            # MSYS2 依赖多从源码构建，耗时较长
             experimental: true
     steps:
       - uses: actions/checkout@v5
@@ -141,33 +121,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y g++-14 ninja-build
 
-      # ilammy/msvc-dev-cmd 仍声明 node20（上游 2024-04 后停更，node24 的
-      # PR 未合并）；这里改用持续维护、已切到 node24 的分支，输入兼容。
-      - name: Prepare MSVC environment
+      - name: Setup MSYS2 (UCRT64)
         if: runner.os == 'Windows'
-        uses: TheMrMilchmann/setup-msvc-dev@v4.1.0
+        id: msys2
+        uses: msys2/setup-msys2@v2
         with:
-          arch: ${{ matrix.msvc_arch }}
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
 
-      - name: Install Ninja (Windows)
-        if: runner.os == 'Windows'
-        run: choco install ninja -y --no-progress
-
-      - name: Expose LLVM (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: printf '%s\n' 'C:\Program Files\LLVM\bin' >> "$GITHUB_PATH"
-
-      - name: Ensure LLVM (Windows)
+      - name: Expose MSYS2 UCRT64 tools
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          if (Get-Command clang-cl -ErrorAction SilentlyContinue) {
-            clang-cl --version
-            exit 0
-          }
-          choco install llvm -y --no-progress
-          & "C:\Program Files\LLVM\bin\clang-cl.exe" --version
+          $root = "${{ steps.msys2.outputs.msys2-location }}"
+          "$root\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Check compiler
         shell: bash
@@ -201,11 +172,6 @@ jobs:
           else
             root="$GITHUB_WORKSPACE"
           fi
-          # 让 conan 构建依赖时也使用 ARM64 目标（包括 x64 clang-cl 交叉编译的情况）
-          if [ -n "${{ matrix.cmake_target }}" ]; then
-            export CFLAGS="--target=${{ matrix.cmake_target }}"
-            export CXXFLAGS="--target=${{ matrix.cmake_target }}"
-          fi
           args=(
             -S "$root"
             -B build/ci
@@ -217,12 +183,6 @@ jobs:
             -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$root/cmake/conan.cmake"
             "-DCONAN_INSTALL_ARGS=--build=missing;--lockfile=$root/conan.lock"
           )
-          if [ -n "${{ matrix.cmake_target }}" ]; then
-            args+=(
-              -DCMAKE_C_COMPILER_TARGET="${{ matrix.cmake_target }}"
-              -DCMAKE_CXX_COMPILER_TARGET="${{ matrix.cmake_target }}"
-            )
-          fi
           if [ -n "${{ matrix.generator }}" ]; then
             args+=(-G Ninja)
           fi
@@ -271,16 +231,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macOS arm64
-            slug: macos-arm64
-            os: macos-15
-            cc: clang
-            cxx: clang++
-            generator: ""
-            arch: arm64
-            python_arch: x64
-            toolchain: apple
-            experimental: false
           - name: Linux x86_64 GCC 14
             slug: linux-x64-gcc-14
             os: ubuntu-24.04

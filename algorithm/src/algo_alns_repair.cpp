@@ -72,8 +72,8 @@ bool RankedCellLess::operator()(const RankedCell& lhs, const RankedCell& rhs) co
 // ====== implement of RepairMatrix ======
 RepairMatrix::RepairMatrix(ParallelExecutor* _executor, const SolverContext* _context,
                            Solution* _sol, std::vector<Segment> _segments)
-    : RepairMatrix(_executor, _context->load_editor, _context->problem->load_context, _sol,
-                   std::move(_segments)) {
+    : RepairMatrix(_executor, _context->load_editor.get(), _context->problem->load_context.get(),
+                   _sol, std::move(_segments)) {
   this->context = _context;
 }
 
@@ -113,7 +113,7 @@ RepairCell RepairMatrix::eval_cell(const int segment_ind, const int load_ind,
   std::uint64_t watched = 0;
   // 只评估计划, 不物化 Load: 常驻内存不再随候选数增长
   const std::optional<InsertPlan> plan =
-      this->load_editor->evaluate_insert(this->sol->loads[static_cast<std::size_t>(load_ind)],
+      this->load_editor->evaluate_insert(this->sol->loads[static_cast<std::size_t>(load_ind)].get(),
                                          &this->segments[static_cast<std::size_t>(segment_ind)],
                                          *this->sol->vehicle_resource, store_buffer, &watched);
   if (plan.has_value()) {
@@ -216,8 +216,8 @@ void RepairMatrix::commit(const RepairCellView& view) {
   // 按候选记录的槽位与车型重做插入
   const InsertPlan plan{
       .slot_ind = cell.slot_ind, .vehicle = plan_vehicle, .obj_val = ori_obj_val + cell.delta};
-  Load* result_load = this->load_editor->apply_insert(
-      this->sol->loads[static_cast<std::size_t>(load_ind)],
+  Load::UPtr result_load = this->load_editor->apply_insert(
+      this->sol->loads[static_cast<std::size_t>(load_ind)].get(),
       &this->segments[static_cast<std::size_t>(segment_ind)], plan, nullptr);
 #ifndef NDEBUG
   // check: 重做后的目标值变化必须等于评估时的 delta
@@ -237,7 +237,7 @@ void RepairMatrix::commit(const RepairCellView& view) {
     this->commit_trace->push_back(view);
   }
   // 替换 solution 中的 load
-  this->sol->update_load(load_ind, result_load);
+  this->sol->update_load(load_ind, std::move(result_load));
   // 重置 cell
   cell = RepairCell{};
   // 移除 segment 在 solution 中未指派的订单
@@ -467,13 +467,12 @@ bool RepairMatrix::idle_segment_create_load() {
   for (const int& segment_ind : this->idle_segment_indices) {
     const Segment& segment = this->segments[static_cast<std::size_t>(segment_ind)];
     // 从空 load 起手: 内部过滤可用车辆并挑选最优车型, 无可行车时返回 infeasible 的 load
-    Load* load = this->load_editor->build(segment.orders, *this->sol->vehicle_resource);
+    Load::UPtr load = this->load_editor->build(segment.orders, *this->sol->vehicle_resource);
     if (load->is_infeasible()) {
-      delete load;
       continue;
     }
     // 归档到 solution: 内部占用车辆资源, 并按 orders 擦除未指派订单
-    this->sol->add_load(load, segment.orders);
+    this->sol->add_load(std::move(load), segment.orders);
     const int new_load_ind = static_cast<int>(this->sol->loads.size()) - 1;
     // 先移除已消费的 segment, 否则它会参与下面的补列
     this->remove_segment(segment_ind);

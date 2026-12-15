@@ -112,8 +112,8 @@ struct LsReport {
  *                  近邻数取 `LsParameter::knn_neighbor_count`；图由 `LsSearch` 持有，
  *                  首次搜索时构建一次，多次搜索复用。
  * @pre   sol 非空；所有 Load 非空（get_order_count() > 0）且已 eval_load 过（可行）
- * @pre   context->problem 非空；context->problem->pd_pattern 支持 LS（v1 仅 SPMD）
- * @post  sol->total_obj_val() 不增；loads.size()、各 load->vehicle、unassigned_orders、
+ * @pre   context->problem.get() 非空；context->problem->pd_pattern 支持 LS（v1 仅 SPMD）
+ * @post  Problem::total_obj_val(*sol) 不增；loads.size()、各 load->vehicle、unassigned_orders、
  *        orders_view 不变；所有 Load 可行且非空
  * @throws std::invalid_argument 前置条件不满足 / 参数非法 / pattern 不支持
  */

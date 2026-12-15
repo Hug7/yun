@@ -266,3 +266,14 @@ soft_constraints:
   - code: Distance
     params: {dist_factor: 0.5}
 ```
+
+### solution_constraints
+
+解级别的约束参数。
+
+* `unassigned_order_penalty`：未指派订单的惩罚系数，每个 cargo order 计一次，默认值 `10000`，取值范围 `[0, 1000000000]`。
+
+```yaml
+solution_constraints:
+  unassigned_order_penalty: 10000
+```

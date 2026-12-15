@@ -30,26 +30,27 @@ class StandardCsvReader {
    * @brief 读取维度
    * @return DimensionManager* 维度管理器
    */
-  [[nodiscard]] DimensionManager* loading_dimension() const;
+  [[nodiscard]] std::unique_ptr<DimensionManager> loading_dimension() const;
   /**
    * @brief 读取标签
    * @return LabelManager* 标签管理器
    */
-  [[nodiscard]] LabelManager* loading_label() const;
+  [[nodiscard]] std::unique_ptr<LabelManager> loading_label() const;
   /**
    * @brief 读取站点
    * @param label_manager 标签管理器
    * @param dim_manager 维度管理器
    * @return LocationManager* 站点管理器
    */
-  [[nodiscard]] LocationManager* loading_location(LabelManager* label_manager,
-                                                  DimensionManager* dim_manager) const;
+  [[nodiscard]] std::unique_ptr<LocationManager> loading_location(
+      LabelManager* label_manager, DimensionManager* dim_manager) const;
   /**
    * @brief 读取距离矩阵
    * @param location_manager 站点管理器
    * @return DistMatrixManager* 距离矩阵管理器
    */
-  [[nodiscard]] DistMatrixManager* loading_dist_matrix(LocationManager* location_manager) const;
+  [[nodiscard]] std::unique_ptr<DistMatrixManager> loading_dist_matrix(
+      LocationManager* location_manager) const;
   /**
    * @brief 读取车型
    * @param dimension_manager 维度管理器
@@ -57,7 +58,7 @@ class StandardCsvReader {
    * @param dist_matrix_manager 距离矩阵管理器
    * @return VehicleModelManager* 车型管理器
    */
-  [[nodiscard]] VehicleModelManager* loading_vehicle_model(
+  [[nodiscard]] std::unique_ptr<VehicleModelManager> loading_vehicle_model(
       DimensionManager* dimension_manager, LabelManager* label_manager,
       DistMatrixManager* dist_matrix_manager) const;
   /**
@@ -65,16 +66,16 @@ class StandardCsvReader {
    * @param label_manager 标签管理器
    * @return CarrierManager* 承运商管理器
    */
-  [[nodiscard]] CarrierManager* loading_carrier(LabelManager* label_manager) const;
+  [[nodiscard]] std::unique_ptr<CarrierManager> loading_carrier(LabelManager* label_manager) const;
   /**
    * @brief 读取订单
    * @param location_manager 站点管理器
    * @param dimension_manager 维度管理器
    * @param label_manager 标签管理器
    */
-  [[nodiscard]] CargoOrderManager* loading_cargo_order(LocationManager* location_manager,
-                                                       DimensionManager* dimension_manager,
-                                                       LabelManager* label_manager) const;
+  [[nodiscard]] std::unique_ptr<CargoOrderManager> loading_cargo_order(
+      LocationManager* location_manager, DimensionManager* dimension_manager,
+      LabelManager* label_manager) const;
   /**
    * @brief 读取车辆
    * @param carrier_manager 承运商管理器
@@ -92,11 +93,10 @@ class StandardCsvReader {
    * @param location_manager 站点管理器
    * @return ChargeManager* 计费管理器（未配置计费表时返回未启用对象）
    */
-  [[nodiscard]] ChargeManager* loading_charge(DimensionManager* dimension_manager,
-                                              LabelManager* label_manager,
-                                              CarrierManager* carrier_manager,
-                                              VehicleModelManager* vehicle_model_manager,
-                                              LocationManager* location_manager) const;
+  [[nodiscard]] std::unique_ptr<ChargeManager> loading_charge(
+      DimensionManager* dimension_manager, LabelManager* label_manager,
+      CarrierManager* carrier_manager, VehicleModelManager* vehicle_model_manager,
+      LocationManager* location_manager) const;
   /**
    * @brief 读取车辆可用车辆
    * @param carrier_manager 承运商管理器
@@ -120,5 +120,5 @@ class StandardCsvReader {
    * @brief 加载场景
    * @return Scenario* 场景
    */
-  Scenario* loading_scenario();
+  std::unique_ptr<Scenario> loading_scenario();
 };

@@ -32,42 +32,39 @@ constexpr char TEMPERATURE_LABEL_CODE[] = "temperature";
 class PdmOrderBuilderTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    this->scenario = new Scenario{};
-    this->dim_manager = new DimensionManager();
-    this->label_manager = new LabelManager();
-    this->location_manager =
-        new LocationManager(this->label_manager->location_labelset, this->dim_manager);
-    this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset, this->dim_manager);
-    this->scenario->set_dim_manager(this->dim_manager);
-    this->scenario->set_label_manager(this->label_manager);
-    this->scenario->set_location_manager(this->location_manager);
-    this->scenario->set_cargo_order_manager(this->cargo_order_manager);
+    this->scenario = std::make_unique<Scenario>();
+    this->scenario->dim_manager = std::make_unique<DimensionManager>();
+    this->scenario->label_manager = std::make_unique<LabelManager>();
+    this->scenario->location_manager = std::make_unique<LocationManager>(
+        this->scenario->label_manager->location_labelset.get(), this->scenario->dim_manager.get());
+    this->scenario->cargo_order_manager = std::make_unique<CargoOrderManager>(
+        this->scenario->label_manager->order_labelset.get(), this->scenario->dim_manager.get());
+    this->dim_manager = this->scenario->dim_manager.get();
+    this->label_manager = this->scenario->label_manager.get();
+    this->location_manager = this->scenario->location_manager.get();
+    this->cargo_order_manager = this->scenario->cargo_order_manager.get();
 
     // 订单标签集合加一个 5 取值标签，取值 ind 按添加顺序为 0..4
-    auto* order_label =
-        new Label(TEMPERATURE_LABEL_CODE, TEMPERATURE_LABEL_CODE,
-                  static_cast<int>(this->label_manager->order_labelset->labels.size()));
+    auto order_label = std::make_unique<Label>(
+        TEMPERATURE_LABEL_CODE, TEMPERATURE_LABEL_CODE,
+        static_cast<int>(this->label_manager->order_labelset->labels.size()));
     for (const char* value : {"cold", "ambient", "dangerous", "fragile", "normal"}) {
       order_label->add_label_value(value);
     }
-    this->label_manager->order_labelset->add_label(order_label);
-    this->temperature_label = order_label;
+    Label* order_label_ptr = order_label.get();
+    this->label_manager->order_labelset->add_label(order_label_ptr);
+    this->label_manager->labels.push_back(std::move(order_label));
+    this->temperature_label = order_label_ptr;
     this->temperature_label_ind =
         this->label_manager->order_labelset->get_label_ind(TEMPERATURE_LABEL_CODE);
 
     auto logger = std::make_shared<spdlog::logger>("pdm_order_builder_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
-    this->parameter = new Parameter(logger);
-    this->parameter->plan_datetime_range = new PlanDatetimeRange();
+    this->parameter = std::make_unique<Parameter>(logger);
+    this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
 
     this->pick_loc = this->MakeLocation("P0");
     this->drop_loc = this->MakeLocation("D0");
-  }
-
-  void TearDown() override {
-    delete this->parameter;
-    delete this->scenario;
   }
 
   Location* MakeLocation(const std::string& code) {
@@ -79,11 +76,12 @@ class PdmOrderBuilderTest : public ::testing::Test {
                              int weight = 0) {
     auto* cargo_order =
         this->cargo_order_manager->create_cargo_order(code, code, this->pick_loc, this->drop_loc);
-    auto* labelset_value = this->label_manager->order_labelset->empty_labelset_value();
+    auto labelset_value = this->label_manager->order_labelset->empty_labelset_value();
     auto labelset_value_bitset = this->label_manager->order_labelset->empty_labelset_value_bitset();
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
-    auto* sub_order = cargo_order->create_cargo_sub_order(
-        code + "_sub", "sub", dim_vals, labelset_value, std::move(labelset_value_bitset), 1);
+    auto* sub_order = cargo_order->create_cargo_sub_order(code + "_sub", "sub", dim_vals,
+                                                          std::move(labelset_value),
+                                                          std::move(labelset_value_bitset), 1);
     for (const auto& value : values) {
       sub_order->update_labelset_value(this->temperature_label_ind,
                                        this->temperature_label->get_label_value(value));
@@ -93,7 +91,7 @@ class PdmOrderBuilderTest : public ::testing::Test {
   }
 
   CargoOrderGroupRule MakeRule(const std::vector<std::vector<std::string>>& label_value_groups) {
-    CargoOrderGroupRule rule(this->label_manager->order_labelset);
+    CargoOrderGroupRule rule(this->label_manager->order_labelset.get());
     rule.set_rule(TEMPERATURE_LABEL_CODE, label_value_groups);
     return rule;
   }
@@ -111,12 +109,12 @@ class PdmOrderBuilderTest : public ::testing::Test {
     return group_cargo_orders_by_label(cargo_orders, &rule, is_deliverable);
   }
 
-  Scenario* scenario{nullptr};
+  std::unique_ptr<Scenario> scenario;
   DimensionManager* dim_manager{nullptr};
   LabelManager* label_manager{nullptr};
   LocationManager* location_manager{nullptr};
   CargoOrderManager* cargo_order_manager{nullptr};
-  Parameter* parameter{nullptr};
+  std::unique_ptr<Parameter> parameter;
   Label* temperature_label{nullptr};
   int temperature_label_ind{-1};
   Location* pick_loc{nullptr};
@@ -215,7 +213,7 @@ TEST_F(PdmOrderBuilderTest, EmptyLabelValuesMergeInLastRound) {
 
 TEST_F(PdmOrderBuilderTest, GroupWithoutAnyRuleMergesBucketInOrder) {
   // label 为空表示不按标签值分组，整个桶按顺序贪心合并
-  const CargoOrderGroupRule rule(this->label_manager->order_labelset);
+  const CargoOrderGroupRule rule(this->label_manager->order_labelset.get());
   auto* cold = this->MakeCargoOrder("CO0", {"cold"}, 60);
   auto* ambient = this->MakeCargoOrder("CO1", {"ambient"}, 60);
 
@@ -227,7 +225,7 @@ TEST_F(PdmOrderBuilderTest, GroupWithoutAnyRuleMergesBucketInOrder) {
 }
 
 TEST_F(PdmOrderBuilderTest, GroupWithoutAnyRuleKeepsWholeBucketWhenDeliverable) {
-  const CargoOrderGroupRule rule(this->label_manager->order_labelset);
+  const CargoOrderGroupRule rule(this->label_manager->order_labelset.get());
   auto* cold = this->MakeCargoOrder("CO0", {"cold"}, 60);
   auto* ambient = this->MakeCargoOrder("CO1", {"ambient"}, 60);
 
@@ -327,7 +325,7 @@ TEST_F(PdmOrderBuilderTest, SetRuleSortsLabelValueIndicesInsideGroup) {
 }
 
 TEST_F(PdmOrderBuilderTest, SetRuleRejectsUnknownLabelValue) {
-  CargoOrderGroupRule rule(this->label_manager->order_labelset);
+  CargoOrderGroupRule rule(this->label_manager->order_labelset.get());
   EXPECT_THROW(rule.set_rule(TEMPERATURE_LABEL_CODE, {{"cold"}, {"frozen"}}), std::runtime_error);
 }
 

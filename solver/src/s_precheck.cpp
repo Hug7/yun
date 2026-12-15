@@ -18,13 +18,13 @@
 
 // ====== implement of SolverPrecheck ======
 InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_order) const {
-  Problem* problem = this->context->problem;
+  Problem* problem = this->context->problem.get();
 
   // construct order
   auto cargo_orders = std::vector<CargoOrder*>({cargo_order});
-  const std::unique_ptr<Order> order(
-      OrderFactory::creat_tmp_order(cargo_orders, problem->parameter->plan_datetime_range,
-                                    problem->scenario, &problem->tw_pattern_registry));
+  const auto order =
+      OrderFactory::creat_tmp_order(cargo_orders, problem->parameter->plan_datetime_range.get(),
+                                    problem->scenario, &problem->tw_pattern_registry);
   auto orders = std::vector<const Order*>({order.get()});
 
   // 预检用临时 Order 构造 Load 并求值, 该 Order 在本函数末尾释放。这里仍挂一个函数局部的
@@ -36,24 +36,24 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
   // try all vehicles
   const auto& vehicles = problem->scenario->carrier_manager->vehicles;
   bool has_feasible_flag = false;
-  for (auto& vehicle : vehicles) {
+  for (const auto& vehicle_ptr : vehicles) {
+    Vehicle* vehicle = vehicle_ptr.get();
     // check vehicle resource
     if (vehicle->unusable()) {
       infeasible_cargo_order->record_vehicle_infeasible_reasons(
           InfeasibleReasonCollection::VEHICLE_RESOURCE, vehicle);
       continue;
     }
-    std::unique_ptr<Load> cur_load(
-        this->context->load_editor->build(orders, vehicle, &precheck_tw_buffer));
+    auto cur_load = this->context->load_editor->build(orders, vehicle, &precheck_tw_buffer);
     // check feasibility
     if (cur_load->constr_profile->is_infeasible()) {
-      auto& cur_constr_profile = cur_load->constr_profile;
+      const auto& cur_constr_profile = cur_load->constr_profile;
       // record hard constr scores
-      for (auto& hard_score : cur_constr_profile->hard_constr_scores) {
+      for (const auto& hard_score : cur_constr_profile->hard_constr_scores) {
         infeasible_cargo_order->record_hard_score(hard_score, vehicle);
       }
       // record cost constr scores
-      for (auto& cost_score : cur_constr_profile->cost_constr_scores) {
+      for (const auto& cost_score : cur_constr_profile->cost_constr_scores) {
         infeasible_cargo_order->record_cost_score(cost_score, vehicle);
       }
     } else {
@@ -75,7 +75,7 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
 bool SolverPrecheck::call() {
   this->infeasible_cargo_orders = std::vector<InfeasibleCargoOrder::UPtr>();
   for (const auto& cargo_order : this->context->scenario->cargo_order_manager->cargo_orders) {
-    auto infeasible_cargo_order = this->check_cargo_order(cargo_order);
+    auto infeasible_cargo_order = this->check_cargo_order(cargo_order.get());
     if (infeasible_cargo_order == nullptr) {
       continue;
     }

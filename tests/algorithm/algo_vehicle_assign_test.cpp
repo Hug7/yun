@@ -31,22 +31,22 @@ double eval_cost(Problem* problem, Load* load, const Vehicle* vehicle) {
 
 /** @brief 按 assignment 构造解; 每个 load 固定在其车型上, 容量由调用方保证 */
 std::unique_ptr<Solution> make_solution(const AlnsRepairFixture& fixture,
-                                        const std::vector<int>& order_inds,
+                                        const std::vector<int>& order_indices,
                                         const std::vector<const Vehicle*>& assignment) {
-  if (order_inds.size() != assignment.size()) {
+  if (order_indices.size() != assignment.size()) {
     throw std::invalid_argument("make_solution: order_inds and assignment size mismatch");
   }
   auto solution = std::make_unique<Solution>();
   solution->vehicle_resource =
-      ResourceFactory::create_vehicle_resource(fixture.problem()->scenario->carrier_manager);
+      ResourceFactory::create_vehicle_resource(fixture.problem()->scenario->carrier_manager.get());
   for (std::size_t i = 0; i < assignment.size(); ++i) {
     const std::vector<const Order*> orders{
-        fixture.orders()[static_cast<std::size_t>(order_inds[i])]};
-    Load* load = fixture.load_editor()->build(orders, assignment[i], nullptr);
+        fixture.orders()[static_cast<std::size_t>(order_indices[i])]};
+    auto load = fixture.load_editor()->build(orders, assignment[i], nullptr);
     if (load == nullptr || load->is_infeasible()) {
       throw std::runtime_error("make_solution: build returned null or infeasible load");
     }
-    solution->add_load(load, orders);
+    solution->add_load(std::move(load), orders);
   }
   return solution;
 }
@@ -57,11 +57,11 @@ std::unique_ptr<Solution> make_solution(const AlnsRepairFixture& fixture,
  * @details 枚举结束后把所有 load 恢复到调用前的车型
  */
 double brute_force_optimum(const Problem* problem, const VehicleResource& resource,
-                           const std::vector<Load*>& loads, std::vector<const Vehicle*>& best) {
+                           const Load::VecUPtr& loads, std::vector<const Vehicle*>& best) {
   Problem* mutable_problem = const_cast<Problem*>(problem);
   std::vector<const Vehicle*> originals;
   originals.reserve(loads.size());
-  for (const Load* load : loads) {
+  for (const auto& load : loads) {
     originals.push_back(load->vehicle);
   }
 
@@ -83,7 +83,7 @@ double brute_force_optimum(const Problem* problem, const VehicleResource& resour
       if (used[static_cast<std::size_t>(vi)] >= resource.vehicle_usages[vi]->max_usable) {
         continue;
       }
-      const double cost = eval_cost(mutable_problem, loads[ind], vehicle);
+      const double cost = eval_cost(mutable_problem, loads[ind].get(), vehicle);
       if (!std::isfinite(cost) || acc + cost >= best_cost) {
         continue;
       }
@@ -98,7 +98,7 @@ double brute_force_optimum(const Problem* problem, const VehicleResource& resour
 
   for (std::size_t i = 0; i < loads.size(); ++i) {
     loads[i]->change_vehicle(originals[i]);
-    mutable_problem->eval_load(loads[i]);
+    mutable_problem->eval_load(loads[i].get());
   }
   return best_cost;
 }
@@ -108,14 +108,14 @@ void apply_assignment(Solution* solution, Problem* problem,
                       const std::vector<const Vehicle*>& assignment) {
   for (std::size_t i = 0; i < solution->loads.size(); ++i) {
     if (solution->loads[i]->vehicle != assignment[i]) {
-      solution->release_vehicle_resource(solution->loads[i]);
+      solution->release_vehicle_resource(solution->loads[i].get());
     }
   }
   for (std::size_t i = 0; i < solution->loads.size(); ++i) {
     if (solution->loads[i]->vehicle != assignment[i]) {
       solution->loads[i]->change_vehicle(assignment[i]);
-      problem->eval_load(solution->loads[i]);
-      solution->occupy_vehicle_resource(solution->loads[i]);
+      problem->eval_load(solution->loads[i].get());
+      solution->occupy_vehicle_resource(solution->loads[i].get());
     }
   }
 }
@@ -136,7 +136,7 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithThreeLoads) {
   AlnsRepairFixture fixture;
   // 三辆车各装一个车次, 但把车次错配到非最优车型上
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   std::unique_ptr<Solution> solution =
       make_solution(fixture, {0, 1, 2}, {vehicle_of(1), vehicle_of(2), vehicle_of(0)});
@@ -146,13 +146,13 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithThreeLoads) {
   const double optimum =
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
-  const double old_total = solution->total_obj_val();
+  const double old_total = problem->total_obj_val(*solution);
   ASSERT_GT(old_total, optimum + 1.0) << "场景必须从次优解出发";
 
   VehicleAssigner assigner(problem);
   const double delta = assigner.call(solution.get());
 
-  const double new_total = solution->total_obj_val();
+  const double new_total = problem->total_obj_val(*solution);
   EXPECT_NEAR(new_total, optimum, 1e-9);
   EXPECT_NEAR(delta, old_total - new_total, 1e-9);
   EXPECT_GT(delta, 0.0);
@@ -162,7 +162,7 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithThreeLoads) {
 TEST(VehicleReassign, MatchesBruteForceOptimumWithIdleVehicle) {
   AlnsRepairFixture fixture;
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   std::unique_ptr<Solution> solution =
       make_solution(fixture, {0, 1}, {vehicle_of(1), vehicle_of(2)});
@@ -172,13 +172,13 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithIdleVehicle) {
   const double optimum =
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
-  const double old_total = solution->total_obj_val();
+  const double old_total = problem->total_obj_val(*solution);
   ASSERT_GT(old_total, optimum + 1.0) << "场景必须从次优解出发";
 
   VehicleAssigner assigner(problem);
   const double delta = assigner.call(solution.get());
 
-  EXPECT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  EXPECT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   EXPECT_NEAR(delta, old_total - optimum, 1e-9);
   expect_resource_consistent(*solution);
 }
@@ -186,7 +186,7 @@ TEST(VehicleReassign, MatchesBruteForceOptimumWithIdleVehicle) {
 TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
   AlnsRepairFixture fixture;
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   std::unique_ptr<Solution> solution =
       make_solution(fixture, {0, 1, 2}, {vehicle_of(1), vehicle_of(2), vehicle_of(0)});
@@ -197,11 +197,11 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
   apply_assignment(solution.get(), problem, best);
-  ASSERT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  ASSERT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   expect_resource_consistent(*solution);
 
   std::vector<const Vehicle*> vehicles_before;
-  for (const Load* load : solution->loads) {
+  for (const auto& load : solution->loads) {
     vehicles_before.push_back(load->vehicle);
   }
 
@@ -209,7 +209,7 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
   const double delta = assigner.call(solution.get());
 
   EXPECT_DOUBLE_EQ(delta, 0.0);
-  EXPECT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  EXPECT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   for (std::size_t i = 0; i < solution->loads.size(); ++i) {
     EXPECT_EQ(solution->loads[i]->vehicle, vehicles_before[i]);
   }
@@ -219,7 +219,7 @@ TEST(VehicleReassign, KeepsSolutionWhenAlreadyOptimal) {
 TEST(VehicleReassign, ResolvesCapacityContentionByAssignment) {
   AlnsRepairFixture fixture;
   auto vehicle_of = [&](const int ind) {
-    return fixture.scenario()->carrier_manager->vehicles[ind];
+    return fixture.scenario()->carrier_manager->vehicles[ind].get();
   };
   // O3 与 O4 的最优车型都是 V2, 但 V2 只有 1 个可用; O0 的最优车型 V0 独占
   std::unique_ptr<Solution> solution =
@@ -230,13 +230,13 @@ TEST(VehicleReassign, ResolvesCapacityContentionByAssignment) {
   const double optimum =
       brute_force_optimum(problem, *solution->vehicle_resource, solution->loads, best);
   ASSERT_TRUE(std::isfinite(optimum));
-  const double old_total = solution->total_obj_val();
+  const double old_total = problem->total_obj_val(*solution);
   ASSERT_GT(old_total, optimum + 1.0) << "场景必须从次优解出发";
 
   VehicleAssigner assigner(problem);
   const double delta = assigner.call(solution.get());
 
-  EXPECT_NEAR(solution->total_obj_val(), optimum, 1e-9);
+  EXPECT_NEAR(problem->total_obj_val(*solution), optimum, 1e-9);
   EXPECT_NEAR(delta, old_total - optimum, 1e-9);
   // 无冲突的 O0 直接被锁定到最优车型
   EXPECT_EQ(solution->loads[0]->vehicle, vehicle_of(0));

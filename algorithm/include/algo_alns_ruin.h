@@ -5,13 +5,19 @@
 
 #pragma once
 
-#include <magic_enum/magic_enum.hpp>
+#include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
+#include "algo_alns_ruin_shaw_removal.h"
+#include "c_constant.h"
+#include "c_random_utils.h"
 #include "pdm_context.h"
 #include "pdm_solution.h"
 
+class Activity;
 class OrderRelationshipGraph;
 
 /**
@@ -45,6 +51,8 @@ class AlnsRuinLoadActivity {
  */
 class AlnsRuinOperator {
  public:
+  using UPtr = std::unique_ptr<AlnsRuinOperator>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief ruin算子编码
    */
@@ -54,11 +62,10 @@ class AlnsRuinOperator {
    */
   const SolverContext* context;
 
-  explicit AlnsRuinOperator(const AlnsRuinOperatorCode operator_code, const SolverContext* _context,
-                            const OrderRelationshipGraph* _order_relationship_graph = nullptr)
-      : code(std::string(magic_enum::enum_name(operator_code))),
-        context(_context),
-        order_relationship_graph(_order_relationship_graph) {}
+  explicit AlnsRuinOperator(AlnsRuinOperatorCode operator_code, const SolverContext* _context,
+                            const AlnsRuinShawRemovalParam& _shaw,
+                            const OrderRelationshipGraph* _order_relationship_graph = nullptr,
+                            int random_seed = RandomParameter::DEFAULT_RANDOM_SEED);
 
   virtual ~AlnsRuinOperator() = default;
 
@@ -78,4 +85,36 @@ class AlnsRuinOperator {
    * @details 为空时 Shaw 补选的空间项按 0 处理
    */
   const OrderRelationshipGraph* order_relationship_graph;
+  /**
+   * @brief Shaw removal 参数
+   */
+  const AlnsRuinShawRemovalParam shaw;
+  /**
+   * @brief 随机数
+   */
+  RandomUtils::UPtr random;
+
+  /**
+   * @brief 以种子订单为起点, 用 Shaw 相近度补选订单并归并进移除结果
+   * @details `result` 中已有种子订单的移除动作, 本函数只追加补选出的非种子订单;
+   * 未启用 Shaw 补选时直接返回
+   * @param pick_activities 解中全部已分配订单的 (load 下标, 提货 activity)
+   * @param seed_picks 充当种子的提货 activity, 必须都出现在 `pick_activities` 中
+   * @param anchor_orders 未指派订单, 只参与相近度计算, 不会被移除
+   * @param result 移除结果, 按 load 归并
+   */
+  void append_shaw_removal(const std::vector<std::pair<int, Activity*>>& pick_activities,
+                           const std::vector<Activity*>& seed_picks,
+                           const std::vector<const Order*>& anchor_orders,
+                           std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result) const;
+
+  /**
+   * @brief 同 `append_shaw_removal`, 自行从解中收集 `pick_activities` 与未指派订单
+   * @details 未启用 Shaw 补选时不收集
+   * @param sol 当前解, 不能为空
+   * @param seed_picks 充当种子的提货 activity
+   * @param result 移除结果, 按 load 归并
+   */
+  void append_shaw_removal(const Solution* sol, const std::vector<Activity*>& seed_picks,
+                           std::unordered_map<int, AlnsRuinLoadActivity::UPtr>& result) const;
 };

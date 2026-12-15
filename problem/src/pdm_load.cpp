@@ -14,14 +14,8 @@
 // ====== implement of LoadContext ======
 LoadContext::LoadContext(const Scenario* scenario, const Parameter* parameter)
     : scenario(scenario),
-      plan_datetime_range(parameter->plan_datetime_range),
-      cache(new Cache(parameter)) {}
-
-LoadContext::~LoadContext() {
-  delete this->cache;
-  this->cache = nullptr;
-  this->scenario = nullptr;
-}
+      plan_datetime_range(parameter->plan_datetime_range.get()),
+      cache(std::make_unique<Cache>(parameter)) {}
 
 // ====== implement of Load ======
 Load::Load(LoadContext* context) : context(context), dist_matrix_code(nullptr), vehicle(nullptr) {
@@ -159,7 +153,7 @@ NodeTimeWindowStoreBuffer* Load::get_node_tw_store_buffer() const {
   if (this->store_buffer == nullptr) {
     return nullptr;
   }
-  return this->store_buffer->node_time_window;
+  return this->store_buffer->node_time_window.get();
 }
 
 void Load::update_node_dist_time() const {
@@ -200,30 +194,45 @@ void Load::update_end_node_dist_time() const {
   // todo updata time window
 }
 
-void Load::update_time_window() const {
-  auto* tw_cache = this->context->cache->node_time_window;
+bool Load::update_time_window() const { return this->propagate_time_window(true); }
+
+bool Load::propagate_time_window(const bool stop_on_infeasible) const {
+  auto* tw_cache = this->context->cache->node_time_window.get();
   // 第一个node(车场，可能为虚拟车场)
   Node* pre_node = this->first_node.get();
-  pre_node->ptws = TimeWindowPlanFactory::create_time_window_plans(
-      tw_cache->lookup(this->get_node_tw_store_buffer(), pre_node));
-  Node* head_node = pre_node->next.get();
-  while (head_node != nullptr) {
-    // 冻结表 →写缓冲→ 重算并写入写缓冲; 返回的引用在本次推导内有效
+  TimeWindowPlanFactory::fill_time_window_plans(
+      tw_cache->lookup(this->get_node_tw_store_buffer(), pre_node), pre_node->ptws);
+  bool feasible = true;
+  if (pre_node->ptws.empty() || pre_node->ptws[0].over_time > 0) {
+    if (stop_on_infeasible) {
+      return false;
+    }
+    feasible = false;
+  }
+  // 冻结表 →写缓冲→ 重算并写入写缓冲; 返回的引用在本次推导内有效
+  for (Node* head_node = pre_node->next.get(); head_node != nullptr;
+       head_node = head_node->next.get()) {
     const std::vector<TimeWindow>& cur_tws =
         tw_cache->lookup(this->get_node_tw_store_buffer(), head_node);
     const std::int64_t work_time = head_node->get_work_time();
-    head_node->ptws =
-        TimeWindowInfer::forward(pre_node->ptws, head_node->travel_time, work_time, cur_tws);
+    // 原地写入 ptws, 复用上一次推导分配的容量
+    TimeWindowInfer::forward_into(pre_node->ptws, head_node->travel_time, work_time, cur_tws,
+                                  head_node->ptws);
+    if (head_node->ptws.empty() || head_node->ptws[0].over_time > 0) {
+      if (stop_on_infeasible) {
+        return false;
+      }
+      feasible = false;
+    }
     pre_node = head_node;
-    head_node = head_node->next.get();
   }
+  return feasible;
 }
 
 TimeWindowEnvelope Load::node_time_window_envelope(const Node* node) const {
-  auto* tw_cache = this->context->cache->node_time_window;
   // 与 update_time_window 读同一份窗口: 缓存键只由窗口内容决定, 结果与车型无关
   const std::vector<TimeWindow>& time_windows =
-      tw_cache->lookup(this->get_node_tw_store_buffer(), node);
+      this->context->cache->node_time_window->lookup(this->get_node_tw_store_buffer(), node);
   TimeWindowEnvelope envelope;
   if (time_windows.empty()) {
     return envelope;
@@ -258,6 +267,8 @@ std::vector<Node*> Load::unfold_node_linked() const {
 
 std::vector<TimeWindowPlan> Load::infer_time_window_plans() const {
   const std::vector<Node*>& nodes = this->unfold_node_linked();
+  // 反向推导要读整条链的 ptws: 前推可能停在首个不可行节点, 这里补齐
+  (void)this->propagate_time_window(false);
   // 推导时间窗-反向推导(非最优且不能兼容限制时间窗)
   const int node_len = static_cast<int>(nodes.size());
   std::vector<TimeWindowPlan> time_window_plans;

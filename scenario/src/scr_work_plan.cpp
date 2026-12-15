@@ -146,13 +146,13 @@ void StandardCsvReader::loading_work_plan(LocationManager* location_manager,
                                WorkCalendarDailySchema::file_name);
     }
     CalendarType calendar_type_enum = calendar_type_it->second;
-    Calendar* calendar = new Calendar(CalendarTimeRangeType::DAILY);
+    auto calendar = std::make_unique<Calendar>(CalendarTimeRangeType::DAILY);
 
-    parse_time_range_and_update_calendar(daily, calendar, 0);
+    parse_time_range_and_update_calendar(daily, calendar.get(), 0);
 
     calendar->post_process();
 
-    location->work_plan->set_calendar(calendar, calendar_type_enum);
+    location->work_plan->set_calendar(std::move(calendar), calendar_type_enum);
   }
   work_calendar_daily_doc.Clear();
   this->logger->info("Loading {} is complete. A total of {} pieces of data have been obtained.",
@@ -197,19 +197,19 @@ void StandardCsvReader::loading_work_plan(LocationManager* location_manager,
                                WorkCalendarWeeklySchema::file_name);
     }
     CalendarType calendar_type_enum = calendar_type_it->second;
-    Calendar* calendar = new Calendar(CalendarTimeRangeType::WEEKLY);
+    auto calendar = std::make_unique<Calendar>(CalendarTimeRangeType::WEEKLY);
 
-    parse_time_range_and_update_calendar(monday, calendar, 0);
-    parse_time_range_and_update_calendar(tuesday, calendar, 1);
-    parse_time_range_and_update_calendar(wednesday, calendar, 2);
-    parse_time_range_and_update_calendar(thursday, calendar, 3);
-    parse_time_range_and_update_calendar(friday, calendar, 4);
-    parse_time_range_and_update_calendar(saturday, calendar, 5);
-    parse_time_range_and_update_calendar(sunday, calendar, 6);
+    parse_time_range_and_update_calendar(monday, calendar.get(), 0);
+    parse_time_range_and_update_calendar(tuesday, calendar.get(), 1);
+    parse_time_range_and_update_calendar(wednesday, calendar.get(), 2);
+    parse_time_range_and_update_calendar(thursday, calendar.get(), 3);
+    parse_time_range_and_update_calendar(friday, calendar.get(), 4);
+    parse_time_range_and_update_calendar(saturday, calendar.get(), 5);
+    parse_time_range_and_update_calendar(sunday, calendar.get(), 6);
 
     calendar->post_process();
 
-    location->work_plan->set_calendar(calendar, calendar_type_enum);
+    location->work_plan->set_calendar(std::move(calendar), calendar_type_enum);
   }
   work_calendar_weekly_doc.Clear();
   this->logger->info("Loading {} is complete. A total of {} pieces of data have been obtained.",

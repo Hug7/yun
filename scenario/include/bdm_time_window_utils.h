@@ -23,6 +23,15 @@ void forward_s_m(const TimeWindowPlan& pre_node_plan_tw, std::int64_t cost_time,
 std::vector<TimeWindowPlan> forward(const std::vector<TimeWindowPlan>& pre_node_plan_tws,
                                     std::int64_t cost_time, std::int64_t work_time,
                                     const std::vector<TimeWindow>& ori_tws);
+
+/**
+ * @brief 前推时间窗并写入 out
+ * @details 复用 out 已分配的容量; 返回后 out 只含有本次前推的计划。
+ * out 不能与 pre_node_plan_tws 指向同一对象。
+ */
+void forward_into(const std::vector<TimeWindowPlan>& pre_node_plan_tws, std::int64_t cost_time,
+                  std::int64_t work_time, const std::vector<TimeWindow>& ori_tws,
+                  std::vector<TimeWindowPlan>& out);
 }  // namespace TimeWindowInfer
 
 namespace TimeWindowUntils {

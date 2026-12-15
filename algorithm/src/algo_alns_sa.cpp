@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "algo_alns_parameter.h"
+#include "prob_problem.h"
 
 namespace {
 /**
@@ -52,7 +53,8 @@ double resolve_annealing_factor(const double initial_relative_temperature,
 // ====== implement of AlnsSimulatedAnnealing ======
 AlnsSimulatedAnnealing::AlnsSimulatedAnnealing(const AlnsParameter* alns_parameter,
                                                const Solution* init_sol,
-                                               std::shared_ptr<spdlog::logger> _logger)
+                                               std::shared_ptr<spdlog::logger> _logger,
+                                               const SolutionConstraints& _constraints)
     : min_relative_temperature(alns_parameter->min_temperature),
       annealing_factor(alns_parameter->annealing_factor > 0.0
                            ? alns_parameter->annealing_factor
@@ -60,7 +62,10 @@ AlnsSimulatedAnnealing::AlnsSimulatedAnnealing(const AlnsParameter* alns_paramet
                                                       alns_parameter->min_temperature,
                                                       alns_parameter->max_iter)),
       accept_random(std::make_unique<RandomUtils>(alns_parameter->seed)),
-      obj_scale(init_sol != nullptr ? resolve_obj_scale(init_sol->total_obj_val()) : 1.0),
+      constraints(_constraints),
+      obj_scale(init_sol != nullptr
+                    ? resolve_obj_scale(Problem::total_obj_val(*init_sol, _constraints))
+                    : 1.0),
       logger(std::move(_logger)),
       relative_temperature(alns_parameter->initial_temperature) {
   if (this->relative_temperature <= 0.0) {
@@ -81,8 +86,8 @@ AlnsSimulatedAnnealing::AlnsSimulatedAnnealing(const AlnsParameter* alns_paramet
       this->logger->info(
           "AlnsSimulatedAnnealing: f0={:.2f} obj_scale={:.2f} tau0={:.6e} tau_min={:.6e} "
           "annealing_factor={:.6f}",
-          init_sol->total_obj_val(), this->obj_scale, this->relative_temperature,
-          this->min_relative_temperature, this->annealing_factor);
+          Problem::total_obj_val(*init_sol, this->constraints), this->obj_scale,
+          this->relative_temperature, this->min_relative_temperature, this->annealing_factor);
     }
   }
 }
@@ -90,9 +95,9 @@ AlnsSimulatedAnnealing::AlnsSimulatedAnnealing(const AlnsParameter* alns_paramet
 AlnsSaAcceptStatusCode AlnsSimulatedAnnealing::cal_accept_status(const Solution* tmp_sol,
                                                                  const Solution* cur_sol,
                                                                  const Solution* best_sol) const {
-  const double tmp_cost = tmp_sol->total_obj_val();
-  const double cur_cost = cur_sol->total_obj_val();
-  if (tmp_cost < best_sol->total_obj_val()) {
+  const double tmp_cost = Problem::total_obj_val(*tmp_sol, this->constraints);
+  const double cur_cost = Problem::total_obj_val(*cur_sol, this->constraints);
+  if (tmp_cost < Problem::total_obj_val(*best_sol, this->constraints)) {
     return AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION;
   }
   const double delta = tmp_cost - cur_cost;
@@ -103,8 +108,8 @@ AlnsSaAcceptStatusCode AlnsSimulatedAnnealing::cal_accept_status(const Solution*
     return AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT;
   }
   // 相对温度 metropolis 准则: P = exp(-delta / (tau * f0))
-  const double accept_probability =
-      metropolis_accept_probability(delta, best_sol->total_obj_val(), this->relative_temperature);
+  const double accept_probability = metropolis_accept_probability(
+      delta, Problem::total_obj_val(*best_sol, this->constraints), this->relative_temperature);
   // if (this->logger != nullptr) {
   //   // 打印正劣化的相对量 r = delta / f0，用于标定 tau_0
   //   this->logger->debug("sa metropolis: delta={:.6f} r={:.6e} tau={:.6e} p={:.6f}", delta,

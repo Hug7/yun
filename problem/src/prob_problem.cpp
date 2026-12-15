@@ -6,17 +6,34 @@
 #include "prob_problem.h"
 
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 
+#include "pdm_solution.h"
 #include "prob_policy.h"
 
 // ====== implement of Problem ======
+double Problem::total_obj_val(const Solution& sol, const SolutionConstraints& constraints) {
+  double obj_val = 0.0;
+  for (const auto& load : sol.loads) {
+    obj_val += load->constr_profile->obj_val;
+  }
+  for (const auto& order : sol.unassigned_orders | std::views::values) {
+    obj_val += static_cast<int>(order->cargo_orders.size()) * constraints.unassigned_order_penalty;
+  }
+  return obj_val;
+}
+
+double Problem::total_obj_val(const Solution& sol) const {
+  return total_obj_val(sol, this->parameter->solution_constraints);
+}
+
 Problem::Problem(const Scenario* scenario, Parameter* parameter)
     : scenario(scenario), parameter(parameter) {
   this->lu_policy = LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy);
   switch (this->parameter->pick_drop_pattern) {
     case PickDropPatternType::SPMD:
-      this->pd_pattern = new PatternSPMD();
+      this->pd_pattern = std::make_unique<PatternSPMD>();
       break;
     case PickDropPatternType::MPMD:
       throw std::invalid_argument("unsupported pick drop pattern!");
@@ -26,21 +43,14 @@ Problem::Problem(const Scenario* scenario, Parameter* parameter)
       break;
   }
 
-  this->load_context = new LoadContext(this->scenario, this->parameter);
+  this->load_context = std::make_unique<LoadContext>(this->scenario, this->parameter);
 
-  this->hc_manager = new HardConstraintManager(scenario, parameter);
-  this->sc_manager = new SoftConstraintManager(parameter);
-  this->cc_manager = new CostConstraintManager(scenario);
+  this->hc_manager = std::make_unique<HardConstraintManager>(scenario, parameter);
+  this->sc_manager = std::make_unique<SoftConstraintManager>(parameter);
+  this->cc_manager = std::make_unique<CostConstraintManager>(scenario);
 }
 
-Problem::~Problem() {
-  delete this->lu_policy;
-  delete this->pd_pattern;
-  delete this->load_context;
-  delete this->hc_manager;
-  delete this->sc_manager;
-  delete this->cc_manager;
-}
+Problem::~Problem() = default;
 
 void Problem::eval_load(Load* load) const {
   if (load->constr_profile == nullptr) {

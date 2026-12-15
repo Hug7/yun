@@ -5,47 +5,29 @@
 
 #include "algo_alns_ruin_random_removal_load.h"
 
-#include <algorithm>
 #include <format>
 #include <memory>
-#include <stdexcept>
 #include <unordered_map>
-#include <utility>
 #include <vector>
+
+#include "algo_alns_ruin_common.h"
+#include "algo_alns_ruin_shaw_removal.h"
 
 // ====== implement of AlnsRuinRandomRemovalLoad ======
 AlnsRuinRandomRemovalLoad::AlnsRuinRandomRemovalLoad(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinRandomRemovalLoadParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, _context,
-                       _order_relationship_graph),
+    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, _context, _parameter.shaw,
+                       _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
-  this->select_load_random = std::make_unique<RandomUtils>(this->parameter.seed);
-
-  // 校验参数
-  if (this->parameter.min_rate < 0.0 || this->parameter.min_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `min_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.min_rate));
-  }
-
-  if (this->parameter.max_rate < 0.0 || this->parameter.max_rate > 1.0) {
-    throw std::runtime_error(this->code + ": `max_rate` must be in [0, 1], got " +
-                             std::to_string(this->parameter.max_rate));
-  }
-
-  if (this->parameter.min_rate > this->parameter.max_rate) {
-    throw std::runtime_error(
-        this->code + ": `min_rate` (" + std::to_string(this->parameter.min_rate) +
-        ") must not exceed max_rate (" + std::to_string(this->parameter.max_rate) + ")");
-  }
-
-  this->parameter.shaw.validate(this->code);
+  validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
 }
 
 std::string AlnsRuinRandomRemovalLoad::format_parameters() const {
-  return std::format("seed={}, min_rate={}, max_rate={}, {}", this->parameter.seed,
-                     this->parameter.min_rate, this->parameter.max_rate,
-                     this->parameter.shaw.format_parameters());
+  return std::format(
+      "{}, {}",
+      format_ruin_rate(this->parameter.seed, this->parameter.min_rate, this->parameter.max_rate),
+      this->parameter.shaw.format_parameters());
 }
 
 std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomRemovalLoad::execute(
@@ -53,11 +35,10 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomRemovalLoad::e
   // 当前解空间
   const int load_count = static_cast<int>(sol->loads.size());
   // ruin的load数量
-  const int select_load_count =
-      std::max(1, this->select_load_random->random_int(load_count, this->parameter.min_rate,
-                                                       this->parameter.max_rate));
+  const int select_load_count = sample_ruin_count(load_count, this->parameter.min_rate,
+                                                  this->parameter.max_rate, *this->random);
   // load索引的随机排序
-  auto random_load_indices = this->select_load_random->shuffled_range(load_count);
+  auto random_load_indices = this->random->shuffled_range(load_count);
   // 选中指定数量的load
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> select_load_res;
   std::vector<Activity*> removed_picks;
@@ -74,15 +55,11 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomRemovalLoad::e
     }
   }
 
-  if (!this->parameter.shaw.enabled() || removed_picks.empty()) {
+  // 被移除 load 上的订单作为种子, 补选订单落在其余 load 上; 没有订单时不补选
+  if (removed_picks.empty()) {
     return select_load_res;
   }
-
-  // 被移除 load 上的订单作为种子, 补选订单落在其余 load 上
-  const auto pick_activities = collect_pick_activities(sol);
-  const std::vector<int> seed_indices = find_pick_indices(pick_activities, removed_picks);
-  append_shaw_removal(pick_activities, seed_indices, this->parameter.shaw,
-                      this->order_relationship_graph, *this->select_load_random, select_load_res);
+  append_shaw_removal(sol, removed_picks, select_load_res);
 
   return select_load_res;
 }

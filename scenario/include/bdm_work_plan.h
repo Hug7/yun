@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <ctime>
+#include <memory>
 #include <vector>
 
 #include "bdm_dimension.h"
@@ -96,23 +97,23 @@ class WorkPlan {
   /**
    * @brief 提货日历
    */
-  Calendar* pick_calendar;
+  std::unique_ptr<Calendar> pick_calendar;
   /**
    * @brief 卸货日历
    */
-  Calendar* drop_calendar;
+  std::unique_ptr<Calendar> drop_calendar;
   /**
    * @brief 限行日历
    */
-  Calendar* restrict_calendar;
+  std::unique_ptr<Calendar> restrict_calendar;
   /**
    * @brief 工作效率
    */
-  WorkEffect* work_effect;
+  std::unique_ptr<WorkEffect> work_effect;
 
   explicit WorkPlan(const DimensionManager* dim_manager);
 
-  ~WorkPlan();
+  ~WorkPlan() = default;
   /**
    * @brief 设置固定提货时间
    * @param _fixed_pick_time 固定提货时间，单位: s
@@ -129,5 +130,5 @@ class WorkPlan {
    * @param calendar 日历
    * @param calendar_type 日历类型
    */
-  void set_calendar(Calendar* calendar, CalendarType calendar_type);
+  void set_calendar(std::unique_ptr<Calendar> calendar, CalendarType calendar_type);
 };

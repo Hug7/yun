@@ -18,7 +18,7 @@ class HcVehicleCapacity : public HardConstraint {
   /**
    * @brief calculate the score of the hard constraint
    */
-  HardConstrScore::UPtr eval(Load* load) override;
+  HardConstrScore eval(Load* load) override;
 
   /**
    * @brief 预检: 插入后峰值装不下任何可用车型时剪枝

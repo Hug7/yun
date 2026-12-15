@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "algo_ls_move.h"
+#include "pdm_load.h"
 
 class Load;
 class Solution;
@@ -55,7 +56,7 @@ class LsNeighborhood {
   /**
    * @brief 深拷贝一个 Load（保留派生类型），调用方拥有返回值
    */
-  [[nodiscard]] virtual Load* copy_load(const Load& load) const = 0;
+  [[nodiscard]] virtual Load::UPtr copy_load(const Load& load) const = 0;
 
   /**
    * @brief 在副本上执行结构编辑

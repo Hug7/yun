@@ -17,8 +17,8 @@
 namespace {
 std::vector<VisualCargoOrder> build_visual_cargo_orders(
     const std::vector<const Order*>& unassigned_orders, const Scenario* scenario) {
-  const auto dim_manager = scenario->dim_manager;
-  const auto order_labelset = scenario->label_manager->order_labelset;
+  const auto* dim_manager = scenario->dim_manager.get();
+  const auto* order_labelset = scenario->label_manager->order_labelset.get();
   std::vector<VisualCargoOrder> visual_cargo_orders;
   for (const auto& order : unassigned_orders) {
     for (const auto& cargo_order : order->cargo_orders) {

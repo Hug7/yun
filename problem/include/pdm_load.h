@@ -6,6 +6,8 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 #include "bdm_vehicle.h"
 #include "pdm_cache.h"
@@ -35,12 +37,16 @@ class LoadContext {
    * @details 同一请求的所有工作线程共享这一份: 并行阶段只读, 新增条目先落在任务私有的
    * StoreBuffer 上, 屏障之后由单线程归档进本表。
    */
-  Cache* cache;
+  std::unique_ptr<Cache> cache;
 
   LoadContext(const Scenario* scenario, const Parameter* parameter);
-
-  ~LoadContext();
 };
+
+/**
+ * @brief 订单收集模式
+ * @details Fast 只走首个提货节点, 顺序不可靠; Standard 按节点链顺序收集全部订单.
+ */
+enum class OrderFillMode { kFast, kStandard };
 
 /**
  * @brief load
@@ -48,6 +54,8 @@ class LoadContext {
  */
 class Load {
  public:
+  using UPtr = std::unique_ptr<Load>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief load context
    */
@@ -117,7 +125,13 @@ class Load {
 
   void update_end_node_dist_time() const;
 
-  void update_time_window() const;
+  /**
+   * @brief 沿节点链前推时间窗
+   * @details 逐节点前推, 任一节点的窗口集合为空或首个计划已超时即返回 false;
+   * 此时该节点之后的节点保留上一次推导写入的 ptws。
+   * @return false 表示时间窗已不可行
+   */
+  [[nodiscard]] bool update_time_window() const;
 
   /**
    * @brief 节点的时间窗口包络
@@ -155,9 +169,10 @@ class Load {
 
   virtual LabelsetValueBitset* get_order_labelset_value_bitset() = 0;
 
-  virtual std::vector<const Order*> get_orders() = 0;
+  virtual std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) = 0;
 
-  virtual void fill_orders(std::vector<const Order*>& orders) = 0;
+  virtual void fill_orders(std::vector<const Order*>& orders,
+                           OrderFillMode mode = OrderFillMode::kStandard) = 0;
 
   virtual std::vector<Activity*> get_pick_activities() = 0;
 
@@ -193,6 +208,13 @@ class Load {
   [[nodiscard]] LabelsetValueBitset* get_order_labelset_value_bitset_sd() const;
 
   [[nodiscard]] LabelsetValueBitset* get_order_labelset_value_bitset_mp() const;
+
+  /**
+   * @brief 沿节点链前推时间窗
+   * @param stop_on_infeasible 为 true 时在首个不可行节点处返回, 其后节点的 ptws 保持原值
+   * @return 链上全部节点都可行时返回 true
+   */
+  [[nodiscard]] bool propagate_time_window(bool stop_on_infeasible) const;
 };
 
 /**
@@ -220,9 +242,10 @@ class LoadSPMD : public Load {
 
   LabelsetValueBitset* get_order_labelset_value_bitset() override;
 
-  std::vector<const Order*> get_orders() override;
+  std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) override;
 
-  void fill_orders(std::vector<const Order*>& orders) override;
+  void fill_orders(std::vector<const Order*>& orders,
+                   OrderFillMode mode = OrderFillMode::kStandard) override;
 
   std::vector<Activity*> get_pick_activities() override;
 

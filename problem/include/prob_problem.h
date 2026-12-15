@@ -15,6 +15,8 @@
 #include "sc_manager.h"
 #include "se_scenario.h"
 
+class Solution;
+
 /**
  * @brief 问题定义
  * @details 场景与参数下的一套约束与偏好：对一个 Load 求值，得到它是否可行、代价多少。
@@ -25,9 +27,9 @@ class Problem {
 
   Parameter* parameter;
 
-  LoadUnloadPolicy* lu_policy;
+  std::unique_ptr<LoadUnloadPolicy> lu_policy;
 
-  PickDropPattern* pd_pattern;
+  std::unique_ptr<PickDropPattern> pd_pattern;
 
   /**
    * @brief 订单时间窗模式登记表
@@ -35,17 +37,30 @@ class Problem {
    */
   TimeWindowPatternRegistry tw_pattern_registry;
 
-  LoadContext* load_context;
+  std::unique_ptr<LoadContext> load_context;
 
-  HardConstraintManager* hc_manager;
+  std::unique_ptr<HardConstraintManager> hc_manager;
 
-  SoftConstraintManager* sc_manager;
+  std::unique_ptr<SoftConstraintManager> sc_manager;
 
-  CostConstraintManager* cc_manager;
+  std::unique_ptr<CostConstraintManager> cc_manager;
 
   Problem(const Scenario* scenario, Parameter* parameter);
 
   ~Problem();
+
+  /**
+   * @brief 计算解的目标值
+   * @details 车次目标值之和 + 未指派订单惩罚; 惩罚系数取自 parameter。
+   */
+  [[nodiscard]] double total_obj_val(const Solution& sol) const;
+
+  /**
+   * @brief 用指定系数计算解的目标值
+   * @details 供不持有 Problem 实例的调用方复用同一公式。
+   */
+  [[nodiscard]] static double total_obj_val(const Solution& sol,
+                                            const SolutionConstraints& constraints);
 
   /**
    * @brief 评价约束并写回 load->constr_profile

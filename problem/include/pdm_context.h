@@ -40,23 +40,23 @@ class SolverContext {
   /**
    * @brief 场景
    */
-  Scenario* scenario;
+  std::unique_ptr<Scenario> scenario;
   /**
    * @brief 参数
    */
-  Parameter* parameter;
+  std::unique_ptr<Parameter> parameter;
   /**
    * @brief 可视化管理器
    */
-  VisualManager* visual_manager;
+  std::unique_ptr<VisualManager> visual_manager;
   /**
    * @brief 问题
    */
-  Problem* problem;
+  std::unique_ptr<Problem> problem;
   /**
    * @brief 车次编辑器（构造车次、改派车型、插入订单片段等）
    */
-  LoadEditor* load_editor;
+  std::unique_ptr<LoadEditor> load_editor;
 
   /**
    * @brief 构造solver上下文

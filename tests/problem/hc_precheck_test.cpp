@@ -44,42 +44,51 @@ namespace {
 class HcPrecheckTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    this->scenario = new Scenario{};
-    this->dim_manager = new DimensionManager();
-    this->label_manager = new LabelManager();
-    this->location_manager =
-        new LocationManager(this->label_manager->location_labelset, this->dim_manager);
-    this->carrier_manager = new CarrierManager(this->label_manager->carrier_labelset);
-    this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset, this->dim_manager);
-    this->scenario->set_dim_manager(this->dim_manager);
-    this->scenario->set_label_manager(this->label_manager);
-    this->scenario->set_location_manager(this->location_manager);
-    this->scenario->set_carrier_manager(this->carrier_manager);
-    this->scenario->set_cargo_order_manager(this->cargo_order_manager);
+    this->scenario_owner = std::make_unique<Scenario>();
+    this->scenario = this->scenario_owner.get();
+    this->scenario->dim_manager = std::make_unique<DimensionManager>();
+    this->dim_manager = this->scenario->dim_manager.get();
+    this->scenario->label_manager = std::make_unique<LabelManager>();
+    this->label_manager = this->scenario->label_manager.get();
+    this->scenario->location_manager = std::make_unique<LocationManager>(
+        this->label_manager->location_labelset.get(), this->dim_manager);
+    this->location_manager = this->scenario->location_manager.get();
+    this->scenario->carrier_manager =
+        std::make_unique<CarrierManager>(this->label_manager->carrier_labelset.get());
+    this->carrier_manager = this->scenario->carrier_manager.get();
+    this->scenario->cargo_order_manager = std::make_unique<CargoOrderManager>(
+        this->label_manager->order_labelset.get(), this->dim_manager);
+    this->cargo_order_manager = this->scenario->cargo_order_manager.get();
     this->dim_manager->create_dimension("weight", "weight", 0);
 
     // 订单标签集合加一个 4 取值标签，供标签值预检测试使用
-    auto* order_label =
-        new Label("temperature", "temperature",
-                  static_cast<int>(this->label_manager->order_labelset->labels.size()));
+    auto order_label = std::make_unique<Label>(
+        "temperature", "temperature",
+        static_cast<int>(this->label_manager->order_labelset->labels.size()));
     for (const char* value : {"cold", "ambient", "dangerous", "fragile"}) {
       order_label->add_label_value(value);
     }
-    this->label_manager->order_labelset->add_label(order_label);
+    this->label_manager->order_labelset->add_label(order_label.get());
+    this->label_manager->labels.push_back(std::move(order_label));
 
     auto logger = std::make_shared<spdlog::logger>("hc_precheck_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
-    this->parameter = new Parameter(logger);
-    this->parameter->plan_datetime_range = new PlanDatetimeRange();
-    this->context = new LoadContext(this->scenario, this->parameter);
+    this->parameter_owner = std::make_unique<Parameter>(logger);
+    this->parameter = this->parameter_owner.get();
+    this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
+    this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
+    this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
   }
 
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, std::int64_t capacity) {
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
     dim_vals[0] = capacity;
-    return new VehicleModel(code, code, ind, nullptr, nullptr, dim_vals, nullptr, nullptr);
+    auto vehicle_model = std::make_unique<VehicleModel>(code, code, ind, nullptr, nullptr, dim_vals,
+                                                        nullptr, nullptr);
+    VehicleModel* vehicle_model_ptr = vehicle_model.get();
+    this->vehicle_models_.push_back(std::move(vehicle_model));
+    return vehicle_model_ptr;
   }
 
   Vehicle* MakeVehicle(VehicleModel* vehicle_model) {
@@ -121,19 +130,23 @@ class HcPrecheckTest : public ::testing::Test {
       labelset_value_bitset->set(0, value_ind);
     }
     cargo_order->create_cargo_sub_order("SUB" + std::to_string(ind), "sub", dim_vals,
-                                        labelset_value, std::move(labelset_value_bitset), 1);
+                                        std::move(labelset_value), std::move(labelset_value_bitset),
+                                        1);
     std::vector<CargoOrder*> cargo_orders = {cargo_order};
-    return OrderFactory::creat_order(cargo_orders, ind, this->parameter->plan_datetime_range,
-                                     this->scenario, &this->tw_pattern_registry);
+    this->orders_.push_back(OrderFactory::creat_order(cargo_orders, ind,
+                                                      this->parameter->plan_datetime_range.get(),
+                                                      this->scenario, &this->tw_pattern_registry));
+    return this->orders_.back().get();
   }
 
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders, const Vehicle* vehicle) {
-    auto* load = this->pattern.create_load(this->context);
+    auto load = this->pattern.create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load, order);
+      this->pattern.insert_last_delivery(load.get(), order);
     }
     load->vehicle = vehicle;
-    return load;
+    this->loads_.push_back(std::move(load));
+    return static_cast<LoadSPMD*>(this->loads_.back().get());
   }
 
   VehicleResource MakeVehicleResource(const std::vector<Vehicle*>& vehicles) {
@@ -144,6 +157,9 @@ class HcPrecheckTest : public ::testing::Test {
     return VehicleResource(std::move(usages));
   }
 
+  std::unique_ptr<Scenario> scenario_owner;
+  std::unique_ptr<Parameter> parameter_owner;
+  std::unique_ptr<LoadContext> context_owner;
   Scenario* scenario{nullptr};
   DimensionManager* dim_manager{nullptr};
   LabelManager* label_manager{nullptr};
@@ -155,6 +171,9 @@ class HcPrecheckTest : public ::testing::Test {
   Carrier* carrier{nullptr};
   PatternSPMD pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
+  std::vector<Order::UPtr> orders_;
+  Load::VecUPtr loads_;
+  VehicleModel::VecUPtr vehicle_models_;
 };
 
 TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
@@ -184,10 +203,8 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   big_only.vehicle_usages[0]->release_vehicle();
   EXPECT_EQ(capacity.precheck({load, &segment, &big_only}), HcPrecheckVerdict::kPass);
 
-  delete load;
   load = this->MakeLoad({this->MakeOrder(2, pick, drop1, 3)}, big);
   EXPECT_EQ(capacity.precheck({load, &segment, &only_small}), HcPrecheckVerdict::kPass);
-  delete load;
 
   // 预检用的峰值推算必须与真实插入后的峰值一致, 否则剪枝会误杀可行插入
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
@@ -196,7 +213,6 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
       this->pattern.insert_segment_at(load, &check, InsertSlot(ActivityType::DROP, 0));
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, NodeCountBounds) {
@@ -235,7 +251,6 @@ TEST_F(HcPrecheckTest, NodeCountBounds) {
   EXPECT_EQ(max_pick_one.precheck({load, &pick_segment, &resource}), HcPrecheckVerdict::kUnknown);
   EXPECT_EQ(max_pick_zero.precheck({load, &pick_segment, &resource}),
             HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, AvailableVehiclePrunesWhenIntersectionEmpty) {
@@ -244,9 +259,11 @@ TEST_F(HcPrecheckTest, AvailableVehiclePrunesWhenIntersectionEmpty) {
   Location* pick = this->MakeFullLocation("L0");
   Location* drop = this->MakeFullLocation("L1");
   Location* only_first = this->MakeLocation("L2");
-  only_first->set_available_vehicle(new AvailableVehicle({vehicle0}, this->BitsFor({vehicle0})));
+  only_first->set_available_vehicle(std::make_unique<AvailableVehicle>(
+      std::vector<Vehicle*>{vehicle0}, this->BitsFor({vehicle0})));
   Location* unreachable = this->MakeLocation("L3");
-  unreachable->set_available_vehicle(new AvailableVehicle({}, this->BitsFor({})));
+  unreachable->set_available_vehicle(
+      std::make_unique<AvailableVehicle>(std::vector<Vehicle*>{}, this->BitsFor({})));
 
   LoadSPMD* load = this->MakeLoad({this->MakeOrder(0, pick, drop, 1)}, vehicle0);
   VehicleResource resource = this->MakeVehicleResource({vehicle0, vehicle1});
@@ -257,7 +274,6 @@ TEST_F(HcPrecheckTest, AvailableVehiclePrunesWhenIntersectionEmpty) {
 
   const Segment none({this->MakeOrder(2, pick, unreachable, 1)});
   EXPECT_EQ(available_vehicle.precheck({load, &none, &resource}), HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
@@ -266,7 +282,7 @@ TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
   Location* drop = this->MakeFullLocation("L1");
   Location* drop2 = this->MakeFullLocation("L2");
 
-  const LabelValueScope scope{this->label_manager->order_labelset, 0, LabelValueEntity::Order,
+  const LabelValueScope scope{this->label_manager->order_labelset.get(), 0, LabelValueEntity::Order,
                               LabelValueSide::Both};
   const HcLabelValueExclusive exclusive(scope, {{0, 1}});
   const HcLabelValueMaxCount max_count_two(scope, 2);
@@ -284,7 +300,6 @@ TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
 
   const HcLabelValueMaxCount max_count_one(scope, 1);
   EXPECT_EQ(max_count_one.precheck({load, &compatible, &resource}), HcPrecheckVerdict::kInfeasible);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, ManagerDoesNotPruneOnVehicleOccupancy) {
@@ -307,7 +322,6 @@ TEST_F(HcPrecheckTest, ManagerDoesNotPruneOnVehicleOccupancy) {
   // 空出后结论不变: 预检对占用状态不敏感
   resource.vehicle_usages[1]->release_vehicle();
   EXPECT_EQ(manager.precheck(load, &segment, resource), HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST_F(HcPrecheckTest, ManagerHonoursSwitchAndSkipsUntunableCases) {
@@ -333,7 +347,6 @@ TEST_F(HcPrecheckTest, ManagerHonoursSwitchAndSkipsUntunableCases) {
   const std::vector<const Order*> no_orders;
   const Segment empty_segment(no_orders);
   EXPECT_EQ(enabled_manager.precheck(load, &empty_segment, resource), HcPrecheckVerdict::kUnknown);
-  delete load;
 }
 
 TEST(HcPrecheckParameterTest, ParsesPrecheckSwitch) {

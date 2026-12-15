@@ -91,8 +91,6 @@ class AlnsRepairFixture {
 
   AlnsRepairFixture();
 
-  ~AlnsRepairFixture();
-
   AlnsRepairFixture(const AlnsRepairFixture&) = delete;
 
   AlnsRepairFixture& operator=(const AlnsRepairFixture&) = delete;
@@ -103,7 +101,7 @@ class AlnsRepairFixture {
   [[nodiscard]] LoadEditor* load_editor() const { return this->load_editor_; }
 
   /** @brief load context */
-  [[nodiscard]] LoadContext* load_context() const { return this->problem_->load_context; }
+  [[nodiscard]] LoadContext* load_context() const { return this->problem_->load_context.get(); }
 
   /**
    * @brief 每次调用返回一份全新的 Solution
@@ -124,7 +122,14 @@ class AlnsRepairFixture {
   [[nodiscard]] Problem* problem() const { return this->problem_; }
 
   /** @brief O0..O4 顺序固定 */
-  [[nodiscard]] const std::vector<Order*>& orders() const { return this->orders_; }
+  [[nodiscard]] std::vector<const Order*> orders() const {
+    std::vector<const Order*> result;
+    result.reserve(this->orders_.size());
+    for (const auto& order : this->orders_) {
+      result.push_back(order.get());
+    }
+    return result;
+  }
 
   /** @brief V0..V2 顺序固定 */
   [[nodiscard]] const std::vector<Vehicle*>& vehicles() const { return this->vehicles_; }
@@ -134,10 +139,13 @@ class AlnsRepairFixture {
     return this->managed_locations_;
   }
 
+  /** @brief 承运商(测试用: 用于 ResourceFactory::create_vehicle_resource) */
+  [[nodiscard]] CarrierManager* carrier_manager() const { return this->carrier_manager_; }
+
  private:
   /** @brief 构造一个 weight=weight 的单明细订单 */
-  [[nodiscard]] Order* make_order(int order_ind, Location* pick_loc, Location* drop_loc,
-                                  std::int64_t weight);
+  [[nodiscard]] Order::UPtr make_order(int order_ind, Location* pick_loc, Location* drop_loc,
+                                       std::int64_t weight);
 
   Scenario* scenario_{nullptr};
   DimensionManager* dim_manager_{nullptr};
@@ -150,15 +158,20 @@ class AlnsRepairFixture {
   Carrier* carrier_{nullptr};
 
   /** @brief 所有站点共享的可用车辆集合, 由本夹具持有 */
-  AvailableVehicle* available_vehicle_{nullptr};
+  std::unique_ptr<AvailableVehicle> available_vehicle_;
 
   Parameter* parameter_{nullptr};
   Problem* problem_{nullptr};
   LoadEditor* load_editor_{nullptr};
 
+  std::unique_ptr<Scenario> scenario_owner_;
+  std::unique_ptr<Parameter> parameter_owner_;
+  std::unique_ptr<Problem> problem_owner_;
+  std::unique_ptr<LoadEditor> load_editor_owner_;
+
   std::vector<Location*> managed_locations_;
   std::vector<Vehicle*> vehicles_;
-  std::vector<Order*> orders_;
+  std::vector<Order::UPtr> orders_;
 };
 
 inline AlnsRepairFixture::AlnsRepairFixture() {
@@ -166,26 +179,27 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   constexpr int kMatrixLen = kManagedLocationCount + 1;
   constexpr int kLocationPoolSize = kManagedLocationCount;
 
-  this->scenario_ = new Scenario{};
+  this->scenario_owner_ = std::make_unique<Scenario>();
+  this->scenario_ = this->scenario_owner_.get();
 
-  this->dim_manager_ = new DimensionManager();
-  this->label_manager_ = new LabelManager();
-  this->location_manager_ =
-      new LocationManager(this->label_manager_->location_labelset, this->dim_manager_);
-  this->carrier_manager_ = new CarrierManager(this->label_manager_->carrier_labelset);
-  this->cargo_order_manager_ =
-      new CargoOrderManager(this->label_manager_->order_labelset, this->dim_manager_);
-  this->dist_matrix_manager_ = new DistMatrixManager(kMatrixLen);
-  this->vehicle_model_manager_ =
-      new VehicleModelManager(this->dim_manager_, this->label_manager_->vehicle_model_labelset);
-
-  this->scenario_->set_dim_manager(this->dim_manager_);
-  this->scenario_->set_label_manager(this->label_manager_);
-  this->scenario_->set_vehicle_model_manager(this->vehicle_model_manager_);
-  this->scenario_->set_carrier_manager(this->carrier_manager_);
-  this->scenario_->set_location_manager(this->location_manager_);
-  this->scenario_->set_dist_matrix_manager(this->dist_matrix_manager_);
-  this->scenario_->set_cargo_order_manager(this->cargo_order_manager_);
+  this->scenario_->dim_manager = std::make_unique<DimensionManager>();
+  this->dim_manager_ = this->scenario_->dim_manager.get();
+  this->scenario_->label_manager = std::make_unique<LabelManager>();
+  this->label_manager_ = this->scenario_->label_manager.get();
+  this->scenario_->location_manager = std::make_unique<LocationManager>(
+      this->label_manager_->location_labelset.get(), this->dim_manager_);
+  this->location_manager_ = this->scenario_->location_manager.get();
+  this->scenario_->carrier_manager =
+      std::make_unique<CarrierManager>(this->label_manager_->carrier_labelset.get());
+  this->carrier_manager_ = this->scenario_->carrier_manager.get();
+  this->scenario_->cargo_order_manager = std::make_unique<CargoOrderManager>(
+      this->label_manager_->order_labelset.get(), this->dim_manager_);
+  this->cargo_order_manager_ = this->scenario_->cargo_order_manager.get();
+  this->scenario_->dist_matrix_manager = std::make_unique<DistMatrixManager>(kMatrixLen);
+  this->dist_matrix_manager_ = this->scenario_->dist_matrix_manager.get();
+  this->scenario_->vehicle_model_manager = std::make_unique<VehicleModelManager>(
+      this->dim_manager_, this->label_manager_->vehicle_model_labelset.get());
+  this->vehicle_model_manager_ = this->scenario_->vehicle_model_manager.get();
 
   this->dim_manager_->create_dimension("weight", "weight", 0);
 
@@ -225,22 +239,25 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   // 所有站点(含 default)都挂可用车辆集合, 覆盖全部车辆。
   // 注意: 必须在 OrderFactory::creat_order 之前设置(Order 构造会解引用 available_vehicle)。
   this->available_vehicle_ = this->carrier_manager_->full_available_vehicle();
-  for (Location* location : this->location_manager_->locations) {
-    location->set_available_vehicle(this->available_vehicle_);
+  for (const auto& location : this->location_manager_->locations) {
+    location->set_available_vehicle(std::make_unique<AvailableVehicle>(*this->available_vehicle_));
   }
 
   // 参数: 计划时间范围 + 距离软约束(obj_val 非零且逐车次不同)
   const auto logger = std::make_shared<spdlog::logger>(
       "alns_repair_fixture", std::make_shared<spdlog::sinks::null_sink_mt>());
-  this->parameter_ = new Parameter(logger);
-  this->parameter_->plan_datetime_range = new PlanDatetimeRange();
+  this->parameter_owner_ = std::make_unique<Parameter>(logger);
+  this->parameter_ = this->parameter_owner_.get();
+  this->parameter_->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
   this->parameter_->pick_drop_pattern = PickDropPatternType::SPMD;
   this->parameter_->load_unload_policy = LoadUnloadPolicyType::FILO;
   this->parameter_->soft_constr_items.emplace_back(SoftConstrCode::Distance,
                                                    YamlNode(YAML::Load("dist_factor: 1.0")));
 
-  this->problem_ = new Problem(this->scenario_, this->parameter_);
-  this->load_editor_ = new LoadEditor(this->problem_);
+  this->problem_owner_ = std::make_unique<Problem>(this->scenario_, this->parameter_);
+  this->problem_ = this->problem_owner_.get();
+  this->load_editor_owner_ = std::make_unique<LoadEditor>(this->problem_);
+  this->load_editor_ = this->load_editor_owner_.get();
 
   // 订单(全部 pick L5 = managed_locations_[4]):
   // O0 -> L2(10), O1 -> L4(10), O2 -> L6(10), O3 -> L3(20), O4 -> L1(30)
@@ -252,36 +269,8 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   this->orders_.push_back(this->make_order(4, pick_loc, this->managed_locations_[0], 30));
 }
 
-inline AlnsRepairFixture::~AlnsRepairFixture() {
-  // 与 SolverContext::~SolverContext 一致的所有权顺序(无 visual_manager):
-  // load_editor -> problem -> parameter -> 订单 -> 夹具私有数据 -> scenario
-  delete this->load_editor_;
-  this->load_editor_ = nullptr;
-  delete this->problem_;
-  this->problem_ = nullptr;
-  delete this->parameter_;
-  this->parameter_ = nullptr;
-  for (Order* order : this->orders_) {
-    delete order;
-  }
-  this->orders_.clear();
-  delete this->available_vehicle_;
-  this->available_vehicle_ = nullptr;
-  // scenario 拥有 dim/label/vehicle_model/carrier/location/dist_matrix/cargo_order 管理器
-  delete this->scenario_;
-  this->scenario_ = nullptr;
-  this->dim_manager_ = nullptr;
-  this->label_manager_ = nullptr;
-  this->location_manager_ = nullptr;
-  this->carrier_manager_ = nullptr;
-  this->cargo_order_manager_ = nullptr;
-  this->dist_matrix_manager_ = nullptr;
-  this->vehicle_model_manager_ = nullptr;
-  this->carrier_ = nullptr;
-}
-
-inline Order* AlnsRepairFixture::make_order(const int order_ind, Location* pick_loc,
-                                            Location* drop_loc, const std::int64_t weight) {
+inline Order::UPtr AlnsRepairFixture::make_order(const int order_ind, Location* pick_loc,
+                                                 Location* drop_loc, const std::int64_t weight) {
   const std::string suffix = std::to_string(order_ind);
   CargoOrder* cargo_order = this->cargo_order_manager_->create_cargo_order(
       "CO" + suffix, "co" + suffix, pick_loc, drop_loc);
@@ -292,15 +281,17 @@ inline Order* AlnsRepairFixture::make_order(const int order_ind, Location* pick_
 
   std::vector<std::int64_t> dim_vals = this->dim_manager_->empty_dim_values();
   dim_vals[0] = weight;
-  LabelsetValue* labelset_value = this->label_manager_->order_labelset->empty_labelset_value();
+  auto labelset_value = this->label_manager_->order_labelset->empty_labelset_value();
   LabelsetValueBitset::UPtr labelset_value_bitset =
       this->label_manager_->order_labelset->empty_labelset_value_bitset();
-  cargo_order->create_cargo_sub_order("SUB" + suffix, "sub" + suffix, dim_vals, labelset_value,
-                                      std::move(labelset_value_bitset), 1);
+  cargo_order->create_cargo_sub_order("SUB" + suffix, "sub" + suffix, dim_vals,
+                                      std::move(labelset_value), std::move(labelset_value_bitset),
+                                      1);
 
   std::vector<CargoOrder*> cargo_orders{cargo_order};
-  return OrderFactory::creat_order(cargo_orders, order_ind, this->parameter_->plan_datetime_range,
-                                   this->scenario_, &this->problem_->tw_pattern_registry);
+  return OrderFactory::creat_order(cargo_orders, order_ind,
+                                   this->parameter_->plan_datetime_range.get(), this->scenario_,
+                                   &this->problem_->tw_pattern_registry);
 }
 
 inline std::unique_ptr<Solution> AlnsRepairFixture::make_solution() const {
@@ -309,22 +300,21 @@ inline std::unique_ptr<Solution> AlnsRepairFixture::make_solution() const {
 
   // 2 个初始车次, 每个 1 单; build 只做评估不占车, 占用由 add_load 完成。
   for (int i = 0; i < kAssignedOrderCount; ++i) {
-    const Order* order = this->orders_[i];
+    const Order* order = this->orders_[i].get();
     const std::vector<const Order*> orders{order};
-    Load* load = this->load_editor_->build(orders, *solution->vehicle_resource);
+    auto load = this->load_editor_->build(orders, *solution->vehicle_resource);
     if (load == nullptr) {
       throw std::runtime_error("AlnsRepairFixture: initial load build returned nullptr");
     }
     if (load->is_infeasible()) {
-      delete load;
       throw std::runtime_error("AlnsRepairFixture: initial load build is infeasible");
     }
-    solution->add_load(load, orders);
+    solution->add_load(std::move(load), orders);
   }
 
   // 3 个未指派订单 -> 3 个 segment
   for (int i = kAssignedOrderCount; i < kOrderCount; ++i) {
-    solution->add_unassigned_order(this->orders_[i]);
+    solution->add_unassigned_order(this->orders_[i].get());
   }
 
   return solution;

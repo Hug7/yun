@@ -11,7 +11,7 @@
 | macOS arm64 | `yun-sdk-<version>-macos-arm64.tar.gz` | macOS 14.0+，AppleClang 16+ | `lib/libyun_sdk.a` |
 | Linux x86_64 | `yun-sdk-<version>-linux-x86_64.tar.gz` | manylinux_2_28（glibc ≥ 2.28），GCC 14 | `lib/libyun_sdk.a` |
 | Linux arm64 | `yun-sdk-<version>-linux-arm64.tar.gz` | 同上 | `lib/libyun_sdk.a` |
-| Windows x86_64 | `yun-sdk-<version>-windows-x86_64.tar.gz` | clang-cl 17+ + MSVC STL（VS 2022 17.10+），动态 CRT（/MD） | `lib/yun_sdk.lib` |
+| Windows x86_64 | `yun-sdk-<version>-windows-x86_64.tar.gz` | MinGW-w64 GCC 13.2+（MSYS2 UCRT64） | `lib/libyun_sdk.a` |
 
 每个平台的 tarball 都是扁平布局：
 
@@ -20,7 +20,7 @@ include/
   yun/{common,scenario,problem,algorithm,solver}/
   fmt/ spdlog/ yaml-cpp/ magic_enum/ sol/ libfork/ lua.hpp ...
 lib/
-  libyun_sdk.a            # Windows: yun_sdk.lib
+  libyun_sdk.a
   cmake/yun/yunConfig.cmake
   cmake/yun/yunConfigVersion.cmake
 src/yun_solver_binding.cpp
@@ -38,12 +38,12 @@ LICENSE
 |---|---|---|
 | macOS | AppleClang 16+ | macOS 14.0+ |
 | Linux | GCC 13.2+ 编译 | glibc ≥ 2.28；SDK 以 GCC 14 构建，运行时 libstdc++ 需不低于 GCC 14（或在打包时静态链接/随包分发） |
-| Windows | clang-cl 17+ | MSVC 动态运行时（/MD） |
+| Windows | MinGW-w64 GCC 13.2+（UCRT64） | libstdc++（随 MinGW-w64 提供） |
 
 约束：
 
-- SDK 是**同一编译器家族**的静态库。Linux 用 GCC、macOS 用 AppleClang、Windows 用 clang-cl；不做跨编译器 ABI 承诺。
-- Windows 消费方**只支持 clang-cl**，不支持 MSVC `cl.exe`（静态库含 clang 运行时符号，例如 `__int128` 除法）。
+- SDK 是**同一编译器家族**的静态库。Linux 用 GCC、macOS 用 AppleClang、Windows 用 MinGW-w64 GCC；不做跨编译器 ABI 承诺。
+- Windows 消费方需使用 MinGW-w64 GCC；不支持 MSVC、clang-cl 与 clang++。
 - 不承诺跨 SDK 版本的二进制兼容；升级 SDK 版本时消费方必须重新构建。
 
 ## 3. 在 CMake 中使用
@@ -63,7 +63,7 @@ target_link_libraries(demo PRIVATE yun::sdk)
 - 头文件目录（`include` + 五个组件目录）；
 - `cxx_std_20`；
 - 编译定义 `SPDLOG_COMPILED_LIB`、`SPDLOG_FMT_EXTERNAL`、`YAML_CPP_STATIC_DEFINE`；
-- 系统库：Linux `Threads::Threads`、`dl`、`m`；macOS `Threads::Threads`；Windows 无。
+- 系统库：Linux `Threads::Threads`、`dl`、`m`；macOS 与 Windows `Threads::Threads`。
 
 C++ 侧入口是 `s_solver.h` 的 `Solver`：
 
@@ -136,10 +136,10 @@ arm64 用 `quay.io/pypa/manylinux_2_28_aarch64`，并在 arm64 Linux 上运行�
 
 ### 4.2 Windows
 
-在 VS 2022 开发者环境（`ilammy/msvc-dev-cmd` 或 “x64 Native Tools Command Prompt”）中，确保 `clang-cl`、`llvm-lib`、`ninja`、CMake、Conan 可用：
+在 MSYS2 UCRT64 shell 中，确保 `gcc`、`g++`、`ar`、`ninja`、CMake、Conan 可用：
 
-```bat
-python scripts\build_sdk.py --out-dir dist --clean
+```bash
+python scripts/build_sdk.py --out-dir dist --clean
 ```
 
 ## 5. 发布流程
@@ -177,7 +177,7 @@ git push origin "v${VERSION}"
 
 ## 7. 已知限制
 
-- 不支持 Windows arm64 与 macOS Intel 的 SDK 产物（核心 CI 有 Windows arm64 job，但 SDK 暂不发布）。
-- Windows 消费方不支持 MSVC。
+- 不支持 Windows arm64 与 macOS Intel 的 SDK 产物。
+- Windows 消费方不支持 MSVC、clang-cl 与 clang++，需使用 MinGW-w64 GCC。
 - SDK 不包含 Python 运行时或 pybind11；它们由消费方提供。
 - yun 仓库不提供 SDK 的消费冒烟测试；端到端验证由 `yunpyopt` 的 CI/发布流程负责。

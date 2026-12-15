@@ -28,7 +28,7 @@ const Load* load_at(const Solution& sol, const int load_ind) {
   if (load_ind < 0 || load_ind >= static_cast<int>(sol.loads.size())) {
     return nullptr;
   }
-  return sol.loads[static_cast<std::size_t>(load_ind)];
+  return sol.loads[static_cast<std::size_t>(load_ind)].get();
 }
 
 }  // namespace
@@ -84,7 +84,7 @@ std::vector<int> SpmdNeighborhood::candidate_target_loads(const Solution& sol,
     if (load_ind == moved.load_ind) {
       continue;
     }
-    const Load* load = sol.loads[static_cast<std::size_t>(load_ind)];
+    const Load* load = sol.loads[static_cast<std::size_t>(load_ind)].get();
     if (load == nullptr) {
       continue;
     }
@@ -125,7 +125,7 @@ std::vector<int> SpmdNeighborhood::target_slots(const Solution& sol, const LsBlo
   return slots;
 }
 
-Load* SpmdNeighborhood::copy_load(const Load& load) const {
+Load::UPtr SpmdNeighborhood::copy_load(const Load& load) const {
   if (pattern_ == nullptr) {
     return nullptr;
   }
@@ -179,5 +179,5 @@ std::unique_ptr<LsNeighborhood> create_ls_neighborhood(const SolverContext* cont
   if (context->problem->pd_pattern == nullptr) {
     return nullptr;
   }
-  return std::make_unique<SpmdNeighborhood>(context->problem->pd_pattern);
+  return std::make_unique<SpmdNeighborhood>(context->problem->pd_pattern.get());
 }

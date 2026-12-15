@@ -7,14 +7,13 @@
 | macOS | arm64 | AppleClang 16+（Xcode 16+） | 支持（CI 通过） | `Build & Test (macOS arm64 AppleClang)` |
 | Linux | x86_64 | GCC 14 | 支持（CI 通过） | `Build & Test (Linux x86_64 GCC 14)` |
 | Linux | arm64 | GCC 14 | 支持（CI 通过；另用 manylinux arm64 Docker 验证过） | `Build & Test (Linux arm64 GCC 14)` |
-| Windows | x86_64 | clang-cl 17+（MSVC STL，VS 2022 17.10+） | 支持（CI 通过） | `Build & Test (Windows x64 clang-cl)` |
-| Windows | arm64 | clang-cl 17+（MSVC STL，ARM64 SDK） | 实验性：CI 已通过，`windows-11-arm` 仍为 public preview | `Build & Test (Windows arm64 clang-cl)` |
+| Windows | x86_64 | MinGW-w64 GCC 13.2+ | 实验性：CI 待首跑验证 | `Build & Test (Windows x64 MinGW-w64)` |
 
-**编译器政策：** Linux 仅支持 GCC；macOS 使用 AppleClang；Windows 仅支持 clang-cl（Clang + MSVC ABI/STL）。真正的 MSVC（`cl.exe`）和 MinGW GCC 都会在 CMake 配置阶段被拒绝；Windows 上 clang-cl 只使用 MSVC 的 STL、链接器和 Windows SDK，不使用 MSVC 编译器。Linux 上使用 Clang 也会被拒绝。
+**编译器政策：** Linux 仅 GCC；macOS 仅 AppleClang；Windows 仅 MinGW-w64 GCC。clang++、clang-cl、`cl.exe`、Cygwin/MSYS 和 32 位构建都会在 CMake 配置阶段被拒绝。Conan 依赖按实际标准库推断 `compiler.libcxx`，不使用 `compiler.runtime`。
 
-**CI 说明：** 5 个 `Build & Test` job 各自完成配置、构建、8 个 ctest 和 `C_SUC_001` 功能测试；3 个 ASan job 覆盖 macOS 与 Linux x86_64/arm64（`ASAN_OPTIONS=detect_leaks=0`），Windows 不做 ASan。
+**CI 说明：** 4 个 `Build & Test` job 各自完成配置、构建、8 个 ctest 和 `C_SUC_001` 功能测试；2 个 ASan job 覆盖 Linux x86_64/arm64 GCC 14（`ASAN_OPTIONS=detect_leaks=0:abort_on_error=1`，LSan 关闭），macOS 与 Windows 不做 ASan。Windows job 在 CI 首跑验证前保持 `continue-on-error`。
 
-**最低版本：** C++20；CMake ≥ 3.24；Conan `>=2.33,<3`；Linux GCC ≥ 13.2；macOS AppleClang ≥ 16；Windows clang-cl ≥ 17。以上 Windows/AppleClang/GCC 下限同时是 `CMakeLists.txt` 配置阶段的硬门禁。
+**最低版本：** C++20；CMake ≥ 3.24；Conan `>=2.33,<3`；Linux GCC ≥ 13.2；macOS AppleClang ≥ 16；Windows MinGW-w64 GCC ≥ 13.2。以上下限同时是 `CMakeLists.txt` 配置阶段的硬门禁。
 
 ## 各平台构建
 
@@ -40,29 +39,21 @@ cmake --build build/ci --parallel
 ctest --test-dir build/ci --output-on-failure
 ```
 
-### Windows（clang-cl）
+### Windows（MinGW-w64 GCC）
 
-前置条件：
+前置条件：MSYS2 UCRT64 环境的 GCC 13.2+（`pacman -S mingw-w64-ucrt-x86_64-gcc`）、CMake、Ninja、Conan 2.33+。在 UCRT64 shell 中执行：
 
-1. Visual Studio 2022 Build Tools（C++ 工作负载 + Windows SDK）——只提供 MSVC STL / 链接器 / SDK，不使用 `cl.exe`。
-2. LLVM 17+，`clang-cl` 在 PATH 中（GitHub 的 `windows-2022` / `windows-11-arm` runner 已自带；CI 仅在缺失时用 `choco install llvm` 补齐）。
-3. CMake ≥ 3.24、Ninja、Python 3.11、Conan 2.33+。
-
-在 VS 开发者环境（或 `ilammy/msvc-dev-cmd` 提供的环境）中：
-
-```bat
-cmake -S . -B build/ci -G Ninja ^
-  -DCMAKE_BUILD_TYPE=Debug ^
-  -DYUN_BUILD_TESTS=ON ^
-  -DYUN_BUILD_PYTHON=OFF ^
-  -DCMAKE_C_COMPILER=clang-cl ^
-  -DCMAKE_CXX_COMPILER=clang-cl ^
-  -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="%CD%/cmake/conan.cmake"
-cmake --build build/ci --parallel
-ctest --test-dir build/ci --output-on-failure
+```bash
+cmake -S . -B build/mingw -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DYUN_BUILD_TESTS=ON -DYUN_BUILD_PYTHON=OFF \
+  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+  -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$PWD/cmake/conan.cmake"
+cmake --build build/mingw --parallel
+ctest --test-dir build/mingw --output-on-failure
 ```
 
-Windows 只支持 64 位 + 动态 MSVC 运行时（`/MD` 或 `/MDd`）。
+首次构建依赖时 Conan 多会从源码编译（`--build=missing`），耗时较长。
 
 ## 功能测试
 
@@ -75,7 +66,7 @@ python scripts/ci/run_functional_case.py \
 
 脚本会在任意平台自动查找 `vrp_exec` / `vrp_exec.exe`，解压用例并校验 4 个输出 JSON。
 
-CI 的 5 个 `Build & Test` job 都会执行该用例，工作目录为 `$RUNNER_TEMP/yun-case`；失败时会把 `LastTest.log` 和用例输出目录下的 `*.log` 上传为 artifact（保留 7 天）。脚本用 `pathlib` 解析路径，在 Windows 上自动选择 `vrp_exec.exe`，所以在 `shell: bash` 的 step 里调用也能正常工作。
+CI 的 4 个 `Build & Test` job 都会执行该用例，工作目录为 `$RUNNER_TEMP/yun-case`；失败时会把 `LastTest.log` 和用例输出目录下的 `*.log` 上传为 artifact（保留 7 天）。脚本用 `pathlib` 解析路径，在 Windows 上自动选择 `vrp_exec.exe`，所以在 `shell: bash` 的 step 里调用也能正常工作。
 
 ## 本地验证 Linux arm64（Docker Desktop）
 
@@ -109,13 +100,13 @@ docker run --rm --platform linux/arm64 \
 - Conan 会写源码根目录的 `CMakeUserPresets.json`，所以容器里先 `cp -a /src /tmp/src`，不要只读挂载后直接构建。
 - Docker Desktop VM 内存有限；`--parallel 2` 可避免 `cc1plus` 被 OOM kill。
 - 该镜像用于构建/验证 Linux arm64 SDK 的 manylinux_2_28 基线。
-- Docker Desktop 不能运行 Windows 容器；Windows ARM64 需要 `windows-11-arm` runner 或 Windows ARM64 VM。
+- Docker Desktop 不能运行 Windows 容器；Windows ARM64 已不在支持矩阵内。
 
 ## 已知限制
 
-- 不支持 MSVC 编译器（`cl.exe`）。
-- Windows 暂不支持 ASan；CI 的 ASan 只覆盖 macOS 与 Linux x86_64/arm64。
-- Windows ARM64 为实验性支持：CI 已通过，但 `windows-11-arm` 仍是 public preview，job 暂保留 `continue-on-error`，不阻断合并。
-- 不支持 32 位 Windows。
-- 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 消费方仅支持 clang-cl（不支持 MSVC）。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](../guides/sdk_guide.md)。
-- Windows 仅支持 clang-cl，不支持 MinGW GCC。
+- 不支持 MSVC 编译器（`cl.exe`）、clang-cl 与 clang++；Windows 仅支持 MinGW-w64 GCC。
+- 不支持 Cygwin/MSYS 与 32 位 Windows。
+- macOS 与 Windows 暂不支持 ASan；CI 的 ASan 只覆盖 Linux x86_64/arm64。
+- Windows job 在 CI 首跑验证前保持 `continue-on-error`。
+- 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 产物改用 MinGW-w64 GCC 构建，需配合 MinGW-w64 工具链消费。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](../guides/sdk_guide.md)。
+- Python 扩展（`YUN_BUILD_PYTHON=ON`）在 Windows 上需用 MinGW-w64 工具链构建；CPython 官方 Windows 发行版用 MSVC 编译，签名的 ABI 不保证兼容，发布扩展前需在目标 Python 上验证导入。

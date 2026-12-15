@@ -40,6 +40,35 @@ struct TimeWindowEnvelope {
 };
 
 /**
+ * @brief 节点上由活动链派生的缓存
+ * @details 时间窗模式 id 升序去重后与其哈希一并缓存, 供时间窗缓存直接构建查找键;
+ * 节点作业时间(固定时长 + 链上各订单作业时长)同为链的派生值, 共用同一个失效时机。
+ * 活动链变更后由 Node::invalidate_derived_cache() 置脏, 下次取用时各自重算。
+ */
+struct NodeDerivedCache {
+  /**
+   * @brief 升序去重后的时间窗模式 id
+   */
+  std::vector<int> tw_pattern_ids;
+  /**
+   * @brief 对 tw_pattern_ids 计算的哈希, 与缓存键视图的哈希口径一致
+   */
+  std::uint64_t tw_pattern_hash_code{0};
+  /**
+   * @brief 节点作业时间, 单位: s
+   */
+  std::int64_t work_time{0};
+  /**
+   * @brief true 表示 tw_pattern_ids 与 tw_pattern_hash_code 需要重算
+   */
+  bool tw_pattern_ids_dirty{true};
+  /**
+   * @brief true 表示 work_time 需要重算
+   */
+  bool work_time_dirty{true};
+};
+
+/**
  * @brief node
  */
 class Node {
@@ -58,6 +87,10 @@ class Node {
    * @brief plan time windows of the node
    */
   std::vector<TimeWindowPlan> ptws;
+  /**
+   * @brief 活动链派生值缓存, 链不变时读它代替遍历活动链
+   */
+  mutable NodeDerivedCache derived_cache;
   /**
    * @brief first activity in the node
    */
@@ -127,6 +160,21 @@ class Node {
    * @throws std::logic_error 订单缺少时间窗模式 id
    */
   void get_time_window_pattern_ids(bool is_pick, std::vector<int>& out) const;
+
+  /**
+   * @brief 取活动链派生出的时间窗模式 id 集合与哈希, 结果缓存在本节点上
+   * @details 首次取用或 activity 链变更后遍历一遍活动链并排序去重, 其余取用只返回缓存。
+   * 提货节点取提货时间窗模式, 其余节点取卸货时间窗模式。
+   * @returns 引用节点上的缓存, 只保证 tw_pattern_ids 与 tw_pattern_hash_code 已就绪
+   * @throws std::logic_error 订单缺少时间窗模式 id
+   */
+  [[nodiscard]] const NodeDerivedCache& get_derived_cache() const;
+
+  /**
+   * @brief 使节点上的派生缓存失效
+   * @details activity 链被直接改写(不经过 add_/remove_activity)后必须调用, 否则取到的是旧链的结论。
+   */
+  void invalidate_derived_cache() const;
 
   [[nodiscard]] std::int64_t get_work_time() const;
 

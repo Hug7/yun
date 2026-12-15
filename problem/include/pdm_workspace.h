@@ -26,14 +26,13 @@ class LoadOrderBuffer {
   /**
    * @brief 车次列表
    */
-  std::vector<Load*> loads;
+  Load::VecUPtr loads;
   /**
    * @brief 未指派的订单集合
    */
   std::unordered_map<int, const Order*> unassigned_orders;
 
-  LoadOrderBuffer(std::vector<Load*> _loads,
-                  std::unordered_map<int, const Order*> _unassigned_orders)
+  LoadOrderBuffer(Load::VecUPtr _loads, std::unordered_map<int, const Order*> _unassigned_orders)
       : loads(std::move(_loads)), unassigned_orders(std::move(_unassigned_orders)) {}
 };
 
@@ -53,11 +52,11 @@ class Workspace {
   /**
    * @brief 订单集合
    */
-  std::vector<Order*> orders;
+  std::vector<Order::UPtr> orders;
   /**
    * @brief 车次列表
    */
-  std::vector<Load*> loads;
+  Load::VecUPtr loads;
   /**
    * @brief 未指派的订单集合
    */
@@ -88,8 +87,7 @@ class Workspace {
    * @param _loads 车次集合
    * @param _unassigned_orders 未指派的订单集合
    */
-  void push(const std::vector<Load*>& _loads,
-            const std::unordered_map<int, const Order*>& _unassigned_orders);
+  void push(Load::VecUPtr _loads, std::unordered_map<int, const Order*> _unassigned_orders);
   /**
    * @brief 弹出
    */
@@ -98,18 +96,18 @@ class Workspace {
    * @brief 生成 solution
    * @return solution
    */
-  [[nodiscard]] Solution* generate_sol() const;
+  [[nodiscard]] Solution::UPtr generate_sol() const;
   /**
    * @brief 深度克隆 solution
    * @param other_sol other solution
    * @return solution
    */
-  [[nodiscard]] Solution* deep_copy_sol(const Solution* other_sol) const;
+  [[nodiscard]] Solution::UPtr deep_copy_sol(const Solution* other_sol) const;
   /**
    * @brief solution 覆盖 workspace
    * @param sol solution
    */
-  void move_solution(Solution* sol);
+  void move_solution(Solution::UPtr sol);
   /**
    * @brief 获取 workspace 所有 load 的视图
    * @return 所有 load 的视图

@@ -47,6 +47,9 @@ class LabelSetSupportItem {
  */
 class LabelValue {
  public:
+  using UPtr = std::unique_ptr<LabelValue>;
+  using VecUPtr = std::vector<UPtr>;
+
   /**
    * @brief 标签属性值
    */
@@ -66,6 +69,8 @@ class Labelset;
  */
 class Label : public Item {
  public:
+  using UPtr = std::unique_ptr<Label>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief label属性索引生成器
    */
@@ -73,7 +78,7 @@ class Label : public Item {
   /**
    * @brief 标签属性值列表
    */
-  std::vector<LabelValue*> values;
+  LabelValue::VecUPtr values;
   /*
    * @brief 标签属性值索引映射
    */
@@ -89,8 +94,6 @@ class Label : public Item {
         values(),
         value_map(),
         len(0) {};
-
-  ~Label();
 
   /**
    * @brief 添加标签属性值
@@ -112,6 +115,8 @@ class Label : public Item {
  */
 class LabelsetValue {
  public:
+  using UPtr = std::unique_ptr<LabelsetValue>;
+
   /**
    * @brief 标签集合值
    */
@@ -291,7 +296,7 @@ class Labelset {
   /**
    * @brief 生成标签集合值类对象指针
    */
-  LabelsetValue* empty_labelset_value() const;
+  LabelsetValue::UPtr empty_labelset_value() const;
 
   /**
    * @brief 生成标签集合值位图类对象指针
@@ -308,7 +313,7 @@ class LabelManager {
   /**
    * @brief 标签列表
    */
-  std::vector<Label*> labels;
+  Label::VecUPtr labels;
   /**
    * @brief 标签编码映射
    */
@@ -320,30 +325,28 @@ class LabelManager {
   /**
    * @brief 位置标签集合
    */
-  Labelset* location_labelset;
+  std::unique_ptr<Labelset> location_labelset;
   /**
    * @brief 车型标签集合
    */
-  Labelset* vehicle_model_labelset;
+  std::unique_ptr<Labelset> vehicle_model_labelset;
   /**
    * @brief 订单标签集合
    */
-  Labelset* order_labelset;
+  std::unique_ptr<Labelset> order_labelset;
   /**
    * @brief 承运商标签集合
    */
-  Labelset* carrier_labelset;
+  std::unique_ptr<Labelset> carrier_labelset;
 
   LabelManager()
       : labels(),
         label_map(),
         generate_index(std::make_unique<GenerateIndex>()),
-        location_labelset(new Labelset()),
-        vehicle_model_labelset(new Labelset()),
-        order_labelset(new Labelset()),
-        carrier_labelset(new Labelset()) {};
-
-  ~LabelManager();
+        location_labelset(std::make_unique<Labelset>()),
+        vehicle_model_labelset(std::make_unique<Labelset>()),
+        order_labelset(std::make_unique<Labelset>()),
+        carrier_labelset(std::make_unique<Labelset>()) {};
 
   /**
    * @brief 创建标签

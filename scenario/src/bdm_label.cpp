@@ -11,24 +11,17 @@
 #include <stdexcept>
 
 // ====== implement of Label ======
-Label::~Label() {
-  for (const auto& value : this->values) {
-    delete value;
-  }
-  this->values.clear();
-  this->value_map.clear();
-}
-
 LabelValue* Label::add_label_value(const std::string& value) {
   if (this->value_map.contains(value)) {
     return nullptr;
   } else {
     const int ind = this->generate_index->next();
-    LabelValue* label_value = new LabelValue(value, ind);
-    this->values.push_back(label_value);
-    this->value_map[value] = label_value;
+    auto label_value = std::make_unique<LabelValue>(value, ind);
+    LabelValue* label_value_ptr = label_value.get();
+    this->values.push_back(std::move(label_value));
+    this->value_map[value] = label_value_ptr;
     ++this->len;
-    return label_value;
+    return label_value_ptr;
   }
 }
 
@@ -103,12 +96,8 @@ Label* Labelset::get_label(const std::string& code) const {
   return this->labels[ind];
 }
 
-LabelsetValue* Labelset::empty_labelset_value() const {
-  LabelsetValue* labelset_value = new LabelsetValue(this->len);
-  for (int u = 0; u < this->len; ++u) {
-    labelset_value->label_values[u] = std::unordered_map<int, LabelValue*>();
-  }
-  return labelset_value;
+LabelsetValue::UPtr Labelset::empty_labelset_value() const {
+  return std::make_unique<LabelsetValue>(this->len);
 }
 
 void Labelset::build_layout() const {
@@ -190,26 +179,16 @@ void LabelsetValueBitset::merge(const LabelsetValueBitset& other) {
 void LabelsetValueBitset::clear_bitsets() { std::ranges::fill(this->words_, 0); }
 
 // ====== implement of LabelManager ======
-LabelManager::~LabelManager() {
-  for (const auto& label : this->labels) {
-    delete label;
-  }
-  this->labels.clear();
-  this->label_map.clear();
-  delete this->location_labelset;
-  delete this->vehicle_model_labelset;
-  delete this->order_labelset;
-}
-
 Label* LabelManager::create_label(const std::string& code, const std::string& name) {
   if (this->label_map.contains(code)) {
     throw std::runtime_error("Label " + code + " already exists in LabelManager");
   } else {
     const int ind = this->generate_index->next();
-    Label* label = new Label(code, name, ind);
-    this->labels.push_back(label);
-    this->label_map[code] = label;
-    return label;
+    auto label = std::make_unique<Label>(code, name, ind);
+    Label* label_ptr = label.get();
+    this->labels.push_back(std::move(label));
+    this->label_map[code] = label_ptr;
+    return label_ptr;
   }
 }
 

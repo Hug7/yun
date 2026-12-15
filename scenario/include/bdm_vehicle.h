@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <memory>
+#include <vector>
+
 #include "bdm_location.h"
 #include "bdm_vehicle_model.h"
 
@@ -15,6 +18,8 @@ class Carrier;
  */
 class Vehicle {
  public:
+  using UPtr = std::unique_ptr<Vehicle>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 承运商
    */

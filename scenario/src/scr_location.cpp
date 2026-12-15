@@ -12,10 +12,10 @@
 #include "scr_standard_csv_reader.h"
 #include "se_schema.h"
 
-LocationManager* StandardCsvReader::loading_location(LabelManager* label_manager,
-                                                     DimensionManager* dim_manager) const {
-  LocationManager* location_manager =
-      new LocationManager(label_manager->location_labelset, dim_manager);
+std::unique_ptr<LocationManager> StandardCsvReader::loading_location(
+    LabelManager* label_manager, DimensionManager* dim_manager) const {
+  auto location_manager =
+      std::make_unique<LocationManager>(label_manager->location_labelset.get(), dim_manager);
   // === loading Location.csv ===
   this->logger->info("Loading {} ...", LocationSchema::file_name);
   const std::string location_file_name =

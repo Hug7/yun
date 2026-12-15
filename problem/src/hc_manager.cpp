@@ -33,9 +33,8 @@ std::vector<const DistMatrix*> collect_dist_matrices(const Scenario* scenario) {
   if (scenario == nullptr || scenario->vehicle_model_manager == nullptr) {
     return dist_matrices;
   }
-  dist_matrices.reserve(
-      static_cast<std::size_t>(scenario->vehicle_model_manager->vehicle_models.size()));
-  for (const VehicleModel* vehicle_model : scenario->vehicle_model_manager->vehicle_models) {
+  dist_matrices.reserve(scenario->vehicle_model_manager->vehicle_models.size());
+  for (const auto& vehicle_model : scenario->vehicle_model_manager->vehicle_models) {
     const DistMatrix* dist_matrix = vehicle_model->dist_matrix;
     // 同一距离矩阵可能被多个车型共用; 重复只让最小值多算一次, 这里顺手去掉
     if (dist_matrix != nullptr &&
@@ -53,15 +52,15 @@ HardConstraintManager::HardConstraintManager(const Scenario* scenario, const Par
   this->precheck_enabled = parameter->hard_constr_precheck;
 
   // 基础硬约束
-  this->add_constr(new HcVehicleCapacity());
-  this->add_constr(new HcAvailableVehicle());
-  this->add_constr(new HcTimeWindow(collect_dist_matrices(scenario)));
+  this->add_constr(std::make_unique<HcVehicleCapacity>());
+  this->add_constr(std::make_unique<HcAvailableVehicle>());
+  this->add_constr(std::make_unique<HcTimeWindow>(collect_dist_matrices(scenario)));
 
   // 参数配置硬约束
   if (parameter->load_unload_policy == LoadUnloadPolicyType::FILO) {
-    this->add_constr(new HcLoadUnloadPolicyFILO());
+    this->add_constr(std::make_unique<HcLoadUnloadPolicyFILO>());
   } else if (parameter->load_unload_policy == LoadUnloadPolicyType::FIFO) {
-    this->add_constr(new HcLoadUnloadPolicyFIFO());
+    this->add_constr(std::make_unique<HcLoadUnloadPolicyFIFO>());
   }
 
   // 可配置硬约束
@@ -89,29 +88,24 @@ HardConstraintManager::HardConstraintManager(const Scenario* scenario, const Par
   }
 }
 
-HardConstraintManager::~HardConstraintManager() {
-  for (const auto& constraint : this->constrs) {
-    delete constraint;
-  }
-}
-
-void HardConstraintManager::add_constr(HardConstraint* constr) {
-  this->constrs.push_back(constr);
+void HardConstraintManager::add_constr(HardConstraint::UPtr constr) {
+  this->constrs.push_back(std::move(constr));
   ++this->len;
 
   // sort the constraints in the order of their priority
-  std::ranges::sort(this->constrs, [](const HardConstraint* a, const HardConstraint* b) {
-    return a->priority > b->priority;
-  });
+  std::ranges::sort(this->constrs,
+                    [](const HardConstraint::UPtr& a, const HardConstraint::UPtr& b) {
+                      return a->priority > b->priority;
+                    });
 }
 
 void HardConstraintManager::eval_constrs(Load* load,
                                          const LoadConstrProfile::UPtr& constr_profile) const {
   for (const auto& constr : this->constrs) {
-    auto hard_score = constr->eval(load);
-    constr_profile->infeasible |= hard_score->is_infeasible();
-    constr_profile->total_hard_penalty += hard_score->get_score();
-    constr_profile->hard_constr_scores.push_back(std::move(hard_score));
+    constr_profile->hard_constr_scores.push_back(constr->eval(load));
+    const HardConstrScore& hard_score = constr_profile->hard_constr_scores.back();
+    constr_profile->infeasible |= hard_score.is_infeasible();
+    constr_profile->total_hard_penalty += hard_score.get_score();
   }
 }
 
@@ -162,14 +156,16 @@ HcPrecheckVerdict HardConstraintManager::precheck_slot(
 }
 
 // ====== implement of HardConstrParser ======
-HcMaxPickNodeCount* HardConstrParser::max_pick_node_count(const HardConstrItem& hard_constr_item) {
+std::unique_ptr<HcMaxPickNodeCount> HardConstrParser::max_pick_node_count(
+    const HardConstrItem& hard_constr_item) {
   const int max_pick_node_count = hard_constr_item.params.parse_int("max_pick_node_count");
-  return new HcMaxPickNodeCount(max_pick_node_count);
+  return std::make_unique<HcMaxPickNodeCount>(max_pick_node_count);
 }
 
-HcMaxDropNodeCount* HardConstrParser::max_drop_node_count(const HardConstrItem& hard_constr_item) {
+std::unique_ptr<HcMaxDropNodeCount> HardConstrParser::max_drop_node_count(
+    const HardConstrItem& hard_constr_item) {
   const int max_drop_node_count = hard_constr_item.params.parse_int("max_drop_node_count");
-  return new HcMaxDropNodeCount(max_drop_node_count);
+  return std::make_unique<HcMaxDropNodeCount>(max_drop_node_count);
 }
 
 namespace {
@@ -190,8 +186,8 @@ const Labelset* label_value_labelset(const Scenario* scenario, const LabelValueE
   if (scenario->label_manager == nullptr) {
     params.fail("entity", "scenario 未初始化标签管理器");
   }
-  return entity == LabelValueEntity::Order ? scenario->label_manager->order_labelset
-                                           : scenario->label_manager->location_labelset;
+  return entity == LabelValueEntity::Order ? scenario->label_manager->order_labelset.get()
+                                           : scenario->label_manager->location_labelset.get();
 }
 
 LabelValueSide label_value_side(const LabelValueEntity entity, const YamlNode& params) {
@@ -296,24 +292,24 @@ ParsedLabelValueGroups parse_label_value_groups(const Scenario* scenario,
 
 }  // namespace
 
-HcLabelValueExclusive* HardConstrParser::label_value_exclusive(
+std::unique_ptr<HcLabelValueExclusive> HardConstrParser::label_value_exclusive(
     const Scenario* scenario, const HardConstrItem& hard_constr_item) {
   auto parsed = parse_label_value_groups(scenario, hard_constr_item, true);
-  return new HcLabelValueExclusive(parsed.scope, parsed.groups);
+  return std::make_unique<HcLabelValueExclusive>(parsed.scope, parsed.groups);
 }
 
-HcLabelValueCompatible* HardConstrParser::label_value_compatible(
+std::unique_ptr<HcLabelValueCompatible> HardConstrParser::label_value_compatible(
     const Scenario* scenario, const HardConstrItem& hard_constr_item) {
   auto parsed = parse_label_value_groups(scenario, hard_constr_item, false);
-  return new HcLabelValueCompatible(parsed.scope, parsed.groups);
+  return std::make_unique<HcLabelValueCompatible>(parsed.scope, parsed.groups);
 }
 
-HcLabelValueMaxCount* HardConstrParser::label_value_max_count(
+std::unique_ptr<HcLabelValueMaxCount> HardConstrParser::label_value_max_count(
     const Scenario* scenario, const HardConstrItem& hard_constr_item) {
   const LabelValueScope scope = parse_label_value_scope(scenario, hard_constr_item);
   const int max_count = hard_constr_item.params.parse_int("max_count");
   if (max_count < 0) {
     hard_constr_item.params.fail("max_count", "max_count 必须是非负整数");
   }
-  return new HcLabelValueMaxCount(scope, max_count);
+  return std::make_unique<HcLabelValueMaxCount>(scope, max_count);
 }

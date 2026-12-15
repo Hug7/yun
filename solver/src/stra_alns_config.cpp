@@ -182,8 +182,8 @@ std::unique_ptr<AlnsParameter> parse_alns_parameter(const sol::table& cfg,
   if (cfg[AlnsParameterLuaField::MAX_UNIMPROVED_ITER].valid()) {
     alns_parameter->max_unimproved_iter =
         static_cast<int>(cfg[AlnsParameterLuaField::MAX_UNIMPROVED_ITER]);
-    if (alns_parameter->max_unimproved_iter <= 0) {
-      throw std::invalid_argument("AlnsParameter: `max_unimproved_iter` must be > 0");
+    if (alns_parameter->max_unimproved_iter < 0) {
+      throw std::invalid_argument("AlnsParameter: `max_unimproved_iter` must be >= 0");
     }
   }
   if (cfg[AlnsParameterLuaField::MAX_STAGNATE_ITER].valid()) {

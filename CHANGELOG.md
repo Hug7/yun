@@ -5,6 +5,56 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- `Parameter.yaml` 新增 `solution_constraints.unassigned_order_penalty`：未指派订单的惩罚系数，默认 `10000`，
+  每个 cargo order 计一次，取值范围 `[0, 1000000000]`。 (#66)
+- 新增 `load_pool` DSL 步骤：由脚本创建车次池对象（`local pool = load_pool({...})`），作为 `alns`/`spp`
+  的输入；池的生命周期由脚本变量持有，提供 `pool:size()`。配置见
+  [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#80)
+- 新增 `spp` 求解步骤：在 `workspace` 当前解上求解集合划分，列取自 `load_pool` 创建的车次池与当前解的车次，
+  有未指派订单时先最小化未指派订单数、再最小化所选车次的 `total_obj_val()` 之和，只在严格改进时写回；
+  池覆盖不完整时订单保持未指派。基于 HiGHS MIP，配置见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#80)
+- 新增 `route_elimination` 策略步骤：逐条尝试删除车次，把订单按 LIFO 弹入池插回其它车次，单次插入用有界
+  多弹出束搜索，插不回的订单退回未指派；。配置见 [dsl_user_guide.md](docs/guides/dsl_user_guide.md)。 (#91)
+
+### Changed
+
+- ASan 构建矩阵移除 macOS arm64。GitHub Actions 的 macOS 资源有限，因此 ASan 只保留 Linux x86_64 和 arm64 两个构建。
+- 场景、问题、算法、求解器各层对象及其管理器的所有权由裸指针与手动释放改用 `std::unique_ptr`，
+  覆盖 Scenario 对象与读取器、站点、CargoOrder、Vehicle/VehicleModel/Carrier、Dimension、
+  Label/LabelValue、DistMatrixCode/DistMatrix、问题模型与工作空间、Order 与 Order 工作空间、
+  约束对象与约束管理器、LoadUnloadPolicy、CacheStoreBuffer/Cache、Load、ALNS 算子与解、
+  SPP/路线消除/构造算法、求解器上下文与工作空间。 (#104)
+- `LoadPool` 不再持有 `Load`，仅保存订单列表、车辆与 `obj_val` 快照，需要时通过 `LoadEditor`
+  按订单列表与车辆复现车次；`LoadSPMD` 的订单收集新增 Standard/Fast 两种模式：Standard
+  按 DROP 节点访问顺序收集全部订单，保证路线可复现；Fast 保留从首个 PICK 节点快速收集订单的路径，
+  订单顺序无关的汇总、集合与索引场景显式使用 Fast。 (#104)
+- Windows 支持收紧为仅 x86_64 + MinGW-w64 GCC：移除 clang-cl、Windows arm64、Cygwin/MSYS 与 32 位构建的支持。
+  Conan 依赖按实际标准库设置 `compiler.libcxx`，不再设置 `compiler.runtime`。 (#105)
+- Windows x86_64 预编译 SDK 改用 MinGW-w64 GCC 构建，库文件从 `yun_sdk.lib` 改为 `libyun_sdk.a`；SDK 消费方
+  需使用 MinGW-w64 工具链。 (#105)
+- 消除LsDistPrune的小vector分配。 (#103)
+- `max_unimproved_iter` 允许取 `0`：取 `0` 时关闭「连续无改进」提前终止。 (#93)
+- Shaw 补选纳入未指派订单作为锚点：补选时把未指派订单的距离并入已选集合的最小空间/时间距离，
+  锚点本身不会被移除，也不占用补选数，未指派订单会影响四个 ruin 算子的补选结果。 (#64)
+- 归并ruin算子的提卸动作追加与 Shaw 补选尾段，并将 Shaw 补选的参数、随机数等上提为 `AlnsRuinOperator` 基类成员。
+- 抽出ruin算子的公共参数校验、格式化与随机取数辅助函数（`algo_alns_ruin_common`），参数越界统一抛 `std::invalid_argument`。
+- 简化ruin算子的代码，减少冗余的`pick_activities`代码。
+- 优化槽位预检：`HcTimeWindow::precheck_slot`跨车型最短行驶时间改为首次预检时构建一次、之后查表。 (#90)
+- 优化深拷贝：用扁平映射替换两张哈希表，`deep_copy_chain`。 (#89)
+- 优化时间窗推导：前推遇不可行即停、每节点原地写入，`HcTimeWindow` 去掉重复的反向扫描。 (#85)
+- 优化`work_time`，缓存在NodeCache减少重复计算。 (#88)
+- 优化`tw_pattern_ids`，缓存在Node dirty cache减少重复计算。 (#87)
+- InfeasibleReason和HardConstrScore去堆分配。 (#84)
+- 减少LoadEditor::snapshot_vehicles的冗余计算。 (#83)
+
+### Fixed
+
+- `spp` 候选解改为基于当前解构造，继承当前解的车辆资源与订单视图；释放当前车次后再按选中列占用车辆。
+
 ## [0.5.0] - 2026-12-03
 
 ### Added

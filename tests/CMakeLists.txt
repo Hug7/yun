@@ -34,6 +34,11 @@ target_link_libraries(algo_alns_ruin_random_segment_removal_test PRIVATE
 add_test(NAME algo_alns_ruin_random_segment_removal_test
     COMMAND algo_alns_ruin_random_segment_removal_test)
 
+add_executable(algo_alns_ruin_common_test algorithm/algo_alns_ruin_common_test.cpp)
+target_link_libraries(algo_alns_ruin_common_test PRIVATE
+    yun_algorithm GTest::gtest_main)
+add_test(NAME algo_alns_ruin_common_test COMMAND algo_alns_ruin_common_test)
+
 add_executable(algo_ls_knn_prune_test algorithm/algo_ls_knn_prune_test.cpp)
 target_link_libraries(algo_ls_knn_prune_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_knn_prune_test COMMAND algo_ls_knn_prune_test)
@@ -98,9 +103,17 @@ add_executable(pdm_node_test problem/pdm_node_test.cpp)
 target_link_libraries(pdm_node_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_node_test COMMAND pdm_node_test)
 
+add_executable(pdm_node_derived_cache_test problem/pdm_node_derived_cache_test.cpp)
+target_link_libraries(pdm_node_derived_cache_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_node_derived_cache_test COMMAND pdm_node_derived_cache_test)
+
 add_executable(pdm_parameter_test problem/pdm_parameter_test.cpp)
 target_link_libraries(pdm_parameter_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_parameter_test COMMAND pdm_parameter_test)
+
+add_executable(pdm_solution_test problem/pdm_solution_test.cpp)
+target_link_libraries(pdm_solution_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_solution_test COMMAND pdm_solution_test)
 
 add_executable(pdm_order_builder_test problem/pdm_order_builder_test.cpp)
 target_link_libraries(pdm_order_builder_test PRIVATE yun_problem GTest::gtest_main)
@@ -114,6 +127,10 @@ add_executable(hc_label_value_test problem/hc_label_value_test.cpp)
 target_link_libraries(hc_label_value_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_label_value_test COMMAND hc_label_value_test)
 
+add_executable(pdm_load_profile_test problem/pdm_load_profile_test.cpp)
+target_link_libraries(pdm_load_profile_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_load_profile_test COMMAND pdm_load_profile_test)
+
 add_executable(hc_precheck_test problem/hc_precheck_test.cpp)
 target_link_libraries(hc_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_precheck_test COMMAND hc_precheck_test)
@@ -121,6 +138,10 @@ add_test(NAME hc_precheck_test COMMAND hc_precheck_test)
 add_executable(hc_time_window_slot_precheck_test problem/hc_time_window_slot_precheck_test.cpp)
 target_link_libraries(hc_time_window_slot_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_time_window_slot_precheck_test COMMAND hc_time_window_slot_precheck_test)
+
+add_executable(hc_time_window_eval_test problem/hc_time_window_eval_test.cpp)
+target_link_libraries(hc_time_window_eval_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME hc_time_window_eval_test COMMAND hc_time_window_eval_test)
 
 add_executable(prob_pattern_spmd_test problem/prob_pattern_spmd_test.cpp)
 target_link_libraries(prob_pattern_spmd_test PRIVATE yun_problem GTest::gtest_main)
@@ -161,3 +182,30 @@ add_test(NAME algo_alns_repair_rank_test COMMAND algo_alns_repair_rank_test)
 add_executable(algo_alns_repair_matrix_test algorithm/algo_alns_repair_matrix_test.cpp)
 target_link_libraries(algo_alns_repair_matrix_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_alns_repair_matrix_test COMMAND algo_alns_repair_matrix_test)
+
+add_executable(algo_route_elimination_test algorithm/algo_route_elimination_test.cpp)
+target_link_libraries(algo_route_elimination_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_route_elimination_test COMMAND algo_route_elimination_test)
+
+add_executable(stra_route_elimination_config_test solver/stra_route_elimination_config_test.cpp)
+target_link_libraries(stra_route_elimination_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_route_elimination_config_test COMMAND stra_route_elimination_config_test)
+
+add_executable(pdm_load_pool_test problem/pdm_load_pool_test.cpp)
+target_link_libraries(pdm_load_pool_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_load_pool_test COMMAND pdm_load_pool_test)
+
+add_executable(algo_spp_test algorithm/algo_spp_test.cpp)
+target_link_libraries(algo_spp_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_spp_test COMMAND algo_spp_test)
+
+add_executable(stra_spp_config_test solver/stra_spp_config_test.cpp)
+target_link_libraries(stra_spp_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_spp_config_test COMMAND stra_spp_config_test)
+
+add_executable(stra_load_pool_config_test solver/stra_load_pool_config_test.cpp)
+target_link_libraries(stra_load_pool_config_test PRIVATE
+    yun_solver sol2::sol2 GTest::gtest_main)
+add_test(NAME stra_load_pool_config_test COMMAND stra_load_pool_config_test)

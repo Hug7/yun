@@ -7,6 +7,7 @@
 
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -66,16 +67,7 @@ void DistMatrix::set_dist_time(const int from_ind, const int to_ind, const std::
 }
 
 // ====== implement of DistMatrixManager ======
-DistMatrixManager::~DistMatrixManager() {
-  for (auto& cost_matrix_code : this->dist_matrix_code_map) {
-    delete cost_matrix_code.second;
-  }
-  this->dist_matrix_code_map.clear();
-  for (auto& cost_matrix : this->dist_matrices) {
-    delete cost_matrix;
-  }
-  this->dist_matrices.clear();
-}
+DistMatrixManager::~DistMatrixManager() = default;
 
 void DistMatrixManager::create_dist_matrix_code(const std::string& dist_matrix_code,
                                                 const std::string& dist_matrix_code_name) {
@@ -89,23 +81,14 @@ void DistMatrixManager::create_dist_matrix_code(const std::string& dist_matrix_c
   auto matrix = std::make_unique<DistMatrix>(code_ind, this->matrix_len);
 
   const auto slot = static_cast<std::size_t>(code_ind);
-  this->dist_matrices.resize(slot + 1, nullptr);
-  this->dist_matrices[slot] = matrix.get();
-
-  try {
-    const bool inserted = this->dist_matrix_code_map.emplace(dist_matrix_code, code.get()).second;
-    if (!inserted) {
-      this->dist_matrices[slot] = nullptr;
-      throw std::runtime_error("CostMatrixManager: cost matrix code " + dist_matrix_code +
-                               " already exists.");
-    }
-  } catch (...) {
-    this->dist_matrices[slot] = nullptr;
-    throw;
+  this->dist_matrices.resize(slot + 1);
+  const bool inserted =
+      this->dist_matrix_code_map.emplace(dist_matrix_code, std::move(code)).second;
+  if (!inserted) {
+    throw std::runtime_error("CostMatrixManager: cost matrix code " + dist_matrix_code +
+                             " already exists.");
   }
-
-  code.release();
-  matrix.release();
+  this->dist_matrices[slot] = std::move(matrix);
 }
 
 DistMatrixCode* DistMatrixManager::get_dist_matrix_code(const std::string& dist_matrix_code) {
@@ -114,7 +97,7 @@ DistMatrixCode* DistMatrixManager::get_dist_matrix_code(const std::string& dist_
     throw std::runtime_error("CostMatrixManager: cost matrix code " + dist_matrix_code +
                              " does not exist.");
   }
-  return dist_matrix_code_it->second;
+  return dist_matrix_code_it->second.get();
 }
 
 void DistMatrixManager::set_dist_time(const std::string& dist_matrix_code, const int row_ind,
@@ -126,7 +109,7 @@ void DistMatrixManager::set_dist_time(const std::string& dist_matrix_code, const
     throw std::runtime_error("CostMatrixManager: cost matrix code " + dist_matrix_code +
                              " does not exist.");
   }
-  DistMatrix* dist_matrix = this->get_dist_matrix(dist_matrix_code_it->second);
+  DistMatrix* dist_matrix = this->get_dist_matrix(dist_matrix_code_it->second.get());
   dist_matrix->set_dist_time(row_ind, col_ind, cost_dist, cost_time);
 }
 
@@ -139,7 +122,7 @@ DistMatrix* DistMatrixManager::get_dist_matrix(DistMatrixCode* dist_matrix_code)
     throw std::out_of_range("DistMatrixManager: invalid dist matrix code");
   }
 
-  DistMatrix* dist_matrix = this->dist_matrices[dist_matrix_code->ind];
+  DistMatrix* dist_matrix = this->dist_matrices[dist_matrix_code->ind].get();
   if (dist_matrix == nullptr) {
     throw std::out_of_range("DistMatrixManager: dist matrix has not been created");
   }

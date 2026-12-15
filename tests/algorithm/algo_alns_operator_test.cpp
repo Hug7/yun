@@ -29,7 +29,9 @@ constexpr double kMinWeight = 0.05;
  */
 class FakeRuin final : public AlnsRuinOperator {
  public:
-  FakeRuin() : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, nullptr) {}
+  FakeRuin()
+      : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, nullptr,
+                         AlnsRuinShawRemovalParam{}) {}
 
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> execute(Solution* /*sol*/) override {
     return {};
@@ -65,10 +67,10 @@ class OperatorManagerFixture {
 
   void add_operators(const int ruin_count, const int repair_count) {
     for (int i = 0; i < ruin_count; ++i) {
-      this->manager->add_ruin_operator(new FakeRuin());
+      this->manager->add_ruin_operator(std::make_unique<FakeRuin>());
     }
     for (int j = 0; j < repair_count; ++j) {
-      this->manager->add_repair_operator(new FakeRepair());
+      this->manager->add_repair_operator(std::make_unique<FakeRepair>());
     }
   }
 

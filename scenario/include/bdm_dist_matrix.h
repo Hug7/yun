@@ -122,7 +122,7 @@ class DistMatrixManager {
   /**
    * @brief 距离矩阵自定义code映射表
    */
-  std::unordered_map<std::string, DistMatrixCode*> dist_matrix_code_map;
+  std::unordered_map<std::string, std::unique_ptr<DistMatrixCode>> dist_matrix_code_map;
   /**
    * @brief 距离矩阵编码索引生成器
    */
@@ -130,7 +130,7 @@ class DistMatrixManager {
   /**
    * @brief 距离矩阵集合
    */
-  std::vector<DistMatrix*> dist_matrices;
+  std::vector<std::unique_ptr<DistMatrix>> dist_matrices;
 
   explicit DistMatrixManager(const int matrix_len)
       : matrix_len(matrix_len),

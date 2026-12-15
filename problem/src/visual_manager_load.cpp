@@ -75,7 +75,7 @@ void fill_labels(const LabelManager* label_manager, VisualLoad& visual_load, Loa
   // 站点标签-提货、卸货
   const auto pick_loc_labelset_value_bitset = load->get_pick_loc_labelset_value_bitset();
   const auto drop_loc_labelset_value_bitset = load->get_drop_loc_labelset_value_bitset();
-  const auto location_labelset = label_manager->location_labelset;
+  const auto* location_labelset = label_manager->location_labelset.get();
   for (int la = 0; la < location_labelset->len; ++la) {
     const auto loc_label = location_labelset->labels[la];
     std::vector<std::string> cur_pick_loc_label_values;
@@ -93,7 +93,7 @@ void fill_labels(const LabelManager* label_manager, VisualLoad& visual_load, Loa
   }
   // 订单标签
   const auto order_labelset_value_bitset = load->get_order_labelset_value_bitset();
-  const auto order_labelset = label_manager->order_labelset;
+  const auto* order_labelset = label_manager->order_labelset.get();
   for (int la = 0; la < order_labelset->len; ++la) {
     const auto order_label = order_labelset->labels[la];
     std::vector<std::string> cur_order_label_values;
@@ -147,7 +147,7 @@ VisualLoad build_visual_load(const Scenario* scenario, Load* load, const size_t 
   visual_load.carrier_code = load->vehicle->carrier->code;
   visual_load.vehicle_model_code = load->vehicle->vehicle_model->code;
   // 车辆装载属性、峰值负载、装载率
-  fill_dimensions(scenario->dim_manager, visual_load, load);
+  fill_dimensions(scenario->dim_manager.get(), visual_load, load);
   // 行驶距离、软约束惩罚、成本、目标值
   visual_load.total_driving_distance_meter = load->get_total_travel_dist();
   visual_load.soft_penalty_value = load->constr_profile->total_soft_penalty;
@@ -158,7 +158,7 @@ VisualLoad build_visual_load(const Scenario* scenario, Load* load, const size_t 
   // 行驶时长、作业时长、站点序列
   fill_route_stats(visual_load, nodes);
   // 站点标签、订单标签
-  fill_labels(scenario->label_manager, visual_load, load);
+  fill_labels(scenario->label_manager.get(), visual_load, load);
   // 等待时长、计划起止时间
   fill_plan_time(visual_load, load);
   return visual_load;

@@ -6,7 +6,6 @@
 #include "algo_alns_ruin_worst_removal_order.h"
 
 #include <algorithm>
-#include <cmath>
 #include <format>
 #include <memory>
 #include <numeric>
@@ -15,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "algo_alns_ruin_common.h"
 #include "algo_alns_ruin_shaw_removal.h"
 #include "c_constant.h"
 
@@ -39,6 +39,8 @@ Activity::UPtr splice_out_activity(Node* node, Activity* activity) {
   }
   detached->prev = nullptr;
   detached->next = nullptr;
+  // 链已改动, 节点上按活动链派生的缓存作废
+  node->invalidate_derived_cache();
   return detached;
 }
 
@@ -57,6 +59,8 @@ void splice_in_activity_after(Node* node, Activity* prev_activity, Activity::UPt
     node->last = activity.get();
   }
   *slot = std::move(activity);
+  // 链已改动, 节点上按活动链派生的缓存作废
+  node->invalidate_derived_cache();
 }
 
 }  // namespace
@@ -79,12 +83,7 @@ std::vector<std::size_t> select_worst_removal_indices(const std::vector<double>&
   std::vector<std::size_t> selected;
   selected.reserve(count);
   for (std::size_t u = 0; u < count; ++u) {
-    // y^p 越接近 0 越偏向收益最高者: p 越大越贪心, p == 1 时等价均匀随机
-    const double y = std::pow(random.random_double(), noise_exponent);
-    auto pos = static_cast<std::size_t>(y * static_cast<double>(ranked.size()));
-    if (pos >= ranked.size()) {
-      pos = ranked.size() - 1;
-    }
+    const std::size_t pos = random_rank_position(ranked.size(), noise_exponent, random);
     selected.push_back(ranked[pos]);
     ranked.erase(ranked.begin() + static_cast<std::ptrdiff_t>(pos));
   }
@@ -95,39 +94,21 @@ std::vector<std::size_t> select_worst_removal_indices(const std::vector<double>&
 AlnsRuinWorstRemovalOrder::AlnsRuinWorstRemovalOrder(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinWorstRemovalOrderParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context,
-                       _order_relationship_graph),
+    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context, _parameter.shaw,
+                       _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
-  this->select_order_random = std::make_unique<RandomUtils>(this->parameter.seed);
-
-  // 校验参数
-  if (this->parameter.min_rate < 0.0 || this->parameter.min_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `min_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.min_rate));
-  }
-  if (this->parameter.max_rate < 0.0 || this->parameter.max_rate > 1.0) {
-    throw std::invalid_argument(this->code + ": `max_rate` must be in [0, 1], got " +
-                                std::to_string(this->parameter.max_rate));
-  }
-  if (this->parameter.min_rate > this->parameter.max_rate) {
-    throw std::invalid_argument(
-        this->code + ": `min_rate` (" + std::to_string(this->parameter.min_rate) +
-        ") must not exceed `max_rate` (" + std::to_string(this->parameter.max_rate) + ")");
-  }
+  validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
   // p < 1 会把选择偏向收益最低者, 与"最差移除"语义相反
   if (this->parameter.noise_exponent < 1.0) {
     throw std::invalid_argument(this->code + ": `noise_exponent` must be >= 1, got " +
                                 std::to_string(this->parameter.noise_exponent));
   }
-
-  this->parameter.shaw.validate(this->code);
 }
 
 std::string AlnsRuinWorstRemovalOrder::format_parameters() const {
   return std::format(
-      "seed={}, min_rate={}, max_rate={}, "
-      "noise_exponent={}, {}",
-      this->parameter.seed, this->parameter.min_rate, this->parameter.max_rate,
+      "{}, noise_exponent={}, {}",
+      format_ruin_rate(this->parameter.seed, this->parameter.min_rate, this->parameter.max_rate),
       this->parameter.noise_exponent, this->parameter.shaw.format_parameters());
 }
 
@@ -148,7 +129,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
   std::vector<WorstCandidate> candidates;
 
   for (int load_ind = 0; load_ind < load_count; ++load_ind) {
-    Load* load = sol->loads[load_ind];
+    Load* load = sol->loads[load_ind].get();
     std::vector<Activity*> pick_activities = load->get_pick_activities();
     std::size_t pick_activity_count = pick_activities.size();
     if (pick_activity_count == 0) {
@@ -168,7 +149,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     }
 
     // 每个 load 只克隆一次: 在克隆体上反复"摘除-求值-接回", 原解不受影响
-    std::unique_ptr<Load> tmp_load(this->context->problem->pd_pattern->deep_copy_load(load));
+    Load::UPtr tmp_load = this->context->problem->pd_pattern->deep_copy_load(load);
     const double baseline = tmp_load->get_obj_val();
     if (baseline >= LoadParameter::INIT_LOAD_OBJ_VAL) {
       throw std::runtime_error(this->code + ": load " + std::to_string(load_ind) +
@@ -260,39 +241,22 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
   }
 
   // 移除数量按已分配订单总数取比例, 再截断到有效候选数
-  const int select_count =
-      std::max(1, this->select_order_random->random_int(order_count, this->parameter.min_rate,
-                                                        this->parameter.max_rate));
+  const int select_count = sample_ruin_count(order_count, this->parameter.min_rate,
+                                             this->parameter.max_rate, *this->random);
   const std::vector<std::size_t> selected = select_worst_removal_indices(
-      gains, select_count, this->parameter.noise_exponent, *this->select_order_random);
+      gains, select_count, this->parameter.noise_exponent, *this->random);
 
+  std::vector<Activity*> select_pick_activities;
+  select_pick_activities.reserve(selected.size());
   for (const std::size_t local_ind : selected) {
     const WorstCandidate& candidate = candidates[local_ind];
-    auto& load_activities = select_order_res[candidate.load_ind];
-    if (load_activities == nullptr) {
-      load_activities = std::make_unique<AlnsRuinLoadActivity>(candidate.load_ind);
-    }
-    // 提卸成对移除
-    load_activities->activities.emplace_back(candidate.pick);
-    load_activities->activities.emplace_back(candidate.pick->related);
+    append_ruin_order(select_order_res, candidate.load_ind, candidate.pick);
+
+    select_pick_activities.emplace_back(candidate.pick);
   }
 
   // Shaw 补选: 从算子自身选出的订单出发, 按相近度补足额外要移除的订单
-  if (this->parameter.shaw.enabled()) {
-    std::vector<std::pair<int, Activity*>> candidate_picks;
-    candidate_picks.reserve(candidates.size());
-    for (const auto& candidate : candidates) {
-      candidate_picks.emplace_back(candidate.load_ind, candidate.pick);
-    }
-    std::vector<int> seed_indices;
-    seed_indices.reserve(selected.size());
-    for (const std::size_t local_ind : selected) {
-      seed_indices.push_back(static_cast<int>(local_ind));
-    }
-    append_shaw_removal(candidate_picks, seed_indices, this->parameter.shaw,
-                        this->order_relationship_graph, *this->select_order_random,
-                        select_order_res);
-  }
+  append_shaw_removal(sol, select_pick_activities, select_order_res);
 
   return select_order_res;
 }

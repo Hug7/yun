@@ -87,7 +87,7 @@ macOS 可以继续使用：
 ./RUN.sh --mode debug
 ```
 
-Linux（GCC）/ Windows（clang-cl）建议直接使用 CMake：
+Linux（GCC）/ Windows（MinGW-w64 GCC）建议直接使用 CMake：
 
 ```bash
 cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Debug \
@@ -196,9 +196,9 @@ GitHub Release 提供：
 | macOS arm64 | `yun-sdk-<version>-macos-arm64.tar.gz` | macOS 14.0+，AppleClang |
 | Linux x86_64 | `yun-sdk-<version>-linux-x86_64.tar.gz` | manylinux_2_28（glibc ≥ 2.28），GCC 14 |
 | Linux arm64 | `yun-sdk-<version>-linux-arm64.tar.gz` | 同上 |
-| Windows x86_64 | `yun-sdk-<version>-windows-x86_64.tar.gz` | clang-cl + MSVC STL（/MD） |
+| Windows x86_64 | `yun-sdk-<version>-windows-x86_64.tar.gz` | MinGW-w64 GCC（UCRT64） |
 
-每个包包含：`include/`（yun 各组件 + fmt/spdlog/yaml-cpp/magic_enum/sol2/libfork/lua 头文件）、单体静态库 `lib/libyun_sdk.a`（Windows 为 `lib/yun_sdk.lib`）、`lib/cmake/yun/`、`src/yun_solver_binding.cpp`、`CMakeLists.txt`、`VERSION`、`SDK_PLATFORM`、`LICENSE`。
+每个包包含：`include/`（yun 各组件 + fmt/spdlog/yaml-cpp/magic_enum/sol2/libfork/lua 头文件）、单体静态库 `lib/libyun_sdk.a`、`lib/cmake/yun/`、`src/yun_solver_binding.cpp`、`CMakeLists.txt`、`VERSION`、`SDK_PLATFORM`、`LICENSE`。
 
 本地构建（在目标平台上执行）：
 
@@ -215,7 +215,7 @@ find_package(yun CONFIG REQUIRED)   # 将 CMAKE_PREFIX_PATH 指向解压后的 S
 target_link_libraries(your_target PRIVATE yun::sdk)
 ```
 
-Linux 消费方需使用 GCC 13.2+，且运行时 libstdc++ 需匹配 GCC 14；Windows 消费方仅支持 clang-cl（不支持 MSVC）。完整说明见 [sdk_guide.md](docs/guides/sdk_guide.md)。
+Linux 消费方需使用 GCC 13.2+，且运行时 libstdc++ 需匹配 GCC 14；Windows 消费方需使用 MinGW-w64 GCC（UCRT64）。完整说明见 [sdk_guide.md](docs/guides/sdk_guide.md)。
 
 `.github/workflows/sdk-release.yml` 在 tag `v*` 或手动 `workflow_dispatch` 时构建四个平台产物，并生成合并的 `SHA256SUMS`。`yunpyopt` 通过 `yun-sdk-version.txt` 固定版本，并用 `scripts/fetch_sdk.py` 下载/校验；SDK 的端到端消费验证由 `yunpyopt` 负责。
 

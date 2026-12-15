@@ -7,7 +7,7 @@
 
 #include "pdm_node.h"
 
-Node* PickDropPattern::find_first_pick_node(std::unique_ptr<Node>& node) const {
+Node* PickDropPattern::find_first_pick_node(Node::UPtr& node) const {
   Node* head_node = node.get();
   while (head_node != nullptr) {
     if (head_node->is_pick()) {
@@ -18,7 +18,7 @@ Node* PickDropPattern::find_first_pick_node(std::unique_ptr<Node>& node) const {
   return nullptr;
 }
 
-Node* PickDropPattern::find_last_pick_node(std::unique_ptr<Node>& node) const {
+Node* PickDropPattern::find_last_pick_node(Node::UPtr& node) const {
   Node* head_node = node.get();
   Node* res_node = nullptr;
   while (head_node != nullptr) {
@@ -30,7 +30,7 @@ Node* PickDropPattern::find_last_pick_node(std::unique_ptr<Node>& node) const {
   return res_node;
 }
 
-Node* PickDropPattern::find_first_drop_node(std::unique_ptr<Node>& node) const {
+Node* PickDropPattern::find_first_drop_node(Node::UPtr& node) const {
   Node* head_node = node.get();
   while (head_node != nullptr) {
     if (head_node->is_drop()) {
@@ -41,7 +41,7 @@ Node* PickDropPattern::find_first_drop_node(std::unique_ptr<Node>& node) const {
   return nullptr;
 }
 
-Node* PickDropPattern::find_last_drop_node(std::unique_ptr<Node>& node) const {
+Node* PickDropPattern::find_last_drop_node(Node::UPtr& node) const {
   Node* head_node = node.get();
   Node* res_node = nullptr;
   while (head_node != nullptr) {

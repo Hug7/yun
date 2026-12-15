@@ -29,6 +29,9 @@ constexpr char KEY_CARGO_ORDER_GROUP_RULE_LABEL_VALUE_GROUP[] = "label_value_gro
 constexpr char KEY_HARD_CONSTRAINTS[] = "hard_constraints";
 constexpr char KEY_HARD_CONSTR_PRECHECK[] = "hard_constr_precheck";
 constexpr char KEY_SOFT_CONSTRAINTS[] = "soft_constraints";
+constexpr char KEY_SOLUTION_CONSTRAINTS[] = "solution_constraints";
+constexpr char KEY_UNASSIGNED_ORDER_PENALTY[] = "unassigned_order_penalty";
+constexpr double MAX_UNASSIGNED_ORDER_PENALTY = 1'000'000'000.0;
 
 [[noreturn]] void fail(const std::string& path, const std::string& reason,
                        const std::shared_ptr<spdlog::logger>& logger) {
@@ -85,13 +88,8 @@ void CargoOrderGroupRule::set_rule(
 }
 
 // ====== implement of Parameter ======
-Parameter::~Parameter() {
-  delete this->plan_datetime_range;
-  delete this->cargo_order_group_rule;
-}
-
 void Parameter::parse_plan_datetime_range(const YamlNode& param_node) {
-  this->plan_datetime_range = new PlanDatetimeRange();
+  this->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
   if (param_node.contains_key(KEY_START_TIME)) {
     this->plan_datetime_range->set_start_datetime(param_node.parse_string(KEY_START_TIME));
   }
@@ -142,7 +140,7 @@ void Parameter::parse_load_unload_policy(const YamlNode& param_node) {
 
 void Parameter::parse_cargo_order_group_rule(const YamlNode& param_node,
                                              const Labelset* order_labelset) {
-  this->cargo_order_group_rule = new CargoOrderGroupRule(order_labelset);
+  this->cargo_order_group_rule = std::make_unique<CargoOrderGroupRule>(order_labelset);
   if (param_node.contains_key(KEY_CARGO_ORDER_GROUP_RULE)) {
     const auto cargo_order_group_rule_yaml_node = param_node.parse_map(KEY_CARGO_ORDER_GROUP_RULE);
     const auto label_code =
@@ -182,12 +180,27 @@ void Parameter::parse_soft_constraints(const YamlNode& param_node) {
   this->soft_constr_items = parse_soft_constr_items(soft_constr_nodes);
 }
 
+void Parameter::parse_solution_constraints(const YamlNode& param_node) {
+  if (!param_node.contains_key(KEY_SOLUTION_CONSTRAINTS)) {
+    return;
+  }
+  const auto solution_constraints_node = param_node.parse_map(KEY_SOLUTION_CONSTRAINTS);
+  if (solution_constraints_node.contains_key(KEY_UNASSIGNED_ORDER_PENALTY)) {
+    const double penalty = solution_constraints_node.parse_double(KEY_UNASSIGNED_ORDER_PENALTY);
+    if (!(penalty >= 0.0 && penalty <= MAX_UNASSIGNED_ORDER_PENALTY)) {
+      fail(std::format("{}.{}", KEY_SOLUTION_CONSTRAINTS, KEY_UNASSIGNED_ORDER_PENALTY),
+           std::format("必须在 [0, {:.0f}] 范围内", MAX_UNASSIGNED_ORDER_PENALTY), this->logger);
+    }
+    this->solution_constraints.unassigned_order_penalty = penalty;
+  }
+}
+
 void Parameter::post_process(const Scenario* scenario) {}
 
-Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
-                          const std::shared_ptr<spdlog::logger>& logger) {
+std::unique_ptr<Parameter> load_parameter(const std::string& root_dir, const Scenario* scenario,
+                                          const std::shared_ptr<spdlog::logger>& logger) {
   // 实例化参数
-  Parameter* parameter = new Parameter(logger);
+  auto parameter = std::make_unique<Parameter>(logger);
   // 读取参数yaml文件
   auto param_node = read_yaml(root_dir + "/" + PARAMETER_FILE_NAME, logger);
   // 解析参数
@@ -196,12 +209,15 @@ Parameter* load_parameter(const std::string& root_dir, const Scenario* scenario,
   parameter->parse_global_seed(param_node);
   parameter->parse_pick_drop_pattern(param_node);
   parameter->parse_load_unload_policy(param_node);
-  parameter->parse_cargo_order_group_rule(param_node, scenario->label_manager->order_labelset);
+  parameter->parse_cargo_order_group_rule(param_node,
+                                          scenario->label_manager->order_labelset.get());
   // 解析-硬约束项
   parameter->parse_hard_constraints(param_node);
   parameter->parse_hard_constr_precheck(param_node);
   // 解析-软约束项
   parameter->parse_soft_constraints(param_node);
+  // 解析-solution级约束项
+  parameter->parse_solution_constraints(param_node);
   // 参数后处理
   parameter->post_process(scenario);
 
