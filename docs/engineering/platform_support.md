@@ -11,7 +11,7 @@
 
 **编译器政策：** Linux 仅 GCC；macOS 仅 AppleClang；Windows 仅 MinGW-w64 GCC。clang++、clang-cl、`cl.exe`、Cygwin/MSYS 和 32 位构建都会在 CMake 配置阶段被拒绝。Conan 依赖按实际标准库推断 `compiler.libcxx`，不使用 `compiler.runtime`。
 
-**CI 说明：** 4 个 `Build & Test` job 各自完成配置、构建、8 个 ctest 和 `C_SUC_001` 功能测试；3 个 ASan job 覆盖 macOS 与 Linux x86_64/arm64（`ASAN_OPTIONS=detect_leaks=0`），Windows 不做 ASan。Windows job 在 CI 首跑验证前保持 `continue-on-error`。
+**CI 说明：** 4 个 `Build & Test` job 各自完成配置、构建、8 个 ctest 和 `C_SUC_001` 功能测试；2 个 ASan job 覆盖 Linux x86_64/arm64 GCC 14（`ASAN_OPTIONS=detect_leaks=0:abort_on_error=1`，LSan 关闭），macOS 与 Windows 不做 ASan。Windows job 在 CI 首跑验证前保持 `continue-on-error`。
 
 **最低版本：** C++20；CMake ≥ 3.24；Conan `>=2.33,<3`；Linux GCC ≥ 13.2；macOS AppleClang ≥ 16；Windows MinGW-w64 GCC ≥ 13.2。以上下限同时是 `CMakeLists.txt` 配置阶段的硬门禁。
 
@@ -106,7 +106,7 @@ docker run --rm --platform linux/arm64 \
 
 - 不支持 MSVC 编译器（`cl.exe`）、clang-cl 与 clang++；Windows 仅支持 MinGW-w64 GCC。
 - 不支持 Cygwin/MSYS 与 32 位 Windows。
-- Windows 暂不支持 ASan；CI 的 ASan 只覆盖 macOS 与 Linux x86_64/arm64。
+- macOS 与 Windows 暂不支持 ASan；CI 的 ASan 只覆盖 Linux x86_64/arm64。
 - Windows job 在 CI 首跑验证前保持 `continue-on-error`。
 - 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 产物改用 MinGW-w64 GCC 构建，需配合 MinGW-w64 工具链消费。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](../guides/sdk_guide.md)。
 - Python 扩展（`YUN_BUILD_PYTHON=ON`）在 Windows 上需用 MinGW-w64 工具链构建；CPython 官方 Windows 发行版用 MSVC 编译，签名的 ABI 不保证兼容，发布扩展前需在目标 Python 上验证导入。
