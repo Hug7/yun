@@ -32,17 +32,17 @@ constexpr char TEMPERATURE_LABEL_CODE[] = "temperature";
 class PdmOrderBuilderTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    this->scenario = new Scenario{};
-    this->dim_manager = new DimensionManager();
-    this->label_manager = new LabelManager();
-    this->location_manager =
-        new LocationManager(this->label_manager->location_labelset.get(), this->dim_manager);
-    this->cargo_order_manager =
-        new CargoOrderManager(this->label_manager->order_labelset.get(), this->dim_manager);
-    this->scenario->dim_manager.reset(this->dim_manager);
-    this->scenario->label_manager.reset(this->label_manager);
-    this->scenario->location_manager.reset(this->location_manager);
-    this->scenario->cargo_order_manager.reset(this->cargo_order_manager);
+    this->scenario = std::make_unique<Scenario>();
+    this->scenario->dim_manager = std::make_unique<DimensionManager>();
+    this->scenario->label_manager = std::make_unique<LabelManager>();
+    this->scenario->location_manager = std::make_unique<LocationManager>(
+        this->scenario->label_manager->location_labelset.get(), this->scenario->dim_manager.get());
+    this->scenario->cargo_order_manager = std::make_unique<CargoOrderManager>(
+        this->scenario->label_manager->order_labelset.get(), this->scenario->dim_manager.get());
+    this->dim_manager = this->scenario->dim_manager.get();
+    this->label_manager = this->scenario->label_manager.get();
+    this->location_manager = this->scenario->location_manager.get();
+    this->cargo_order_manager = this->scenario->cargo_order_manager.get();
 
     // 订单标签集合加一个 5 取值标签，取值 ind 按添加顺序为 0..4
     auto order_label = std::make_unique<Label>(
@@ -60,16 +60,11 @@ class PdmOrderBuilderTest : public ::testing::Test {
 
     auto logger = std::make_shared<spdlog::logger>("pdm_order_builder_test",
                                                    std::make_shared<spdlog::sinks::null_sink_mt>());
-    this->parameter = new Parameter(logger);
+    this->parameter = std::make_unique<Parameter>(logger);
     this->parameter->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
 
     this->pick_loc = this->MakeLocation("P0");
     this->drop_loc = this->MakeLocation("D0");
-  }
-
-  void TearDown() override {
-    delete this->parameter;
-    delete this->scenario;
   }
 
   Location* MakeLocation(const std::string& code) {
@@ -114,12 +109,12 @@ class PdmOrderBuilderTest : public ::testing::Test {
     return group_cargo_orders_by_label(cargo_orders, &rule, is_deliverable);
   }
 
-  Scenario* scenario{nullptr};
+  std::unique_ptr<Scenario> scenario;
   DimensionManager* dim_manager{nullptr};
   LabelManager* label_manager{nullptr};
   LocationManager* location_manager{nullptr};
   CargoOrderManager* cargo_order_manager{nullptr};
-  Parameter* parameter{nullptr};
+  std::unique_ptr<Parameter> parameter;
   Label* temperature_label{nullptr};
   int temperature_label_ind{-1};
   Location* pick_loc{nullptr};
