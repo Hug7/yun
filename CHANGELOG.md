@@ -22,6 +22,15 @@
 
 ### Changed
 
+- 场景、问题、算法、求解器各层对象及其管理器的所有权由裸指针与手动释放改用 `std::unique_ptr`，
+  覆盖 Scenario 对象与读取器、站点、CargoOrder、Vehicle/VehicleModel/Carrier、Dimension、
+  Label/LabelValue、DistMatrixCode/DistMatrix、问题模型与工作空间、Order 与 Order 工作空间、
+  约束对象与约束管理器、LoadUnloadPolicy、CacheStoreBuffer/Cache、Load、ALNS 算子与解、
+  SPP/路线消除/构造算法、求解器上下文与工作空间。 (#104)
+- `LoadPool` 不再持有 `Load`，仅保存订单列表、车辆与 `obj_val` 快照，需要时通过 `LoadEditor`
+  按订单列表与车辆复现车次；`LoadSPMD` 的订单收集新增 Standard/Fast 两种模式：Standard
+  按 DROP 节点访问顺序收集全部订单，保证路线可复现；Fast 保留从首个 PICK 节点快速收集订单的路径，
+  订单顺序无关的汇总、集合与索引场景显式使用 Fast。 (#104)
 - Windows 支持收紧为仅 x86_64 + MinGW-w64 GCC：移除 clang-cl、Windows arm64、Cygwin/MSYS 与 32 位构建的支持。
   Conan 依赖按实际标准库设置 `compiler.libcxx`，不再设置 `compiler.runtime`。 (#105)
 - Windows x86_64 预编译 SDK 改用 MinGW-w64 GCC 构建，库文件从 `yun_sdk.lib` 改为 `libyun_sdk.a`；SDK 消费方
