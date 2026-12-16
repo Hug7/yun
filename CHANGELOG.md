@@ -12,6 +12,9 @@
 - 修正 `scenario_schema_reference.md` 中距离矩阵耗时上限、`DistMatrixCode` 类型、`WorkEffect`
   主键、`ActivityType` 取值、标签应用对象和时间窗默认说明；场景加载现在会拒绝不支持的
   `ActivityType`，以及重复的 `WorkEffect`、日历、车辆和标签值。 (#111)
+- 补充 `scenario_schema_reference.md` 中 `LocationAvailableVehicle` 未配置站点默认全部车辆可用、
+  车辆起终点回退内置 `default` 站点、`CargoOrder` 的跨字段时间约束、`ChargeRule.csv` 存在但无规则
+  时关闭计费，以及超出 4 位小数按四舍五入处理的说明。 (#112)
 
 ## [0.6.0] - 2026-12-13
 

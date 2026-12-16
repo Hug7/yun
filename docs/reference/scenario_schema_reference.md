@@ -2,7 +2,8 @@
 
 > **约定 1**: 数据类型和取值范围由后续补充，本文档仅提供表结构、字段说明、主键、外键依赖关系。
 >
-> **约定 2**: 计费表不属于基础场景的必填输入：场景目录不存在 `ChargeRule.csv` 时计费关闭，车次成本为 0。
+> **约定 2**: 计费表不属于基础场景的必填输入：场景目录不存在 `ChargeRule.csv`，或文件存在但规则为空
+> （零条规则）时，计费关闭，车次成本为 0。
 完整的匹配语义、阶梯、计费项公式、汇总口径与性能设计见 `docs/domain/charge.md`。
 
 ---
@@ -156,6 +157,8 @@
 | 3 | Lng | double | 是 | 经度 | |
 | 4 | Lat | double | 是 | 纬度 | |
 
+> 加载时自动创建一个内置站点，编码和名称均为 `default`，`Lng`、`Lat` 均为 `0`。
+
 **外键依赖**: 无
 
 **被依赖**:
@@ -210,6 +213,8 @@
 | 1 | LocationCode | string | 是 | 站点编码 | 必须存在于 Location.Code |
 | 2 | CarrierCode | string | 是 | 承运商编码 | 必须存在于 Carrier.Code |
 | 3 | VehicleModelCode | string | 是 | 车型编码 | 必须存在于 VehicleModel.Code；同时 (CarrierCode, VehicleModelCode) 必须存在于 Vehicle |
+
+> 站点在本表中没有任何行时，默认全部车辆可用，无需为默认情况逐行配置；存在行时仅使用该站点配置的可用车辆。
 
 **外键依赖**:
 
@@ -308,7 +313,7 @@
 | 1 | LocationCode | string | 是 | 站点编码 | 必须存在于 Location.Code |
 | 2 | ActivityType | string | 是 | 作业类型 | {PICK, DROP} |
 | 3 | DimensionCode | string | 是 | 维度编码 | 必须存在于 Dimension.Code |
-| 4 | PerHourProcessQuantity | double | 是 | 每小时处理量, 单位: 单位/小时, 最大支持小数点后4位 | |
+| 4 | PerHourProcessQuantity | double | 是 | 每小时处理量, 单位: 单位/小时；按四舍五入保留 4 位小数，超出 4 位不会报错 | |
 
 **外键依赖**:
 
@@ -455,8 +460,8 @@
 | 1 | CarrierCode | string | 是 | 承运商编码 | 必须存在于 Carrier.Code |
 | 2 | VehicleModelCode | string | 是 | 车型编码 | 必须存在于 VehicleModel.Code |
 | 3 | Count | int | 是 | 车辆数量 | 为0时代表不可用,小于0代表不限制 |
-| 4 | OriginLocationCode | string | 否 | 起始站点编码 | 不为空时, 必须存在于 Location.Code |
-| 5 | DestinationLocationCode | string | 否 | 目标站点编码 | 不为空时, 必须存在于 Location.Code |
+| 4 | OriginLocationCode | string | 否 | 起始站点编码 | 为空时回退到内置 `default` 站点；不为空时, 必须存在于 Location.Code |
+| 5 | DestinationLocationCode | string | 否 | 目标站点编码 | 为空时回退到内置 `default` 站点；不为空时, 必须存在于 Location.Code |
 
 **外键依赖**:
 
@@ -539,6 +544,8 @@
 | 6 | LatestPickDateTime | string | 是 | 最晚提货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≥ EarliestPickDateTime |
 | 7 | EarliestDropDateTime | string | 是 | 最早卸货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≤ LatestDropDateTime |
 | 8 | LatestDropDateTime | string | 是 | 最晚卸货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≥ EarliestDropDateTime |
+
+> 跨字段约束：`EarliestPickDateTime` 必须 ≤ `EarliestDropDateTime`。
 
 **外键依赖**:
 
@@ -739,7 +746,7 @@
 | 1 | RuleCode | string | 是 | 计费规则编码 | 必须存在于 ChargeRule.RuleCode |
 | 2 | TierSeq | int | 是 | 阶梯序号 | 必须存在于 ChargeTier(RuleCode, TierSeq) |
 | 3 | ItemType | string | 是 | 计费项类型 | {FLAT, DISTANCE, PICK_STOP, DROP_STOP, DIMENSION, DIMENSION_DISTANCE} |
-| 4 | Price | double | 是 | 单价，单位：元/计价单位，最多 4 位小数 | ≥ 0 |
+| 4 | Price | double | 是 | 单价，单位：元/计价单位；按四舍五入保留 4 位小数，超出 4 位不会报错 | ≥ 0 |
 | 5 | DimensionCode | string | 条件 | 维度编码；`DIMENSION` / `DIMENSION_DISTANCE` 时必填 | 必须存在于 Dimension.Code；其他类型时必须为空 |
 
 **外键依赖**:
