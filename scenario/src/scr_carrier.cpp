@@ -47,11 +47,11 @@ std::unique_ptr<CarrierManager> StandardCsvReader::loading_carrier(
 
   size_t carrier_label_value_count = carrier_label_value_doc.GetRowCount();
   for (size_t u = 0; u < carrier_label_value_count; u++) {
-    const std::string carrier_code = carrier_doc.GetCell<std::string>(
+    const std::string carrier_code = carrier_label_value_doc.GetCell<std::string>(
         CarrierLabelValueSchema::headers[CarrierLabelValueSchema::CARRIER_CODE], u);
-    const std::string label_code = carrier_doc.GetCell<std::string>(
+    const std::string label_code = carrier_label_value_doc.GetCell<std::string>(
         CarrierLabelValueSchema::headers[CarrierLabelValueSchema::LABEL_CODE], u);
-    const std::string label_value = carrier_doc.GetCell<std::string>(
+    const std::string label_value = carrier_label_value_doc.GetCell<std::string>(
         CarrierLabelValueSchema::headers[CarrierLabelValueSchema::LABEL_VALUE], u);
 
     Carrier* carrier = carrier_manager->get_carrier(carrier_code);

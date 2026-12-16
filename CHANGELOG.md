@@ -15,6 +15,8 @@
 - 补充 `scenario_schema_reference.md` 中 `LocationAvailableVehicle` 未配置站点默认全部车辆可用、
   车辆起终点回退内置 `default` 站点、`CargoOrder` 的跨字段时间约束、`ChargeRule.csv` 存在但无规则
   时关闭计费，以及超出 4 位小数按四舍五入处理的说明。 (#112)
+- 修复 `WorkCalendarDaily`、`CarrierLabelValue` 从已清空的 CSV 读取列导致加载失败，以及
+  `WorkCalendarWeekly` 星期索引整体错位的问题。 (#113)
 
 ## [0.6.0] - 2026-12-13
 

@@ -14,6 +14,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -80,6 +82,40 @@ TEST_F(StandardCsvReaderTest, LoadsPickAndDropWorkEffects) {
   this->Append("WorkEffect.csv", "L1,PICK,W,10\nL1,DROP,W,20\n");
 
   EXPECT_NO_THROW(this->Load());
+}
+
+TEST_F(StandardCsvReaderTest, LoadsWorkCalendarDaily) {
+  this->AddMinimalScenario();
+  this->Append("WorkCalendarDaily.csv", "L1,PICK,08000900\n");
+
+  auto scenario = this->Load();
+
+  auto* calendar = scenario->location_manager->get_location("L1")->work_plan->pick_calendar.get();
+  ASSERT_NE(calendar, nullptr);
+  EXPECT_EQ(calendar->day_time_ranges[0], (std::vector<std::pair<int, int>>{{8 * 3600, 9 * 3600}}));
+}
+
+TEST_F(StandardCsvReaderTest, LoadsCarrierLabelValue) {
+  this->AddMinimalScenario();
+  this->Append("Label.csv", "CarrierTag,CarrierTag\n");
+  this->Append("LabelValue.csv", "CarrierTag,A\n");
+  this->Append("LabelApply.csv", "CarrierTag,Carrier\n");
+  this->Append("CarrierLabelValue.csv", "C,CarrierTag,A\n");
+
+  EXPECT_NO_THROW(this->Load());
+}
+
+TEST_F(StandardCsvReaderTest, WeeklyCalendarMapsMondayToMonday) {
+  this->AddMinimalScenario();
+  this->Append("WorkCalendarWeekly.csv", "L1,PICK,08000900,,,,,,\n");
+
+  auto scenario = this->Load();
+
+  auto* calendar = scenario->location_manager->get_location("L1")->work_plan->pick_calendar.get();
+  ASSERT_NE(calendar, nullptr);
+  EXPECT_EQ(calendar->day_time_ranges[1], (std::vector<std::pair<int, int>>{{8 * 3600, 9 * 3600}}));
+  EXPECT_EQ(calendar->day_time_ranges[0],
+            (std::vector<std::pair<int, int>>{WorkPlanParameter::DEFAULT_CALENDAR_TIME_RANGE}));
 }
 
 TEST_F(StandardCsvReaderTest, RejectsUnsupportedWorkEffectActivityType) {

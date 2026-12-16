@@ -139,7 +139,7 @@ void StandardCsvReader::loading_work_plan(LocationManager* location_manager,
         WorkCalendarDailySchema::headers[WorkCalendarDailySchema::LOCATION_CODE], u);
     const std::string calendar_type = work_calendar_daily_doc.GetCell<std::string>(
         WorkCalendarDailySchema::headers[WorkCalendarDailySchema::CALENDAR_TYPE], u);
-    const std::string daily = work_effect_doc.GetCell<std::string>(
+    const std::string daily = work_calendar_daily_doc.GetCell<std::string>(
         WorkCalendarDailySchema::headers[WorkCalendarDailySchema::DAILY], u);
 
     Location* location = location_manager->get_location(location_code);
@@ -206,13 +206,14 @@ void StandardCsvReader::loading_work_plan(LocationManager* location_manager,
     CalendarType calendar_type_enum = calendar_type_it->second;
     auto calendar = std::make_unique<Calendar>(CalendarTimeRangeType::WEEKLY);
 
-    parse_time_range_and_update_calendar(monday, calendar.get(), 0);
-    parse_time_range_and_update_calendar(tuesday, calendar.get(), 1);
-    parse_time_range_and_update_calendar(wednesday, calendar.get(), 2);
-    parse_time_range_and_update_calendar(thursday, calendar.get(), 3);
-    parse_time_range_and_update_calendar(friday, calendar.get(), 4);
-    parse_time_range_and_update_calendar(saturday, calendar.get(), 5);
-    parse_time_range_and_update_calendar(sunday, calendar.get(), 6);
+    // Sunday is index 0; Saturday is index 6.
+    parse_time_range_and_update_calendar(sunday, calendar.get(), 0);
+    parse_time_range_and_update_calendar(monday, calendar.get(), 1);
+    parse_time_range_and_update_calendar(tuesday, calendar.get(), 2);
+    parse_time_range_and_update_calendar(wednesday, calendar.get(), 3);
+    parse_time_range_and_update_calendar(thursday, calendar.get(), 4);
+    parse_time_range_and_update_calendar(friday, calendar.get(), 5);
+    parse_time_range_and_update_calendar(saturday, calendar.get(), 6);
 
     calendar->post_process();
 
