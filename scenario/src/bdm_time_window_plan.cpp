@@ -48,10 +48,10 @@ bool TimeWindowPlan::is_zero_wait_time() const { return this->wait_time <= 0; }
 bool TimeWindowPlan::is_zero_over_time() const { return this->over_time <= 0; }
 
 TimeWindowPlan TimeWindowPlanFactory::default_time_window_plan() {
-  return {TimeWindowParameter::DEFAULT_EARLY_TIME,
-          TimeWindowParameter::DEFAULT_LATE_TIME,
-          TimeWindowParameter::DEFAULT_EARLY_TIME,
-          TimeWindowParameter::DEFAULT_LATE_TIME,
+  return {TimeWindowParameter::kDefaultEarlyTime,
+          TimeWindowParameter::kDefaultLateTime,
+          TimeWindowParameter::kDefaultEarlyTime,
+          TimeWindowParameter::kDefaultLateTime,
           0,
           0};
 }

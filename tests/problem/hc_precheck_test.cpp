@@ -210,7 +210,7 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
   const Segment check({this->MakeOrder(4, pick, drop2, 3)});
   const auto inserted =
-      this->pattern.insert_segment_at(load, &check, InsertSlot(ActivityType::DROP, 0));
+      this->pattern.insert_segment_at(load, &check, InsertSlot(ActivityType::kDrop, 0));
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
 }
@@ -282,8 +282,8 @@ TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
   Location* drop = this->MakeFullLocation("L1");
   Location* drop2 = this->MakeFullLocation("L2");
 
-  const LabelValueScope scope{this->label_manager->order_labelset.get(), 0, LabelValueEntity::Order,
-                              LabelValueSide::Both};
+  const LabelValueScope scope{this->label_manager->order_labelset.get(), 0,
+                              LabelValueEntity::kOrder, LabelValueSide::kBoth};
   const HcLabelValueExclusive exclusive(scope, {{0, 1}});
   const HcLabelValueMaxCount max_count_two(scope, 2);
   VehicleResource resource = this->MakeVehicleResource({vehicle});

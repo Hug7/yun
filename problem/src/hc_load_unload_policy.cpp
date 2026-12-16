@@ -19,7 +19,7 @@ HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
   int top_pick_node_ind = 0;
   while (head_node->hase_next()) {
     ++node_ind;
-    if (head_node->activity_type == ActivityType::PICK) {
+    if (head_node->activity_type == ActivityType::kPick) {
       auto tail_activity = head_node->last;
       if (tail_activity != nullptr) {
         top_pick_node_ind = node_ind;
@@ -29,7 +29,7 @@ HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
         tail_activity = tail_activity->prev;
       }
     }
-    if (head_node->activity_type == ActivityType::DROP) {
+    if (head_node->activity_type == ActivityType::kDrop) {
       auto tail_activity = head_node->last;
       int tmp_top_pick_node_ind = top_pick_node_ind;
       while (tail_activity != nullptr) {
@@ -37,11 +37,11 @@ HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
         auto it = order_indices.find(cur_order_ind);
         if (it == order_indices.end()) {
           return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                                 InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY);
+                                 InfeasibleReasonCollection::kFiloLoadUnloadPolicy);
         }
         if (it->second > top_pick_node_ind) {
           return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                                 InfeasibleReasonCollection::FILO_LOAD_UNLOAD_POLICY);
+                                 InfeasibleReasonCollection::kFiloLoadUnloadPolicy);
         }
         tail_activity = tail_activity->prev;
         tmp_top_pick_node_ind = std::min(tmp_top_pick_node_ind, it->second);
@@ -66,14 +66,14 @@ HardConstrScore HcLoadUnloadPolicyFIFO::eval(Load* load) {
   int top_pick_node_ind = 0;
   while (head_node->hase_next()) {
     ++node_ind;
-    if (head_node->activity_type == ActivityType::PICK) {
+    if (head_node->activity_type == ActivityType::kPick) {
       auto tail_activity = head_node->last;
       while (tail_activity != nullptr) {
         order_indices.emplace(tail_activity->order->ind, node_ind);
         tail_activity = tail_activity->prev;
       }
     }
-    if (head_node->activity_type == ActivityType::DROP) {
+    if (head_node->activity_type == ActivityType::kDrop) {
       auto tail_activity = head_node->last;
       int tmp_top_pick_node_ind = top_pick_node_ind;
       while (tail_activity != nullptr) {
@@ -81,11 +81,11 @@ HardConstrScore HcLoadUnloadPolicyFIFO::eval(Load* load) {
         auto it = order_indices.find(cur_order_ind);
         if (it == order_indices.end()) {
           return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                                 InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY);
+                                 InfeasibleReasonCollection::kFifoLoadUnloadPolicy);
         }
         if (it->second < top_pick_node_ind) {
           return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                                 InfeasibleReasonCollection::FIFO_LOAD_UNLOAD_POLICY);
+                                 InfeasibleReasonCollection::kFifoLoadUnloadPolicy);
         }
         tail_activity = tail_activity->prev;
         tmp_top_pick_node_ind = std::max(tmp_top_pick_node_ind, it->second);

@@ -64,7 +64,7 @@ std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
   std::vector<InsertSlot> slots;
   slots.reserve(drop_node_count + 1);
   for (int ind = 0; ind <= drop_node_count; ++ind) {
-    slots.emplace_back(ActivityType::DROP, ind);
+    slots.emplace_back(ActivityType::kDrop, ind);
   }
   return slots;
 }

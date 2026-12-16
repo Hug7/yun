@@ -24,7 +24,7 @@ namespace {
  * @details 槽位已按 delta dist 升序排列, 先试连接处距离变化最小的位置;
  * 可行解凑够该比例即认为样本足够
  */
-constexpr double INSERT_FEASIBLE_STOP_RATIO = 0.2;
+constexpr double kInsertFeasibleStopRatio = 0.2;
 
 /**
  * @brief 收集插入动作影响到的节点
@@ -195,7 +195,7 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
     return delta_dists[a] < delta_dists[b];
   });
   const int stop_feasible_count =
-      std::max(1, static_cast<int>(std::ceil(slot_len * INSERT_FEASIBLE_STOP_RATIO)));
+      std::max(1, static_cast<int>(std::ceil(slot_len * kInsertFeasibleStopRatio)));
 
   const Vehicle* best_vehicle = nullptr;
   double best_obj_val = std::numeric_limits<double>::max();

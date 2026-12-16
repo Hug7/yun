@@ -15,7 +15,7 @@
 
 // ====== implement of LsTwoOptOperator ======
 LsTwoOptOperator::LsTwoOptOperator(const LsTwoOptParam& _parameter)
-    : LsOperator(LsOperatorCode::LsTwoOpt), parameter(_parameter) {
+    : LsOperator(LsOperatorCode::kLsTwoOpt), parameter(_parameter) {
   if (this->parameter.min_span_len < 2) {
     throw std::invalid_argument(this->code + ": `min_span_len` must be >= 2, got " +
                                 std::to_string(this->parameter.min_span_len));

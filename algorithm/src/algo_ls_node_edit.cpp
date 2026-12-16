@@ -45,7 +45,7 @@ bool can_move_pick_activities(const Node* from_pick, const std::vector<Node*>& d
     for (const Activity* activity = node->first.get(); activity != nullptr;
          activity = activity->next.get()) {
       const Activity* related = activity->related;
-      if (related == nullptr || related->activity_type != ActivityType::PICK) {
+      if (related == nullptr || related->activity_type != ActivityType::kPick) {
         return false;
       }
       if (related->owner_node != from_pick) {

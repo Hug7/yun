@@ -48,7 +48,7 @@ void StrategyManager::register_common_func(Workspace* workspace) {
   const SolverContext* context = workspace->context;
   // 注册-日志
   this->lua.set_function(
-      StrategyKey::LOG,
+      StrategyKey::kLog,
       sol::overload(
 
           [logger = context->logger](const std::string& msg) { logger->info("[lua] {}", msg); },
@@ -65,13 +65,13 @@ void StrategyManager::register_common_func(Workspace* workspace) {
             }
           }));
   // 注册-结果可视化
-  this->lua.set_function(StrategyKey::SNAPSHOT, [workspace](const std::string& target_dir) {
+  this->lua.set_function(StrategyKey::kSnapshot, [workspace](const std::string& target_dir) {
     workspace->context->visual_manager->localization_plan_result(
         workspace->loads_view(), workspace->unassigned_orders_view(), workspace->func_timings,
         target_dir);
   });
   // 注册-车次池工厂: 池由脚本持有, 生命周期随 lua 变量
-  this->lua.set_function(StrategyKey::LOAD_POOL, [workspace](const sol::object& cfg) {
+  this->lua.set_function(StrategyKey::kLoadPool, [workspace](const sol::object& cfg) {
     const LoadPoolParam param = parse_load_pool_strategy_config(cfg, workspace->context->logger);
     std::vector<const Order*> order_index;
     order_index.reserve(workspace->orders.size());
@@ -88,9 +88,9 @@ void StrategyManager::register_common_func(Workspace* workspace) {
 void StrategyManager::register_construct_heuristic_func(Workspace* workspace) {
   // 注册-knn
   // --knn参数由 lua table 一次性转换成结构化参数
-  this->lua.set_function(StrategyKey::CONSTRUCT_KNN, [workspace](const sol::object& knn_parameter) {
+  this->lua.set_function(StrategyKey::kConstructKnn, [workspace](const sol::object& knn_parameter) {
     // 统计knn函数计时
-    auto knn_func_timing = std::make_unique<FuncTiming>(StrategyKey::CONSTRUCT_KNN);
+    auto knn_func_timing = std::make_unique<FuncTiming>(StrategyKey::kConstructKnn);
     ConstructHeuristic::k_nearest_neighbor(workspace, parse_construct_knn_parameter(knn_parameter));
     // 归档knn函数计时
     workspace->add_func_timing(std::move(knn_func_timing));
@@ -112,7 +112,7 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
    */
   const auto run_alns = [workspace, this](const sol::table& cfg) {
     // 统计alns函数计时
-    auto alns_func_timing = std::make_unique<FuncTiming>(StrategyKey::ALNS);
+    auto alns_func_timing = std::make_unique<FuncTiming>(StrategyKey::kAlns);
     // lua 参数一次性转换成结构化参数
     const auto alns_config = parse_alns_strategy_config(cfg, workspace->context->logger,
                                                         workspace->context->parameter->global_seed);
@@ -136,15 +136,15 @@ void StrategyManager::register_alns_func(Workspace* workspace) {
     // 归档alns函数计时
     workspace->add_func_timing(std::move(alns_func_timing));
   };
-  this->lua.set_function(StrategyKey::ALNS, run_alns);
+  this->lua.set_function(StrategyKey::kAlns, run_alns);
 }
 
 void StrategyManager::register_local_search_func(Workspace* workspace) {
   // 注册-邻域搜索: 独立策略步, 在 workspace 当前解上就地做局部搜索
-  this->lua.set_function(StrategyKey::LOCAL_SEARCH, [workspace](const sol::object& cfg) {
+  this->lua.set_function(StrategyKey::kLocalSearch, [workspace](const sol::object& cfg) {
     const auto logger = workspace->context->logger;
     // 统计local_search函数计时
-    auto local_search_func_timing = std::make_unique<FuncTiming>(StrategyKey::LOCAL_SEARCH);
+    auto local_search_func_timing = std::make_unique<FuncTiming>(StrategyKey::kLocalSearch);
     // lua 参数一次性转换成结构化参数, 缺省字段使用 LsParameter 默认值
     const LsStrategyConfig config = parse_local_search_strategy_config(cfg, LsParameter{}, logger);
     // 用 workspace 当前解构造待搜索解
@@ -163,10 +163,10 @@ void StrategyManager::register_local_search_func(Workspace* workspace) {
 
 void StrategyManager::register_spp_func(Workspace* workspace) {
   // 注册-集合划分: 在 workspace 当前解上求精确覆盖, 严格改进时写回
-  this->lua.set_function(StrategyKey::SPP, [workspace](const sol::object& cfg) {
+  this->lua.set_function(StrategyKey::kSpp, [workspace](const sol::object& cfg) {
     const auto logger = workspace->context->logger;
     // 统计 spp 函数计时
-    auto spp_func_timing = std::make_unique<FuncTiming>(StrategyKey::SPP);
+    auto spp_func_timing = std::make_unique<FuncTiming>(StrategyKey::kSpp);
     // lua 参数一次性转换成结构化参数
     const SppParam param = parse_spp_strategy_config(cfg, logger);
     // 车次池: 从配置的 load_pool 字段读取, 缺池无法求划分
@@ -197,11 +197,11 @@ void StrategyManager::register_spp_func(Workspace* workspace) {
 
 void StrategyManager::register_route_elimination_func(Workspace* workspace) {
   // 注册-车次消除: 独立策略步, 在 workspace 当前解上搜索, 严格改进时写回
-  this->lua.set_function(StrategyKey::ROUTE_ELIMINATION, [workspace](const sol::object& cfg) {
+  this->lua.set_function(StrategyKey::kRouteElimination, [workspace](const sol::object& cfg) {
     const auto logger = workspace->context->logger;
     // 统计 route_elimination 函数计时
     auto route_elimination_func_timing =
-        std::make_unique<FuncTiming>(StrategyKey::ROUTE_ELIMINATION);
+        std::make_unique<FuncTiming>(StrategyKey::kRouteElimination);
     // lua 参数一次性转换成结构化参数
     const RouteEliminationParam param = parse_route_elimination_strategy_config(cfg, logger);
     const RouteEliminationReport report = run_route_elimination(workspace, param);

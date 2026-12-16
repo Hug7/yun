@@ -16,7 +16,7 @@ struct AlnsRepairGreedyParam {
   /**
    * @brief 随机种子
    */
-  int random_seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int random_seed{RandomParameter::kDefaultRandomSeed};
   /**
    * @brief 选择 segment-load 组合方案的 top 比例
    */

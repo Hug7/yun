@@ -72,10 +72,10 @@ void ChargeManager::build_indexes(const DimensionManager* dim_manager,
         rule.tier_begin + rule.tier_len > static_cast<int>(this->tiers.size())) {
       throw std::runtime_error("ChargeManager: invalid tier range in rule");
     }
-    if (rule.path_type == ChargePathType::OD_PAIR && rule.path_values.size() != 2) {
+    if (rule.path_type == ChargePathType::kOdPair && rule.path_values.size() != 2) {
       throw std::runtime_error("ChargeManager: OD_PAIR requires exactly two path values");
     }
-    if (rule.path_type == ChargePathType::ORDERED_ROUTE && rule.path_values.empty()) {
+    if (rule.path_type == ChargePathType::kOrderedRoute && rule.path_values.empty()) {
       throw std::runtime_error("ChargeManager: ORDERED_ROUTE requires path values");
     }
   }
@@ -97,7 +97,7 @@ void ChargeManager::build_indexes(const DimensionManager* dim_manager,
   const int label_count = label_manager->location_labelset->len;
   std::vector<int> slot_by_label(label_count, -1);
   for (auto& rule : this->rules) {
-    if (rule.path_type == ChargePathType::NONE) {
+    if (rule.path_type == ChargePathType::kNone) {
       rule.path_label_slot = -1;
       continue;
     }
@@ -122,9 +122,9 @@ void ChargeManager::build_indexes(const DimensionManager* dim_manager,
     std::vector<char> is_od(this->path_label_count, 0);
     std::vector<char> is_ordered(this->path_label_count, 0);
     for (const auto& rule : this->rules) {
-      if (rule.path_type == ChargePathType::OD_PAIR && rule.path_label_slot >= 0) {
+      if (rule.path_type == ChargePathType::kOdPair && rule.path_label_slot >= 0) {
         is_od[rule.path_label_slot] = 1;
-      } else if (rule.path_type == ChargePathType::ORDERED_ROUTE && rule.path_label_slot >= 0) {
+      } else if (rule.path_type == ChargePathType::kOrderedRoute && rule.path_label_slot >= 0) {
         is_ordered[rule.path_label_slot] = 1;
       }
     }
@@ -140,7 +140,7 @@ void ChargeManager::build_indexes(const DimensionManager* dim_manager,
 
   // === 每个次级编码的 OD 标签槽位 ===
   for (const auto& rule : this->rules) {
-    if (rule.path_type != ChargePathType::OD_PAIR) {
+    if (rule.path_type != ChargePathType::kOdPair) {
       continue;
     }
     const int slot = rule.path_label_slot;

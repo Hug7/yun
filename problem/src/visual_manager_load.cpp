@@ -180,7 +180,7 @@ std::vector<VisualLoad> VisualManager::loads_to_visual_loads(
 void VisualManager::visual_load_to_json(const std::vector<VisualLoad>& visual_loads,
                                         const std::string& target_dir_path) const {
   // 写出json文件
-  const std::string file_path = target_dir_path + "/" + LOADS_FILE_NAME;
+  const std::string file_path = target_dir_path + "/" + kLoadsFileName;
   std::ofstream file(file_path, std::ios::binary);
   if (!file.is_open()) {
     this->logger->error(std::format("创建文件 {} 失败!", file_path));

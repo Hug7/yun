@@ -20,8 +20,8 @@ LoadContext::LoadContext(const Scenario* scenario, const Parameter* parameter)
 // ====== implement of Load ======
 Load::Load(LoadContext* context) : context(context), dist_matrix_code(nullptr), vehicle(nullptr) {
   Location* default_loc = context->scenario->location_manager->get_default_location();
-  this->first_node = std::make_unique<Node>(ActivityType::START, default_loc);
-  auto end_node = std::make_unique<Node>(ActivityType::END, default_loc);
+  this->first_node = std::make_unique<Node>(ActivityType::kStart, default_loc);
+  auto end_node = std::make_unique<Node>(ActivityType::kEnd, default_loc);
   end_node->prev = this->first_node.get();
   this->first_node->next = std::move(end_node);
   this->last_node = this->first_node->next.get();
@@ -64,7 +64,7 @@ void Load::change_vehicle(const Vehicle* _vehicle) {
   // change start node
   const bool change_start_node_flag = this->first_node->loc != this->vehicle->orig_loc;
   if (change_start_node_flag) {
-    auto node = std::make_unique<Node>(ActivityType::START, this->vehicle->orig_loc);
+    auto node = std::make_unique<Node>(ActivityType::kStart, this->vehicle->orig_loc);
     this->first_node->next->prev = node.get();
     node->next = std::move(this->first_node->next);
     this->first_node = std::move(node);
@@ -72,7 +72,7 @@ void Load::change_vehicle(const Vehicle* _vehicle) {
   // change end node
   const bool change_end_node_flag = this->last_node->loc != this->vehicle->dest_loc;
   if (change_end_node_flag) {
-    auto node = std::make_unique<Node>(ActivityType::END, this->vehicle->dest_loc);
+    auto node = std::make_unique<Node>(ActivityType::kEnd, this->vehicle->dest_loc);
     Node* node_ptr = node.get();
     node->prev = this->last_node->prev;
     this->last_node->prev->next = std::move(node);
@@ -80,14 +80,14 @@ void Load::change_vehicle(const Vehicle* _vehicle) {
   }
 
   if (network_change_flag) {
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::TIME_WINDOW);
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::NODE_DIST_TIME);
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::TOTAL_TRAVEL_DIST);
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::TOTAL_TRAVEL_TIME);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kTimeWindow);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kNodeDistTime);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kTotalTravelDist);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kTotalTravelTime);
   } else {
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::TIME_WINDOW);
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::TOTAL_TRAVEL_DIST);
-    this->route_profile->reset_dirty_mark(LoadRouteProfileField::TOTAL_TRAVEL_TIME);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kTimeWindow);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kTotalTravelDist);
+    this->route_profile->reset_dirty_mark(LoadRouteProfileField::kTotalTravelTime);
     if (change_start_node_flag) {
       this->update_start_node_dist_time();
     }
@@ -98,7 +98,7 @@ void Load::change_vehicle(const Vehicle* _vehicle) {
 }
 
 std::int64_t Load::get_total_travel_dist() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::TOTAL_TRAVEL_DIST)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kTotalTravelDist)) {
     return this->route_profile->total_travel_dist;
   }
   std::int64_t total_travel_dist = 0;
@@ -112,7 +112,7 @@ std::int64_t Load::get_total_travel_dist() const {
 }
 
 std::int64_t Load::get_total_travel_time() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::TOTAL_TRAVEL_TIME)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kTotalTravelTime)) {
     return this->route_profile->total_travel_time;
   }
   std::int64_t total_travel_time = 0;
@@ -128,7 +128,7 @@ std::int64_t Load::get_total_travel_time() const {
 double Load::get_obj_val() const { return this->constr_profile->obj_val; }
 
 Bitset& Load::get_available_vehicle_bitset() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::AVAILABLE_VEHICLE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kAvailableVehicleBitset)) {
     return this->route_profile->available_vehicle_bitset;
   }
   this->route_profile->available_vehicle_bitset =
@@ -157,7 +157,7 @@ NodeTimeWindowStoreBuffer* Load::get_node_tw_store_buffer() const {
 }
 
 void Load::update_node_dist_time() const {
-  if (this->route_profile->get_dirty_mark(LoadRouteProfileField::NODE_DIST_TIME)) {
+  if (this->route_profile->get_dirty_mark(LoadRouteProfileField::kNodeDistTime)) {
     return;
   }
 

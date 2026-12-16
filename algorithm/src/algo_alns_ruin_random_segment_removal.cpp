@@ -55,7 +55,7 @@ RuinNodeSpan select_ruin_node_span(const int node_count, RandomUtils& random) {
 AlnsRuinRandomSegmentRemoval::AlnsRuinRandomSegmentRemoval(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinRandomSegmentRemovalParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomSegmentRemoval, _context, _parameter.shaw,
+    : AlnsRuinOperator(AlnsRuinOperatorCode::kRuinRandomSegmentRemoval, _context, _parameter.shaw,
                        _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
@@ -120,8 +120,8 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinRandomSegmentRemoval
         // 提卸成对移除: 只摘一侧会让 order 的另一半动作留在车次上
         segment_activities.push_back(activity);
         segment_activities.push_back(activity->related);
-        removed_picks.push_back(activity->activity_type == ActivityType::PICK ? activity
-                                                                              : activity->related);
+        removed_picks.push_back(activity->activity_type == ActivityType::kPick ? activity
+                                                                               : activity->related);
         ++segment_order_count;
       }
     }

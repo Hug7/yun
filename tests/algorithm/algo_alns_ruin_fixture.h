@@ -47,7 +47,7 @@ inline int total_order_count(const std::unordered_map<int, AlnsRuinLoadActivity:
   int order_count = 0;
   for (const auto& [load_ind, ruin_activity] : result) {
     for (const Activity* activity : ruin_activity->activities) {
-      if (activity->activity_type == ActivityType::PICK) {
+      if (activity->activity_type == ActivityType::kPick) {
         ++order_count;
       }
     }
@@ -63,7 +63,7 @@ inline std::vector<int> selected_order_inds(
   std::vector<int> order_inds;
   for (const auto& [load_ind, ruin_activity] : result) {
     for (const Activity* activity : ruin_activity->activities) {
-      if (activity->order != nullptr && activity->activity_type == ActivityType::PICK) {
+      if (activity->order != nullptr && activity->activity_type == ActivityType::kPick) {
         order_inds.push_back(activity->order->ind);
       }
     }
@@ -91,7 +91,7 @@ inline std::vector<std::pair<int, std::vector<int>>> summarize_selection(
     std::vector<int> order_inds;
     for (const Activity* activity : ruin_activity->activities) {
       // 每个订单成对出现, 只取提货动作的订单
-      if (activity->order != nullptr && activity->activity_type == ActivityType::PICK) {
+      if (activity->order != nullptr && activity->activity_type == ActivityType::kPick) {
         order_inds.push_back(activity->order->ind);
       }
     }

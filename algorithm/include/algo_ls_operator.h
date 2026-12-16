@@ -18,21 +18,42 @@ class LsNeighborhood;
  * @brief 邻域作用范围：同一车次内部 / 跨车次
  */
 enum class LsRouteScope {
-  Intra,
-  Inter,
+  kIntra,
+  kInter,
 };
 
 /**
  * @brief 邻域算子编码（magic_enum 名字即 Lua code）
  */
 enum class LsOperatorCode {
-  LsIntraRouteRelocate,
-  LsInterRouteRelocate,
-  LsIntraRouteExchange,
-  LsInterRouteExchange,
-  LsTwoOpt,
-  LsTwoOptStar,
+  kLsIntraRouteRelocate,
+  kLsInterRouteRelocate,
+  kLsIntraRouteExchange,
+  kLsInterRouteExchange,
+  kLsTwoOpt,
+  kLsTwoOptStar,
 };
+
+namespace magic_enum::customize {
+template <>
+constexpr customize_t enum_name<LsOperatorCode>(LsOperatorCode value) noexcept {
+  switch (value) {
+    case LsOperatorCode::kLsIntraRouteRelocate:
+      return "LsIntraRouteRelocate";
+    case LsOperatorCode::kLsInterRouteRelocate:
+      return "LsInterRouteRelocate";
+    case LsOperatorCode::kLsIntraRouteExchange:
+      return "LsIntraRouteExchange";
+    case LsOperatorCode::kLsInterRouteExchange:
+      return "LsInterRouteExchange";
+    case LsOperatorCode::kLsTwoOpt:
+      return "LsTwoOpt";
+    case LsOperatorCode::kLsTwoOptStar:
+      return "LsTwoOptStar";
+  }
+  return invalid_tag;
+}
+}  // namespace magic_enum::customize
 
 /**
  * @brief 算子只读上下文

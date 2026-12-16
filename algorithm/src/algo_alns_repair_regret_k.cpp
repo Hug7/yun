@@ -17,9 +17,9 @@ namespace {
  * @details 数值越小优先级越高: 只有 1 个可行方案 > 2~K-1 个 > >=K 个
  */
 enum class RegretPriority {
-  OnlyOneFeasible = 0,
-  Scarce = 1,
-  Standard = 2,
+  kOnlyOneFeasible = 0,
+  kScarce = 1,
+  kStandard = 2,
 };
 
 /**
@@ -45,14 +45,14 @@ struct RegretScore {
 RegretScore evaluate(const std::vector<double>& deltas_asc, const int k) {
   const int candidate_count = static_cast<int>(deltas_asc.size());
   if (candidate_count == 0) {
-    return {.priority = RegretPriority::Standard,
+    return {.priority = RegretPriority::kStandard,
             .regret = -std::numeric_limits<double>::infinity()};
   }
 
   const double best_delta = deltas_asc.front();
   // 只有一个可行方案: 最高优先级, 优先保证其能落实
   if (candidate_count == 1) {
-    return {.priority = RegretPriority::OnlyOneFeasible, .regret = 0.0};
+    return {.priority = RegretPriority::kOnlyOneFeasible, .regret = 0.0};
   }
 
   // 标准 Regret-K: sum_{i=2..min(n,k)} (c_i - c_1)
@@ -66,10 +66,10 @@ RegretScore evaluate(const std::vector<double>& deltas_asc, const int k) {
   if (candidate_count < k) {
     const double scarcity_unit = deltas_asc.back() - best_delta + 1.0;
     regret += static_cast<double>(k - candidate_count) * scarcity_unit;
-    return {.priority = RegretPriority::Scarce, .regret = regret};
+    return {.priority = RegretPriority::kScarce, .regret = regret};
   }
 
-  return {.priority = RegretPriority::Standard, .regret = regret};
+  return {.priority = RegretPriority::kStandard, .regret = regret};
 }
 }  // namespace
 
@@ -77,7 +77,7 @@ RegretScore evaluate(const std::vector<double>& deltas_asc, const int k) {
 AlnsRepairRegretK::AlnsRepairRegretK(const SolverContext* _context,
                                      ParallelExecutor* _parallel_executor,
                                      const AlnsRepairRegretKParam& _parameter)
-    : AlnsRepairOperator(AlnsRepairOperatorCode::RepairRegretK, _context, _parallel_executor),
+    : AlnsRepairOperator(AlnsRepairOperatorCode::kRepairRegretK, _context, _parallel_executor),
       parameter(_parameter) {
   if (this->parameter.regret_k < 1) {
     throw std::invalid_argument(this->code + ": `regret_k` must be >= 1, got " +
@@ -95,7 +95,7 @@ void AlnsRepairRegretK::execute(RepairMatrix* repair_matrix) {
     {
       bool has_select = false;
       RepairCellView select_view;
-      RegretPriority select_priority = RegretPriority::Standard;
+      RegretPriority select_priority = RegretPriority::kStandard;
       double select_regret = -std::numeric_limits<double>::infinity();
       double select_best_delta = std::numeric_limits<double>::infinity();
 

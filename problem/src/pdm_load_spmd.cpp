@@ -40,7 +40,7 @@ std::vector<const Order*> LoadSPMD::get_orders(const OrderFillMode mode) {
 
 void LoadSPMD::fill_orders(std::vector<const Order*>& orders, const OrderFillMode mode) {
   if (mode == OrderFillMode::kFast) {
-    if (this->first_node->next->activity_type != ActivityType::PICK) {
+    if (this->first_node->next->activity_type != ActivityType::kPick) {
       return;
     }
     auto tail_activity = this->first_node->next->last;
@@ -61,7 +61,7 @@ void LoadSPMD::fill_orders(std::vector<const Order*>& orders, const OrderFillMod
 }
 
 std::vector<Activity*> LoadSPMD::get_pick_activities() {
-  if (this->first_node->next->activity_type != ActivityType::PICK) {
+  if (this->first_node->next->activity_type != ActivityType::kPick) {
     return {};
   }
   std::vector<Activity*> pick_activities;
@@ -74,14 +74,14 @@ std::vector<Activity*> LoadSPMD::get_pick_activities() {
 }
 
 int LoadSPMD::get_order_count() const {
-  if (this->first_node->next->activity_type != ActivityType::PICK) {
+  if (this->first_node->next->activity_type != ActivityType::kPick) {
     return 0;
   }
   return this->first_node->next->get_activity_count();
 }
 
 int LoadSPMD::get_activity_count() const {
-  if (this->first_node->next->activity_type != ActivityType::PICK) {
+  if (this->first_node->next->activity_type != ActivityType::kPick) {
     return 0;
   }
   return this->first_node->next->get_activity_count() * 2;

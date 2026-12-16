@@ -228,7 +228,7 @@ void VisualManager::visual_load_location_to_json(
     const std::vector<VisualLoadLocation>& visual_load_locations,
     const std::string& target_dir_path) const {
   // 写出json文件
-  const std::string file_path = target_dir_path + "/" + LOAD_LOCATIONS_FILE_NAME;
+  const std::string file_path = target_dir_path + "/" + kLoadLocationsFileName;
   std::ofstream file(file_path, std::ios::binary);
   if (!file.is_open()) {
     this->logger->error(std::format("创建文件 {} 失败!", file_path));

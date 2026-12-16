@@ -37,13 +37,13 @@ double AlnsOperatorStat::avg() const {
 
 // ====== implement of AlnsOperatorCombination ======
 void AlnsOperatorCombination::cal_operator_score(const AlnsSaAcceptStatusCode& status_code) {
-  if (status_code == AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION) {
+  if (status_code == AlnsSaAcceptStatusCode::kDominateBestSolution) {
     this->operator_score = kSigmaNewBest;
-  } else if (status_code == AlnsSaAcceptStatusCode::DOMINATE_CURRENT_SOLUTION) {
+  } else if (status_code == AlnsSaAcceptStatusCode::kDominateCurrentSolution) {
     this->operator_score = kSigmaBetterThanCurrent;
-  } else if (status_code == AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT) {
+  } else if (status_code == AlnsSaAcceptStatusCode::kProbabilityAccept) {
     this->operator_score = kSigmaAcceptedWorse;
-  } else if (status_code == AlnsSaAcceptStatusCode::REJECT) {
+  } else if (status_code == AlnsSaAcceptStatusCode::kReject) {
     this->operator_score = kSigmaRejected;
   }
 }

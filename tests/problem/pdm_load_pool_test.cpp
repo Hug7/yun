@@ -48,7 +48,7 @@ TEST(LoadPoolTest, StandardOrdersFollowDropVisitOrderAfterSegmentInsert) {
   const Segment segment({o[1]});
   ASSERT_FALSE(
       fixture.problem()
-          ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot(ActivityType::DROP, 0))
+          ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot(ActivityType::kDrop, 0))
           .empty());
   const std::vector<const Order*> standard = load->get_orders();
   EXPECT_EQ(standard, (std::vector<const Order*>{o[0], o[1]}));

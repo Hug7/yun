@@ -98,14 +98,14 @@ AlnsSaAcceptStatusCode AlnsSimulatedAnnealing::cal_accept_status(const Solution*
   const double tmp_cost = Problem::total_obj_val(*tmp_sol, this->constraints);
   const double cur_cost = Problem::total_obj_val(*cur_sol, this->constraints);
   if (tmp_cost < Problem::total_obj_val(*best_sol, this->constraints)) {
-    return AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION;
+    return AlnsSaAcceptStatusCode::kDominateBestSolution;
   }
   const double delta = tmp_cost - cur_cost;
   if (delta < 0.0) {
-    return AlnsSaAcceptStatusCode::DOMINATE_CURRENT_SOLUTION;
+    return AlnsSaAcceptStatusCode::kDominateCurrentSolution;
   }
   if (delta == 0.0) {
-    return AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT;
+    return AlnsSaAcceptStatusCode::kProbabilityAccept;
   }
   // 相对温度 metropolis 准则: P = exp(-delta / (tau * f0))
   const double accept_probability = metropolis_accept_probability(
@@ -116,9 +116,9 @@ AlnsSaAcceptStatusCode AlnsSimulatedAnnealing::cal_accept_status(const Solution*
   //                       delta / this->obj_scale, this->relative_temperature, accept_probability);
   // }
   if (this->accept_random->random_double() < accept_probability) {
-    return AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT;
+    return AlnsSaAcceptStatusCode::kProbabilityAccept;
   }
-  return AlnsSaAcceptStatusCode::REJECT;
+  return AlnsSaAcceptStatusCode::kReject;
 }
 
 void AlnsSimulatedAnnealing::update_temperature() {

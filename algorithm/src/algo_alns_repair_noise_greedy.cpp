@@ -26,7 +26,7 @@ namespace {
 AlnsRepairNoiseGreedy::AlnsRepairNoiseGreedy(const SolverContext* _context,
                                              ParallelExecutor* _parallel_executor,
                                              const AlnsRepairNoiseGreedyParam& _parameter)
-    : AlnsRepairOperator(AlnsRepairOperatorCode::RepairNoiseGreedy, _context, _parallel_executor),
+    : AlnsRepairOperator(AlnsRepairOperatorCode::kRepairNoiseGreedy, _context, _parallel_executor),
       parameter(_parameter) {
   this->random = std::make_unique<RandomUtils>(this->parameter.random_seed);
 

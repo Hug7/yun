@@ -19,11 +19,11 @@ class TimeWindow {
   /**
    * @brief start time of the time window
    */
-  std::int64_t early{TimeWindowParameter::DEFAULT_EARLY_TIME};
+  std::int64_t early{TimeWindowParameter::kDefaultEarlyTime};
   /**
    * @brief end time of the time window
    */
-  std::int64_t late{TimeWindowParameter::DEFAULT_LATE_TIME};
+  std::int64_t late{TimeWindowParameter::kDefaultLateTime};
 
   TimeWindow() = default;
 

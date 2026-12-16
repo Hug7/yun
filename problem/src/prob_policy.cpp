@@ -20,11 +20,11 @@
 std::unique_ptr<LoadUnloadPolicy> LoadUnloadPolicyFactory::create_policy(
     LoadUnloadPolicyType policy_type) {
   switch (policy_type) {
-    case LoadUnloadPolicyType::FIFO:
+    case LoadUnloadPolicyType::kFifo:
       return std::make_unique<PolicyFIFO>();
-    case LoadUnloadPolicyType::FILO:
+    case LoadUnloadPolicyType::kFilo:
       return std::make_unique<PolicyFILO>();
-    case LoadUnloadPolicyType::NONE:
+    case LoadUnloadPolicyType::kNone:
       return std::make_unique<PolicyNone>();
     default:
       throw std::invalid_argument(

@@ -86,9 +86,9 @@ TEST(PatternSpmdEstimateDropDeltaDist, AppendsAfterAnchorAndBeforeSuccessor) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
-  chain.append(ActivityType::START, locs.get(0));
-  Node* anchor = chain.append(ActivityType::DROP, locs.get(3));
-  Node* successor = chain.append(ActivityType::END, locs.get(4));
+  chain.append(ActivityType::kStart, locs.get(0));
+  Node* anchor = chain.append(ActivityType::kDrop, locs.get(3));
+  Node* successor = chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
       PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(6));
@@ -104,9 +104,9 @@ TEST(PatternSpmdEstimateDropDeltaDist, SingleDropAtAnchorLocationCostsNothing) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
-  chain.append(ActivityType::START, locs.get(0));
-  Node* anchor = chain.append(ActivityType::DROP, locs.get(2));
-  chain.append(ActivityType::END, locs.get(4));
+  chain.append(ActivityType::kStart, locs.get(0));
+  Node* anchor = chain.append(ActivityType::kDrop, locs.get(2));
+  chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
       PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(2), locs.get(2));
@@ -118,10 +118,10 @@ TEST(PatternSpmdEstimateDropDeltaDist, UsesFirstAndLastDropLocationsOnly) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
-  chain.append(ActivityType::START, locs.get(0));
-  Node* anchor = chain.append(ActivityType::DROP, locs.get(2));
-  chain.append(ActivityType::DROP, locs.get(3));
-  chain.append(ActivityType::END, locs.get(4));
+  chain.append(ActivityType::kStart, locs.get(0));
+  Node* anchor = chain.append(ActivityType::kDrop, locs.get(2));
+  chain.append(ActivityType::kDrop, locs.get(3));
+  chain.append(ActivityType::kEnd, locs.get(4));
 
   // 首 drop(3) 恰好等于 successor, 但该启发式不模拟合并, 仍按首/尾站点计算
   const auto delta =
@@ -134,9 +134,9 @@ TEST(PatternSpmdEstimateDropDeltaDist, RepeatedDropLocationsDoNotDoubleCount) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
-  chain.append(ActivityType::START, locs.get(0));
-  Node* anchor = chain.append(ActivityType::DROP, locs.get(3));
-  chain.append(ActivityType::END, locs.get(4));
+  chain.append(ActivityType::kStart, locs.get(0));
+  Node* anchor = chain.append(ActivityType::kDrop, locs.get(3));
+  chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
       PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));
@@ -148,10 +148,10 @@ TEST(PatternSpmdEstimateDropDeltaDist, InsertsBeforeExistingDropNode) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
-  chain.append(ActivityType::START, locs.get(0));
-  Node* anchor = chain.append(ActivityType::DROP, locs.get(2));
-  chain.append(ActivityType::DROP, locs.get(3));
-  chain.append(ActivityType::END, locs.get(4));
+  chain.append(ActivityType::kStart, locs.get(0));
+  Node* anchor = chain.append(ActivityType::kDrop, locs.get(2));
+  chain.append(ActivityType::kDrop, locs.get(3));
+  chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
       PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));

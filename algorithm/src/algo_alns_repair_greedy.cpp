@@ -15,7 +15,7 @@
 AlnsRepairGreedy::AlnsRepairGreedy(const SolverContext* _context,
                                    ParallelExecutor* _parallel_executor,
                                    const AlnsRepairGreedyParam& _parameter)
-    : AlnsRepairOperator(AlnsRepairOperatorCode::RepairGreedy, _context, _parallel_executor),
+    : AlnsRepairOperator(AlnsRepairOperatorCode::kRepairGreedy, _context, _parallel_executor),
       parameter(_parameter) {
   this->random = std::make_unique<RandomUtils>(this->parameter.random_seed);
 

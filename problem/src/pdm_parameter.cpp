@@ -16,27 +16,27 @@
 #include "c_yaml_utils.h"
 
 namespace {
-constexpr char PARAMETER_FILE_NAME[] = "Parameter.yaml";  // 参数文件名
-constexpr char KEY_START_TIME[] = "start_time";
-constexpr char KEY_END_TIME[] = "end_time";
-constexpr char KEY_STRATEGY_FILE[] = "strategy_file";
-constexpr char KEY_GLOBAL_SEED[] = "global_seed";
-constexpr char KEY_PICK_DROP_PATTERN[] = "pick_drop_pattern";
-constexpr char KEY_LOAD_UNLOAD_POLICY[] = "load_unload_policy";
-constexpr char KEY_CARGO_ORDER_GROUP_RULE[] = "cargo_order_group_rule";
-constexpr char KEY_CARGO_ORDER_GROUP_RULE_LABEL_CODE[] = "label_code";
-constexpr char KEY_CARGO_ORDER_GROUP_RULE_LABEL_VALUE_GROUP[] = "label_value_group";
-constexpr char KEY_HARD_CONSTRAINTS[] = "hard_constraints";
-constexpr char KEY_HARD_CONSTR_PRECHECK[] = "hard_constr_precheck";
-constexpr char KEY_SOFT_CONSTRAINTS[] = "soft_constraints";
-constexpr char KEY_SOLUTION_CONSTRAINTS[] = "solution_constraints";
-constexpr char KEY_UNASSIGNED_ORDER_PENALTY[] = "unassigned_order_penalty";
-constexpr double MAX_UNASSIGNED_ORDER_PENALTY = 1'000'000'000.0;
+constexpr char kParameterFileName[] = "Parameter.yaml";  // 参数文件名
+constexpr char kKeyStartTime[] = "start_time";
+constexpr char kKeyEndTime[] = "end_time";
+constexpr char kKeyStrategyFile[] = "strategy_file";
+constexpr char kKeyGlobalSeed[] = "global_seed";
+constexpr char kKeyPickDropPattern[] = "pick_drop_pattern";
+constexpr char kKeyLoadUnloadPolicy[] = "load_unload_policy";
+constexpr char kKeyCargoOrderGroupRule[] = "cargo_order_group_rule";
+constexpr char kKeyCargoOrderGroupRuleLabelCode[] = "label_code";
+constexpr char kKeyCargoOrderGroupRuleLabelValueGroup[] = "label_value_group";
+constexpr char kKeyHardConstraints[] = "hard_constraints";
+constexpr char kKeyHardConstrPrecheck[] = "hard_constr_precheck";
+constexpr char kKeySoftConstraints[] = "soft_constraints";
+constexpr char kKeySolutionConstraints[] = "solution_constraints";
+constexpr char kKeyUnassignedOrderPenalty[] = "unassigned_order_penalty";
+constexpr double kMaxUnassignedOrderPenalty = 1'000'000'000.0;
 
 [[noreturn]] void fail(const std::string& path, const std::string& reason,
                        const std::shared_ptr<spdlog::logger>& logger) {
-  logger->error(std::format("{} {}: {}", PARAMETER_FILE_NAME, path, reason));
-  throw std::runtime_error(std::format("{} {}: {}", PARAMETER_FILE_NAME, path, reason));
+  logger->error(std::format("{} {}: {}", kParameterFileName, path, reason));
+  throw std::runtime_error(std::format("{} {}: {}", kParameterFileName, path, reason));
 }
 
 }  // namespace
@@ -90,49 +90,49 @@ void CargoOrderGroupRule::set_rule(
 // ====== implement of Parameter ======
 void Parameter::parse_plan_datetime_range(const YamlNode& param_node) {
   this->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-  if (param_node.contains_key(KEY_START_TIME)) {
-    this->plan_datetime_range->set_start_datetime(param_node.parse_string(KEY_START_TIME));
+  if (param_node.contains_key(kKeyStartTime)) {
+    this->plan_datetime_range->set_start_datetime(param_node.parse_string(kKeyStartTime));
   }
-  if (param_node.contains_key(KEY_END_TIME)) {
-    this->plan_datetime_range->set_end_datetime(param_node.parse_string(KEY_END_TIME));
+  if (param_node.contains_key(kKeyEndTime)) {
+    this->plan_datetime_range->set_end_datetime(param_node.parse_string(kKeyEndTime));
   }
 }
 
 void Parameter::parse_strategy_file_name(const YamlNode& param_node) {
-  if (param_node.contains_key(KEY_STRATEGY_FILE)) {
-    this->strategy_file_name = param_node.parse_string(KEY_STRATEGY_FILE);
+  if (param_node.contains_key(kKeyStrategyFile)) {
+    this->strategy_file_name = param_node.parse_string(kKeyStrategyFile);
   }
 }
 
 void Parameter::parse_global_seed(const YamlNode& param_node) {
-  if (!param_node.contains_key(KEY_GLOBAL_SEED)) {
+  if (!param_node.contains_key(kKeyGlobalSeed)) {
     return;
   }
-  const auto node = param_node.get_node(KEY_GLOBAL_SEED);
+  const auto node = param_node.get_node(kKeyGlobalSeed);
   try {
     this->global_seed = node.as<int>();
   } catch (const YAML::Exception&) {
-    fail(KEY_GLOBAL_SEED, "数据类型不符合预期`int`", this->logger);
+    fail(kKeyGlobalSeed, "数据类型不符合预期`int`", this->logger);
   }
 }
 
 void Parameter::parse_pick_drop_pattern(const YamlNode& param_node) {
-  if (param_node.contains_key(KEY_PICK_DROP_PATTERN)) {
-    const auto name = param_node.parse_string(KEY_PICK_DROP_PATTERN);
+  if (param_node.contains_key(kKeyPickDropPattern)) {
+    const auto name = param_node.parse_string(kKeyPickDropPattern);
     const auto pattern = magic_enum::enum_cast<PickDropPatternType>(name);
     if (!pattern.has_value()) {
-      fail(KEY_PICK_DROP_PATTERN, std::format("未知提卸模式: {}", name), this->logger);
+      fail(kKeyPickDropPattern, std::format("未知提卸模式: {}", name), this->logger);
     }
     this->pick_drop_pattern = *pattern;
   }
 }
 
 void Parameter::parse_load_unload_policy(const YamlNode& param_node) {
-  if (param_node.contains_key(KEY_LOAD_UNLOAD_POLICY)) {
-    const auto name = param_node.parse_string(KEY_LOAD_UNLOAD_POLICY);
+  if (param_node.contains_key(kKeyLoadUnloadPolicy)) {
+    const auto name = param_node.parse_string(kKeyLoadUnloadPolicy);
     const auto policy = magic_enum::enum_cast<LoadUnloadPolicyType>(name);
     if (!policy.has_value()) {
-      fail(KEY_LOAD_UNLOAD_POLICY, std::format("未知装卸策略: {}", name), this->logger);
+      fail(kKeyLoadUnloadPolicy, std::format("未知装卸策略: {}", name), this->logger);
     }
     this->load_unload_policy = *policy;
   }
@@ -141,55 +141,55 @@ void Parameter::parse_load_unload_policy(const YamlNode& param_node) {
 void Parameter::parse_cargo_order_group_rule(const YamlNode& param_node,
                                              const Labelset* order_labelset) {
   this->cargo_order_group_rule = std::make_unique<CargoOrderGroupRule>(order_labelset);
-  if (param_node.contains_key(KEY_CARGO_ORDER_GROUP_RULE)) {
-    const auto cargo_order_group_rule_yaml_node = param_node.parse_map(KEY_CARGO_ORDER_GROUP_RULE);
+  if (param_node.contains_key(kKeyCargoOrderGroupRule)) {
+    const auto cargo_order_group_rule_yaml_node = param_node.parse_map(kKeyCargoOrderGroupRule);
     const auto label_code =
-        cargo_order_group_rule_yaml_node.parse_string(KEY_CARGO_ORDER_GROUP_RULE_LABEL_CODE);
+        cargo_order_group_rule_yaml_node.parse_string(kKeyCargoOrderGroupRuleLabelCode);
     const auto label_value_group =
-        cargo_order_group_rule_yaml_node.get_node(KEY_CARGO_ORDER_GROUP_RULE_LABEL_VALUE_GROUP)
+        cargo_order_group_rule_yaml_node.get_node(kKeyCargoOrderGroupRuleLabelValueGroup)
             .as<std::vector<std::vector<std::string>>>();
     this->cargo_order_group_rule->set_rule(label_code, label_value_group);
   }
 }
 
 void Parameter::parse_hard_constraints(const YamlNode& param_node) {
-  if (!param_node.contains_key(KEY_HARD_CONSTRAINTS)) {
+  if (!param_node.contains_key(kKeyHardConstraints)) {
     return;
   }
-  const auto hard_constr_nodes = param_node.parse_list(KEY_HARD_CONSTRAINTS);
+  const auto hard_constr_nodes = param_node.parse_list(kKeyHardConstraints);
   this->hard_constr_items = parse_hard_constr_items(hard_constr_nodes);
 }
 
 void Parameter::parse_hard_constr_precheck(const YamlNode& param_node) {
-  if (!param_node.contains_key(KEY_HARD_CONSTR_PRECHECK)) {
+  if (!param_node.contains_key(kKeyHardConstrPrecheck)) {
     return;
   }
-  const auto node = param_node.get_node(KEY_HARD_CONSTR_PRECHECK);
+  const auto node = param_node.get_node(kKeyHardConstrPrecheck);
   try {
     this->hard_constr_precheck = node.as<bool>();
   } catch (const YAML::Exception&) {
-    fail(KEY_HARD_CONSTR_PRECHECK, "数据类型不符合预期`bool`", this->logger);
+    fail(kKeyHardConstrPrecheck, "数据类型不符合预期`bool`", this->logger);
   }
 }
 
 void Parameter::parse_soft_constraints(const YamlNode& param_node) {
-  if (!param_node.contains_key(KEY_SOFT_CONSTRAINTS)) {
+  if (!param_node.contains_key(kKeySoftConstraints)) {
     return;
   }
-  const auto soft_constr_nodes = param_node.parse_list(KEY_SOFT_CONSTRAINTS);
+  const auto soft_constr_nodes = param_node.parse_list(kKeySoftConstraints);
   this->soft_constr_items = parse_soft_constr_items(soft_constr_nodes);
 }
 
 void Parameter::parse_solution_constraints(const YamlNode& param_node) {
-  if (!param_node.contains_key(KEY_SOLUTION_CONSTRAINTS)) {
+  if (!param_node.contains_key(kKeySolutionConstraints)) {
     return;
   }
-  const auto solution_constraints_node = param_node.parse_map(KEY_SOLUTION_CONSTRAINTS);
-  if (solution_constraints_node.contains_key(KEY_UNASSIGNED_ORDER_PENALTY)) {
-    const double penalty = solution_constraints_node.parse_double(KEY_UNASSIGNED_ORDER_PENALTY);
-    if (!(penalty >= 0.0 && penalty <= MAX_UNASSIGNED_ORDER_PENALTY)) {
-      fail(std::format("{}.{}", KEY_SOLUTION_CONSTRAINTS, KEY_UNASSIGNED_ORDER_PENALTY),
-           std::format("必须在 [0, {:.0f}] 范围内", MAX_UNASSIGNED_ORDER_PENALTY), this->logger);
+  const auto solution_constraints_node = param_node.parse_map(kKeySolutionConstraints);
+  if (solution_constraints_node.contains_key(kKeyUnassignedOrderPenalty)) {
+    const double penalty = solution_constraints_node.parse_double(kKeyUnassignedOrderPenalty);
+    if (!(penalty >= 0.0 && penalty <= kMaxUnassignedOrderPenalty)) {
+      fail(std::format("{}.{}", kKeySolutionConstraints, kKeyUnassignedOrderPenalty),
+           std::format("必须在 [0, {:.0f}] 范围内", kMaxUnassignedOrderPenalty), this->logger);
     }
     this->solution_constraints.unassigned_order_penalty = penalty;
   }
@@ -202,7 +202,7 @@ std::unique_ptr<Parameter> load_parameter(const std::string& root_dir, const Sce
   // 实例化参数
   auto parameter = std::make_unique<Parameter>(logger);
   // 读取参数yaml文件
-  auto param_node = read_yaml(root_dir + "/" + PARAMETER_FILE_NAME, logger);
+  auto param_node = read_yaml(root_dir + "/" + kParameterFileName, logger);
   // 解析参数
   parameter->parse_plan_datetime_range(param_node);
   parameter->parse_strategy_file_name(param_node);

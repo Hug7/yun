@@ -173,7 +173,7 @@ void SpmdNeighborhood::canonicalize(Load* load) const {
 
 // ====== implement of factory ======
 std::unique_ptr<LsNeighborhood> create_ls_neighborhood(const SolverContext* context) {
-  if (context->parameter->pick_drop_pattern != PickDropPatternType::SPMD) {
+  if (context->parameter->pick_drop_pattern != PickDropPatternType::kSpmd) {
     return nullptr;
   }
   if (context->problem->pd_pattern == nullptr) {

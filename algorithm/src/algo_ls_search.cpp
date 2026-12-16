@@ -235,7 +235,7 @@ LsReport LsSearch::run(Solution* sol) const {
   LsReport report;
   report.initial_obj = this->impl_->context->problem->total_obj_val(*sol);
   report.improvement =
-      this->impl_->parameter.improvement == LsImprovement::First ? "first" : "best";
+      this->impl_->parameter.improvement == LsImprovement::kFirst ? "first" : "best";
   report.operator_stats.resize(operators.size());
   for (int u = 0; u < static_cast<int>(operators.size()); ++u) {
     report.operator_stats[u].code = operators[u]->code;
@@ -277,7 +277,7 @@ LsReport LsSearch::run(Solution* sol) const {
 
     // 起点算子按 pass 轮转：first 模式下避免总由同一算子先拿到改进
     const int start_operator = (report.passes - 1) % operator_count;
-    const bool first_improvement = this->impl_->parameter.improvement == LsImprovement::First;
+    const bool first_improvement = this->impl_->parameter.improvement == LsImprovement::kFirst;
     bool improved_this_pass = false;
     bool budget_exhausted = false;
 

@@ -29,10 +29,10 @@ namespace {
  */
 class LsParameterLuaField {
  public:
-  static constexpr const char* EPSILON = "epsilon";
-  static constexpr const char* IMPROVEMENT = "improvement";
-  static constexpr const char* MAX_EVALUATED = "max_evaluated";
-  static constexpr const char* KNN_NEIGHBOR_COUNT = "knn_neighbor_count";
+  static constexpr const char* kEpsilon = "epsilon";
+  static constexpr const char* kImprovement = "improvement";
+  static constexpr const char* kMaxEvaluated = "max_evaluated";
+  static constexpr const char* kKnnNeighborCount = "knn_neighbor_count";
 };
 
 /**
@@ -40,9 +40,9 @@ class LsParameterLuaField {
  */
 class LsOperatorLuaField {
  public:
-  static constexpr const char* OPERATORS = "operators";
-  static constexpr const char* CODE = "code";
-  static constexpr const char* PARAMS = "params";
+  static constexpr const char* kOperators = "operators";
+  static constexpr const char* kCode = "code";
+  static constexpr const char* kParams = "params";
 };
 
 /**
@@ -50,8 +50,8 @@ class LsOperatorLuaField {
  */
 class LsSegmentRelocateLuaField {
  public:
-  static constexpr const char* MIN_CHAIN_LEN = "min_chain_len";
-  static constexpr const char* MAX_CHAIN_LEN = "max_chain_len";
+  static constexpr const char* kMinChainLen = "min_chain_len";
+  static constexpr const char* kMaxChainLen = "max_chain_len";
 };
 
 /**
@@ -59,8 +59,8 @@ class LsSegmentRelocateLuaField {
  */
 class LsTwoOptLuaField {
  public:
-  static constexpr const char* MIN_SPAN_LEN = "min_span_len";
-  static constexpr const char* MAX_SPAN_LEN = "max_span_len";
+  static constexpr const char* kMinSpanLen = "min_span_len";
+  static constexpr const char* kMaxSpanLen = "max_span_len";
 };
 
 /**
@@ -68,8 +68,8 @@ class LsTwoOptLuaField {
  */
 class LsTwoOptStarLuaField {
  public:
-  static constexpr const char* MIN_TAIL_LEN = "min_tail_len";
-  static constexpr const char* MAX_TAIL_LEN = "max_tail_len";
+  static constexpr const char* kMinTailLen = "min_tail_len";
+  static constexpr const char* kMaxTailLen = "max_tail_len";
 };
 
 /**
@@ -143,10 +143,10 @@ class LsTwoOptStarLuaField {
  */
 [[nodiscard]] LsImprovement parse_improvement(const std::string& name) {
   if (name == "first") {
-    return LsImprovement::First;
+    return LsImprovement::kFirst;
   }
   if (name == "best") {
-    return LsImprovement::Best;
+    return LsImprovement::kBest;
   }
   throw std::invalid_argument("local_search: invalid improvement `improvement` = " + name);
 }
@@ -159,22 +159,22 @@ class LsTwoOptStarLuaField {
 [[nodiscard]] LsParameter parse_ls_parameter(const sol::table& cfg, const LsParameter& defaults) {
   const std::string owner = "local_search";
   LsParameter parameter = defaults;
-  if (const auto value = get_optional_double(cfg, LsParameterLuaField::EPSILON, owner)) {
+  if (const auto value = get_optional_double(cfg, LsParameterLuaField::kEpsilon, owner)) {
     parameter.epsilon = *value;
   }
-  if (const auto value = get_optional_string(cfg, LsParameterLuaField::IMPROVEMENT, owner)) {
+  if (const auto value = get_optional_string(cfg, LsParameterLuaField::kImprovement, owner)) {
     parameter.improvement = parse_improvement(*value);
   }
-  if (const auto value = get_optional_int(cfg, LsParameterLuaField::MAX_EVALUATED, owner)) {
+  if (const auto value = get_optional_int(cfg, LsParameterLuaField::kMaxEvaluated, owner)) {
     if (*value < 0 || *value > static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-      throw std::invalid_argument(field_path(owner, LsParameterLuaField::MAX_EVALUATED) +
+      throw std::invalid_argument(field_path(owner, LsParameterLuaField::kMaxEvaluated) +
                                   " must be within [0, INT_MAX]");
     }
     parameter.max_evaluated = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_int(cfg, LsParameterLuaField::KNN_NEIGHBOR_COUNT, owner)) {
+  if (const auto value = get_optional_int(cfg, LsParameterLuaField::kKnnNeighborCount, owner)) {
     if (*value < 0 || *value > static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-      throw std::invalid_argument(field_path(owner, LsParameterLuaField::KNN_NEIGHBOR_COUNT) +
+      throw std::invalid_argument(field_path(owner, LsParameterLuaField::kKnnNeighborCount) +
                                   " must be within [0, INT_MAX]");
     }
     parameter.knn_neighbor_count = static_cast<int>(*value);
@@ -186,12 +186,13 @@ class LsTwoOptStarLuaField {
  * @brief 取算子的 params 表, 字段缺失时返回空表, 存在但不是表时报错
  */
 [[nodiscard]] sol::table get_operator_params(const sol::table& item, const std::string& owner) {
-  const sol::object object = item[LsOperatorLuaField::PARAMS];
+  const sol::object object = item[LsOperatorLuaField::kParams];
   if (!object.valid() || object.get_type() == sol::type::lua_nil) {
     return sol::table(item.lua_state(), sol::create);
   }
   if (object.get_type() != sol::type::table) {
-    throw std::invalid_argument(field_path(owner, LsOperatorLuaField::PARAMS) + " must be a table");
+    throw std::invalid_argument(field_path(owner, LsOperatorLuaField::kParams) +
+                                " must be a table");
   }
   return object.as<sol::table>();
 }
@@ -202,12 +203,10 @@ class LsTwoOptStarLuaField {
 [[nodiscard]] LsSegmentRelocateParam parse_ls_segment_relocate_param(const sol::table& params,
                                                                      const std::string& owner) {
   LsSegmentRelocateParam operator_param;
-  if (const auto value =
-          get_optional_int(params, LsSegmentRelocateLuaField::MIN_CHAIN_LEN, owner)) {
+  if (const auto value = get_optional_int(params, LsSegmentRelocateLuaField::kMinChainLen, owner)) {
     operator_param.min_chain_len = static_cast<int>(*value);
   }
-  if (const auto value =
-          get_optional_int(params, LsSegmentRelocateLuaField::MAX_CHAIN_LEN, owner)) {
+  if (const auto value = get_optional_int(params, LsSegmentRelocateLuaField::kMaxChainLen, owner)) {
     operator_param.max_chain_len = static_cast<int>(*value);
   }
   return operator_param;
@@ -219,10 +218,10 @@ class LsTwoOptStarLuaField {
 [[nodiscard]] LsTwoOptParam parse_ls_two_opt_param(const sol::table& params,
                                                    const std::string& owner) {
   LsTwoOptParam operator_param;
-  if (const auto value = get_optional_int(params, LsTwoOptLuaField::MIN_SPAN_LEN, owner)) {
+  if (const auto value = get_optional_int(params, LsTwoOptLuaField::kMinSpanLen, owner)) {
     operator_param.min_span_len = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_int(params, LsTwoOptLuaField::MAX_SPAN_LEN, owner)) {
+  if (const auto value = get_optional_int(params, LsTwoOptLuaField::kMaxSpanLen, owner)) {
     operator_param.max_span_len = static_cast<int>(*value);
   }
   return operator_param;
@@ -234,10 +233,10 @@ class LsTwoOptStarLuaField {
 [[nodiscard]] LsTwoOptStarParam parse_ls_two_opt_star_param(const sol::table& params,
                                                             const std::string& owner) {
   LsTwoOptStarParam operator_param;
-  if (const auto value = get_optional_int(params, LsTwoOptStarLuaField::MIN_TAIL_LEN, owner)) {
+  if (const auto value = get_optional_int(params, LsTwoOptStarLuaField::kMinTailLen, owner)) {
     operator_param.min_tail_len = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_int(params, LsTwoOptStarLuaField::MAX_TAIL_LEN, owner)) {
+  if (const auto value = get_optional_int(params, LsTwoOptStarLuaField::kMaxTailLen, owner)) {
     operator_param.max_tail_len = static_cast<int>(*value);
   }
   return operator_param;
@@ -254,23 +253,23 @@ class LsTwoOptStarLuaField {
     throw std::invalid_argument("local_search: invalid operator `code` = " + code);
   }
   switch (*operator_code) {
-    case LsOperatorCode::LsIntraRouteRelocate: {
+    case LsOperatorCode::kLsIntraRouteRelocate: {
       LsSegmentRelocateParam operator_param = parse_ls_segment_relocate_param(params, owner);
-      operator_param.route_scope = LsRouteScope::Intra;
+      operator_param.route_scope = LsRouteScope::kIntra;
       return operator_param;
     }
-    case LsOperatorCode::LsInterRouteRelocate: {
+    case LsOperatorCode::kLsInterRouteRelocate: {
       LsSegmentRelocateParam operator_param = parse_ls_segment_relocate_param(params, owner);
-      operator_param.route_scope = LsRouteScope::Inter;
+      operator_param.route_scope = LsRouteScope::kInter;
       return operator_param;
     }
-    case LsOperatorCode::LsIntraRouteExchange:
-      return LsExchangeParam{.route_scope = LsRouteScope::Intra};
-    case LsOperatorCode::LsInterRouteExchange:
-      return LsExchangeParam{.route_scope = LsRouteScope::Inter};
-    case LsOperatorCode::LsTwoOpt:
+    case LsOperatorCode::kLsIntraRouteExchange:
+      return LsExchangeParam{.route_scope = LsRouteScope::kIntra};
+    case LsOperatorCode::kLsInterRouteExchange:
+      return LsExchangeParam{.route_scope = LsRouteScope::kInter};
+    case LsOperatorCode::kLsTwoOpt:
       return parse_ls_two_opt_param(params, owner);
-    case LsOperatorCode::LsTwoOptStar:
+    case LsOperatorCode::kLsTwoOptStar:
       return parse_ls_two_opt_star_param(params, owner);
   }
   throw std::invalid_argument("local_search: invalid operator `code` = " + code);
@@ -306,7 +305,7 @@ class LsTwoOptStarLuaField {
       throw std::invalid_argument(owner + " must be a table");
     }
     const sol::table item = value.as<sol::table>();
-    const sol::object code_object = item[LsOperatorLuaField::CODE];
+    const sol::object code_object = item[LsOperatorLuaField::kCode];
     if (code_object.get_type() != sol::type::string) {
       throw std::invalid_argument(owner + " missing `code`");
     }
@@ -333,12 +332,12 @@ LsStrategyConfig parse_local_search_strategy_config(const sol::object& cfg,
   }
   const sol::table table = cfg.as<sol::table>();
   config.parameter = parse_ls_parameter(table, defaults);
-  config.operators = parse_ls_operator_params(table[LsOperatorLuaField::OPERATORS]);
+  config.operators = parse_ls_operator_params(table[LsOperatorLuaField::kOperators]);
   if (logger != nullptr) {
     logger->info(
         "local_search config: improvement={}, max_evaluated={}, knn_neighbor_count={}, "
         "operator_count={}",
-        config.parameter.improvement == LsImprovement::First ? "first" : "best",
+        config.parameter.improvement == LsImprovement::kFirst ? "first" : "best",
         config.parameter.max_evaluated, config.parameter.knn_neighbor_count,
         config.operators.size());
   }

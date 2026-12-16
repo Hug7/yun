@@ -13,7 +13,7 @@
  */
 class HcVehicleCapacity : public HardConstraint {
  public:
-  HcVehicleCapacity() : HardConstraint(HardConstrCode::VehicleCapacity, 0, false, true) {};
+  HcVehicleCapacity() : HardConstraint(HardConstrCode::kVehicleCapacity, 0, false, true) {};
 
   /**
    * @brief calculate the score of the hard constraint

@@ -57,28 +57,28 @@ HardConstraintManager::HardConstraintManager(const Scenario* scenario, const Par
   this->add_constr(std::make_unique<HcTimeWindow>(collect_dist_matrices(scenario)));
 
   // 参数配置硬约束
-  if (parameter->load_unload_policy == LoadUnloadPolicyType::FILO) {
+  if (parameter->load_unload_policy == LoadUnloadPolicyType::kFilo) {
     this->add_constr(std::make_unique<HcLoadUnloadPolicyFILO>());
-  } else if (parameter->load_unload_policy == LoadUnloadPolicyType::FIFO) {
+  } else if (parameter->load_unload_policy == LoadUnloadPolicyType::kFifo) {
     this->add_constr(std::make_unique<HcLoadUnloadPolicyFIFO>());
   }
 
   // 可配置硬约束
   for (const auto& hard_constr_item : parameter->hard_constr_items) {
     switch (hard_constr_item.code) {
-      case HardConstrCode::MaxPickNodeCount:
+      case HardConstrCode::kMaxPickNodeCount:
         this->add_constr(HardConstrParser::max_pick_node_count(hard_constr_item));
         break;
-      case HardConstrCode::MaxDropNodeCount:
+      case HardConstrCode::kMaxDropNodeCount:
         this->add_constr(HardConstrParser::max_drop_node_count(hard_constr_item));
         break;
-      case HardConstrCode::LabelValueExclusive:
+      case HardConstrCode::kLabelValueExclusive:
         this->add_constr(HardConstrParser::label_value_exclusive(scenario, hard_constr_item));
         break;
-      case HardConstrCode::LabelValueCompatible:
+      case HardConstrCode::kLabelValueCompatible:
         this->add_constr(HardConstrParser::label_value_compatible(scenario, hard_constr_item));
         break;
-      case HardConstrCode::LabelValueMaxCount:
+      case HardConstrCode::kLabelValueMaxCount:
         this->add_constr(HardConstrParser::label_value_max_count(scenario, hard_constr_item));
         break;
       default:
@@ -172,13 +172,13 @@ namespace {
 
 LabelValueEntity label_value_entity(const std::string& entity, const YamlNode& params) {
   if (entity == "Order") {
-    return LabelValueEntity::Order;
+    return LabelValueEntity::kOrder;
   }
   if (entity == "Location") {
-    return LabelValueEntity::Location;
+    return LabelValueEntity::kLocation;
   }
   params.fail("entity", std::format("不支持的标签实体={}，仅支持 Order 或 Location", entity));
-  return LabelValueEntity::Order;
+  return LabelValueEntity::kOrder;
 }
 
 const Labelset* label_value_labelset(const Scenario* scenario, const LabelValueEntity entity,
@@ -186,32 +186,32 @@ const Labelset* label_value_labelset(const Scenario* scenario, const LabelValueE
   if (scenario->label_manager == nullptr) {
     params.fail("entity", "scenario 未初始化标签管理器");
   }
-  return entity == LabelValueEntity::Order ? scenario->label_manager->order_labelset.get()
-                                           : scenario->label_manager->location_labelset.get();
+  return entity == LabelValueEntity::kOrder ? scenario->label_manager->order_labelset.get()
+                                            : scenario->label_manager->location_labelset.get();
 }
 
 LabelValueSide label_value_side(const LabelValueEntity entity, const YamlNode& params) {
-  if (entity == LabelValueEntity::Order) {
+  if (entity == LabelValueEntity::kOrder) {
     if (params.contains_key("side")) {
       params.fail("side", "entity 为 Order 时不支持 side 参数，side 仅用于 Location");
     }
-    return LabelValueSide::Both;
+    return LabelValueSide::kBoth;
   }
   if (!params.contains_key("side")) {
-    return LabelValueSide::Both;
+    return LabelValueSide::kBoth;
   }
   const std::string side = params.parse_string("side");
   if (side == "Pick") {
-    return LabelValueSide::Pick;
+    return LabelValueSide::kPick;
   }
   if (side == "Drop") {
-    return LabelValueSide::Drop;
+    return LabelValueSide::kDrop;
   }
   if (side == "Both") {
-    return LabelValueSide::Both;
+    return LabelValueSide::kBoth;
   }
   params.fail("side", std::format("不支持的站点侧别={}，仅支持 Pick、Drop 或 Both", side));
-  return LabelValueSide::Both;
+  return LabelValueSide::kBoth;
 }
 
 std::vector<std::vector<std::string>> label_value_groups(const YamlNode& params) {

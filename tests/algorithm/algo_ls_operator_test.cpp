@@ -115,13 +115,13 @@ TEST(LsOperatorTest, DefaultSetFormatsParameters) {
 
 TEST(LsOperatorTest, RouteScopeSelectsOperatorCode) {
   const std::vector<std::unique_ptr<LsOperator>> inter_exchange =
-      create_ls_operators({LsExchangeParam{.route_scope = LsRouteScope::Inter}});
+      create_ls_operators({LsExchangeParam{.route_scope = LsRouteScope::kInter}});
   ASSERT_EQ(inter_exchange.size(), 1U);
   EXPECT_EQ(inter_exchange[0]->code, "LsInterRouteExchange");
 
   const std::vector<std::unique_ptr<LsOperator>> inter_relocate =
       create_ls_operators({LsSegmentRelocateParam{
-          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::Inter}});
+          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kInter}});
   ASSERT_EQ(inter_relocate.size(), 1U);
   EXPECT_EQ(inter_relocate[0]->code, "LsInterRouteRelocate");
   EXPECT_EQ(inter_relocate[0]->format_parameters(), "min_chain_len=2, max_chain_len=3");

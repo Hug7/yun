@@ -40,7 +40,7 @@ struct AlnsRuinRandomSegmentRemovalParam {
   /**
    * @brief 随机种子
    */
-  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int seed{RandomParameter::kDefaultRandomSeed};
   /**
    * @brief 目标移除订单数的最小比例
    */

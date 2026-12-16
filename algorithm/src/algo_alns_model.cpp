@@ -77,7 +77,7 @@ Solution::UPtr AlnsModel::solve() const {
       // 计算算子的分数
       operator_combinations[sub_iter]->cal_operator_score(status_code);
       // 更新-上一次更新最优的迭代次数
-      if (status_code == AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION) {
+      if (status_code == AlnsSaAcceptStatusCode::kDominateBestSolution) {
         pre_update_best_sol_iter = iter;
         stagnate_iter = iter;
       }

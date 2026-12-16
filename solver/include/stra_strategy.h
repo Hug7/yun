@@ -12,14 +12,14 @@
 #include "pdm_workspace.h"
 
 namespace StrategyKey {
-constexpr char LOG[] = "log";
-constexpr char SNAPSHOT[] = "snapshot";
-constexpr char LOAD_POOL[] = "load_pool";
-constexpr char CONSTRUCT_KNN[] = "construct_knn";
-constexpr char ALNS[] = "alns";
-constexpr char LOCAL_SEARCH[] = "local_search";
-constexpr char ROUTE_ELIMINATION[] = "route_elimination";
-constexpr char SPP[] = "spp";
+constexpr char kLog[] = "log";
+constexpr char kSnapshot[] = "snapshot";
+constexpr char kLoadPool[] = "load_pool";
+constexpr char kConstructKnn[] = "construct_knn";
+constexpr char kAlns[] = "alns";
+constexpr char kLocalSearch[] = "local_search";
+constexpr char kRouteElimination[] = "route_elimination";
+constexpr char kSpp[] = "spp";
 }  // namespace StrategyKey
 
 /**

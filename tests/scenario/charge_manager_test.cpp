@@ -193,7 +193,7 @@ void add_flat_rule(ChargeFixture& fixture, const int charge_code_ind,
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, std::numeric_limits<std::int64_t>::max(),
                                             static_cast<int>(fixture.charge.items.size()), 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, price, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, price, -1});
 }
 
 /**
@@ -205,7 +205,7 @@ void add_od_rule(ChargeFixture& fixture, const int charge_code_ind,
   ChargeRule rule;
   rule.charge_code_ind = charge_code_ind;
   rule.secondary_ind = fixture.charge.add_secondary(charge_code_ind, secondary_code);
-  rule.path_type = ChargePathType::OD_PAIR;
+  rule.path_type = ChargePathType::kOdPair;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value(from), fixture.zone_value(to)};
   rule.tier_begin = static_cast<int>(fixture.charge.tiers.size());
@@ -213,7 +213,7 @@ void add_od_rule(ChargeFixture& fixture, const int charge_code_ind,
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, std::numeric_limits<std::int64_t>::max(),
                                             static_cast<int>(fixture.charge.items.size()), 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, price, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, price, -1});
 }
 
 }  // namespace
@@ -223,16 +223,16 @@ TEST(ChargeManagerTest, OdPairWithDistanceTier) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::OD_PAIR;
+  rule.path_type = ChargePathType::kOdPair;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ")};
-  rule.condition_type = ChargeConditionType::DISTANCE;
+  rule.condition_type = ChargeConditionType::kDistance;
   rule.tier_begin = 0;
   rule.tier_len = 1;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, 100000, 0, 2});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::DISTANCE, 23500, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kDistance, 23500, -1});
   fixture.build();
 
   const Location* const stops[] = {fixture.locations.get_location("SH"),
@@ -265,18 +265,18 @@ TEST(ChargeManagerTest, OrderedRouteAndExtraStopFee) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::ORDERED_ROUTE;
+  rule.path_type = ChargePathType::kOrderedRoute;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ"), fixture.zone_value("WX")};
-  rule.condition_type = ChargeConditionType::PICK_NODE_COUNT;
+  rule.condition_type = ChargeConditionType::kPickNodeCount;
   rule.tier_begin = 0;
   rule.tier_len = 2;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, 2, 0, 1});
   fixture.charge.tiers.push_back(ChargeTier{2, 4, 1, 2});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::PICK_STOP, 500000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kPickStop, 500000, -1});
   fixture.build();
 
   const Location* const stops[] = {fixture.locations.get_location("SH"),
@@ -291,16 +291,16 @@ TEST(ChargeManagerTest, DimensionTierAndDimensionDistanceItem) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.condition_type = ChargeConditionType::DIMENSION;
+  rule.condition_type = ChargeConditionType::kDimension;
   rule.condition_dim_ind = 0;
   rule.tier_begin = 0;
   rule.tier_len = 2;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, 1000, 0, 1});
   fixture.charge.tiers.push_back(ChargeTier{1000, std::numeric_limits<std::int64_t>::max(), 1, 2});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 500000, -1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::DIMENSION, 5000, 0});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::DIMENSION_DISTANCE, 100, 0});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 500000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kDimension, 5000, 0});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kDimensionDistance, 100, 0});
   fixture.build();
 
   // 12.50kg：0.5 * 12.5 = 6.25 元；0.01 * 12.5 * 10km = 1.25 元；合计 7.5 元
@@ -315,14 +315,14 @@ TEST(ChargeManagerTest, PathMismatchIsZero) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::OD_PAIR;
+  rule.path_type = ChargePathType::kOdPair;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ")};
   rule.tier_begin = 0;
   rule.tier_len = 1;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, std::numeric_limits<std::int64_t>::max(), 0, 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
   fixture.build();
 
   const Location* const stops[] = {fixture.locations.get_location("SH"),
@@ -340,14 +340,14 @@ TEST(ChargeManagerTest, ConsecutiveDuplicateStopsAreCollapsed) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::ORDERED_ROUTE;
+  rule.path_type = ChargePathType::kOrderedRoute;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ"), fixture.zone_value("WX")};
   rule.tier_begin = 0;
   rule.tier_len = 1;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, std::numeric_limits<std::int64_t>::max(), 0, 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
   fixture.build();
 
   // SH, SH, SZ, SZ, WX 合并为 SH, SZ, WX
@@ -363,14 +363,14 @@ TEST(ChargeManagerTest, OdPairUsesOrderLocationsNotRouteEndpoints) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::OD_PAIR;
+  rule.path_type = ChargePathType::kOdPair;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ")};
   rule.tier_begin = 0;
   rule.tier_len = 1;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, std::numeric_limits<std::int64_t>::max(), 0, 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
   fixture.build();
 
   // 线路首末都是 WX，但订单是 SH -> SZ，OD_PAIR 仍应命中
@@ -389,14 +389,14 @@ TEST(ChargeManagerTest, OdPairRequiresEveryOdToBeQuoted) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::OD_PAIR;
+  rule.path_type = ChargePathType::kOdPair;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ")};
   rule.tier_begin = 0;
   rule.tier_len = 1;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(ChargeTier{0, std::numeric_limits<std::int64_t>::max(), 0, 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
   fixture.build();
 
   const Location* const stops[] = {fixture.locations.get_location("SH"),
@@ -482,16 +482,16 @@ TEST(ChargeManagerTest, OdTierGapMakesSecondaryIncomplete) {
   ChargeRule rule;
   rule.charge_code_ind = 0;
   rule.secondary_ind = fixture.charge.add_secondary(0, "BASE");
-  rule.path_type = ChargePathType::OD_PAIR;
+  rule.path_type = ChargePathType::kOdPair;
   rule.path_label_ind4labelset = 0;
   rule.path_values = {fixture.zone_value("SH"), fixture.zone_value("SZ")};
-  rule.condition_type = ChargeConditionType::DISTANCE;
+  rule.condition_type = ChargeConditionType::kDistance;
   rule.tier_begin = static_cast<int>(fixture.charge.tiers.size());
   rule.tier_len = 1;
   fixture.charge.rules.push_back(rule);
   fixture.charge.tiers.push_back(
       ChargeTier{0, 10000, static_cast<int>(fixture.charge.items.size()), 1});
-  fixture.charge.items.push_back(ChargeItem{ChargeItemType::FLAT, 1000000, -1});
+  fixture.charge.items.push_back(ChargeItem{ChargeItemType::kFlat, 1000000, -1});
 
   // SH-HZ 正常报价
   add_od_rule(fixture, 0, "BASE", "SH", "HZ", 1500000);

@@ -121,10 +121,10 @@ CostConstrScore CcCharge::eval(Load* load) {
   const ChargeResult result = this->charge_manager->evaluate(view);
   if (!result.matched) {
     return CostConstrScore(this->code, false, 1, 0.0, this->seq_type, this->vehicle_type,
-                           InfeasibleReasonCollection::NO_CHARGE_RATE);
+                           InfeasibleReasonCollection::kNoChargeRate);
   }
 
   const double value =
-      static_cast<double>(result.amount) / static_cast<double>(ChargeParameter::MONEY_SCALE);
+      static_cast<double>(result.amount) / static_cast<double>(ChargeParameter::kMoneyScale);
   return CostConstrScore(this->code, 1, value, this->seq_type, this->vehicle_type);
 }

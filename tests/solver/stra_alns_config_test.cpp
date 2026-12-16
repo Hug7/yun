@@ -283,7 +283,7 @@ TEST_F(StraAlnsConfigTest, EmptyLocalSearchTableEnablesWithDefaults) {
 
   ASSERT_TRUE(config.local_search.has_value());
   EXPECT_DOUBLE_EQ(config.local_search->parameter.epsilon, LsParameter{}.epsilon);
-  EXPECT_EQ(config.local_search->parameter.improvement, LsImprovement::Best);
+  EXPECT_EQ(config.local_search->parameter.improvement, LsImprovement::kBest);
   EXPECT_EQ(config.local_search->parameter.max_evaluated, 0);
   EXPECT_TRUE(config.local_search->operators.empty());
 }
@@ -304,7 +304,7 @@ TEST_F(StraAlnsConfigTest, LocalSearchSubtableIsPassedThrough) {
 
   ASSERT_TRUE(config.local_search.has_value());
   EXPECT_DOUBLE_EQ(config.local_search->parameter.epsilon, 1e-6);
-  EXPECT_EQ(config.local_search->parameter.improvement, LsImprovement::First);
+  EXPECT_EQ(config.local_search->parameter.improvement, LsImprovement::kFirst);
   ASSERT_EQ(config.local_search->operators.size(), 1U);
   ASSERT_TRUE(std::holds_alternative<LsTwoOptParam>(config.local_search->operators[0]));
   EXPECT_EQ(std::get<LsTwoOptParam>(config.local_search->operators[0]).min_span_len, 3);

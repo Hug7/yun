@@ -11,8 +11,8 @@
  *          只提交其中目标值最优的一个。
  */
 enum class LsImprovement {
-  First,
-  Best,
+  kFirst,
+  kBest,
 };
 
 /**
@@ -28,7 +28,7 @@ struct LsParameter {
   /**
    * @brief 改进策略
    */
-  LsImprovement improvement{LsImprovement::Best};
+  LsImprovement improvement{LsImprovement::kBest};
   /**
    * @brief 评估次数上限，0 表示不限
    * @details 达到上限时不再评估新候选，本 pass 已找到的最优 move 照常提交，然后结束搜索

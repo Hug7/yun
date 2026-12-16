@@ -12,7 +12,8 @@
  */
 class HcLoadUnloadPolicyFILO : public HardConstraint {
  public:
-  HcLoadUnloadPolicyFILO() : HardConstraint(HardConstrCode::LoadUnloadPolicyFILO, 0, true, false) {}
+  HcLoadUnloadPolicyFILO()
+      : HardConstraint(HardConstrCode::kLoadUnloadPolicyFILO, 0, true, false) {}
 
   HardConstrScore eval(Load* load) override;
 };
@@ -22,7 +23,8 @@ class HcLoadUnloadPolicyFILO : public HardConstraint {
  */
 class HcLoadUnloadPolicyFIFO : public HardConstraint {
  public:
-  HcLoadUnloadPolicyFIFO() : HardConstraint(HardConstrCode::LoadUnloadPolicyFIFO, 0, true, false) {}
+  HcLoadUnloadPolicyFIFO()
+      : HardConstraint(HardConstrCode::kLoadUnloadPolicyFIFO, 0, true, false) {}
 
   HardConstrScore eval(Load* load) override;
 };

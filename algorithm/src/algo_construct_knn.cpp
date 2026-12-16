@@ -126,7 +126,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
       bool cur_load_can_insert = false;
       for (const int& unassigned_order_ind : unassigned_order_indices) {
         const auto& cur_order = sol->unassigned_orders[unassigned_order_ind];
-        if (cur_load->last_node->prev->activity_type == ActivityType::DROP) {
+        if (cur_load->last_node->prev->activity_type == ActivityType::kDrop) {
           auto cur_load_last_delivery_order = cur_load->last_node->prev->last->order;
           if (knn_graph[cur_order->ind].contains(cur_load_last_delivery_order->ind)) {
             const int cur_rank = knn_graph[cur_order->ind][cur_load_last_delivery_order->ind];

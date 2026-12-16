@@ -16,7 +16,7 @@ struct AlnsRuinRandomRemovalLoadParam {
   /**
    * @brief 随机种子
    */
-  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int seed{RandomParameter::kDefaultRandomSeed};
   /**
    * @brief 选择load数的最小比例
    */

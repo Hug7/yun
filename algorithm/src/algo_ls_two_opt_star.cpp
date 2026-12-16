@@ -24,7 +24,7 @@ namespace {
 
 // ====== implement of LsTwoOptStarOperator ======
 LsTwoOptStarOperator::LsTwoOptStarOperator(const LsTwoOptStarParam& _parameter)
-    : LsOperator(LsOperatorCode::LsTwoOptStar), parameter(_parameter) {
+    : LsOperator(LsOperatorCode::kLsTwoOptStar), parameter(_parameter) {
   if (this->parameter.min_tail_len < 1) {
     throw std::invalid_argument(this->code + ": `min_tail_len` must be >= 1, got " +
                                 std::to_string(this->parameter.min_tail_len));

@@ -248,9 +248,9 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   this->parameter_owner_ = std::make_unique<Parameter>(logger);
   this->parameter_ = this->parameter_owner_.get();
   this->parameter_->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-  this->parameter_->pick_drop_pattern = PickDropPatternType::SPMD;
-  this->parameter_->load_unload_policy = LoadUnloadPolicyType::FILO;
-  this->parameter_->soft_constr_items.emplace_back(SoftConstrCode::Distance,
+  this->parameter_->pick_drop_pattern = PickDropPatternType::kSpmd;
+  this->parameter_->load_unload_policy = LoadUnloadPolicyType::kFilo;
+  this->parameter_->soft_constr_items.emplace_back(SoftConstrCode::kDistance,
                                                    YamlNode(YAML::Load("dist_factor: 1.0")));
 
   this->problem_owner_ = std::make_unique<Problem>(this->scenario_, this->parameter_);

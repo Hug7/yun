@@ -13,7 +13,7 @@ namespace {
  */
 class ConstructKnnLuaField {
  public:
-  static constexpr const char* NEIGHBOR_COUNT = "neighbor_count";
+  static constexpr const char* kNeighborCount = "neighbor_count";
 };
 }  // namespace
 
@@ -29,8 +29,8 @@ KnnParameter parse_construct_knn_parameter(const sol::object& parameter) {
 
   KnnParameter knn_parameter;
   const sol::table cfg = parameter.as<sol::table>();
-  if (cfg[ConstructKnnLuaField::NEIGHBOR_COUNT].valid()) {
-    knn_parameter.neighbor_count = static_cast<int>(cfg[ConstructKnnLuaField::NEIGHBOR_COUNT]);
+  if (cfg[ConstructKnnLuaField::kNeighborCount].valid()) {
+    knn_parameter.neighbor_count = static_cast<int>(cfg[ConstructKnnLuaField::kNeighborCount]);
   }
   return knn_parameter;
 }

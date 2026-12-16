@@ -18,8 +18,8 @@ namespace {
  * @brief 由作用范围推导算子编码
  */
 [[nodiscard]] LsOperatorCode to_operator_code(const LsRouteScope route_scope) {
-  return route_scope == LsRouteScope::Intra ? LsOperatorCode::LsIntraRouteRelocate
-                                            : LsOperatorCode::LsInterRouteRelocate;
+  return route_scope == LsRouteScope::kIntra ? LsOperatorCode::kLsIntraRouteRelocate
+                                             : LsOperatorCode::kLsInterRouteRelocate;
 }
 }  // namespace
 
@@ -45,7 +45,7 @@ void LsSegmentRelocateOperator::enumerate(const LsOperatorContext& context,
   if (neighborhood == nullptr) {
     return;
   }
-  const bool intra_route = this->parameter.route_scope == LsRouteScope::Intra;
+  const bool intra_route = this->parameter.route_scope == LsRouteScope::kIntra;
   const int load_count = static_cast<int>(sol->loads.size());
   for (int from_load = 0; from_load < load_count; ++from_load) {
     const int unit_count = neighborhood->movable_unit_count(*sol, from_load);

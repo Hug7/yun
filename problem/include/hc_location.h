@@ -22,7 +22,7 @@ class HcMaxPickNodeCount : public HardConstraint {
   const int max_pick_node_count;
 
   explicit HcMaxPickNodeCount(const int max_pick_node_count)
-      : HardConstraint(HardConstrCode::MaxPickNodeCount, 0, false, false),
+      : HardConstraint(HardConstrCode::kMaxPickNodeCount, 0, false, false),
         max_pick_node_count(max_pick_node_count) {};
 
   HardConstrScore eval(Load* load) override;
@@ -41,7 +41,7 @@ class HcMaxDropNodeCount : public HardConstraint {
   const int max_drop_node_count;
 
   explicit HcMaxDropNodeCount(const int max_drop_node_count)
-      : HardConstraint(HardConstrCode::MaxDropNodeCount, 0, false, false),
+      : HardConstraint(HardConstrCode::kMaxDropNodeCount, 0, false, false),
         max_drop_node_count(max_drop_node_count) {};
 
   HardConstrScore eval(Load* load) override;
@@ -54,7 +54,7 @@ class HcMaxDropNodeCount : public HardConstraint {
  */
 class HcAvailableVehicle : public HardConstraint {
  public:
-  HcAvailableVehicle() : HardConstraint(HardConstrCode::AvailableVehicle, 0, false, true) {};
+  HcAvailableVehicle() : HardConstraint(HardConstrCode::kAvailableVehicle, 0, false, true) {};
 
   HardConstrScore eval(Load* load) override;
 
@@ -67,7 +67,7 @@ class HcAvailableVehicle : public HardConstraint {
 class HcTimeWindow : public HardConstraint {
  public:
   explicit HcTimeWindow(const std::vector<const DistMatrix*>& dist_matrices)
-      : HardConstraint(HardConstrCode::TimeWindow, 0, true, true),
+      : HardConstraint(HardConstrCode::kTimeWindow, 0, true, true),
         dist_matrices(dist_matrices),
         matrix_len(dist_matrices.empty() ? 0 : dist_matrices.front()->matrix_len) {};
 

@@ -20,7 +20,7 @@ class CcCharge : public CostConstraint {
   const ChargeManager* charge_manager;
 
   explicit CcCharge(const ChargeManager* charge_manager)
-      : CostConstraint(CostConstrCode::Charge, 0, true, true), charge_manager(charge_manager) {}
+      : CostConstraint(CostConstrCode::kCharge, 0, true, true), charge_manager(charge_manager) {}
 
   /**
    * @brief 计算车次运费

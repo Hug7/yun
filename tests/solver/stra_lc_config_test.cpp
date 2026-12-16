@@ -48,7 +48,7 @@ TEST_F(StraLcConfigTest, NilConfigUsesStandaloneDefaults) {
   const LsStrategyConfig config = this->parse(nil_cfg);
 
   EXPECT_DOUBLE_EQ(config.parameter.epsilon, LsParameter{}.epsilon);
-  EXPECT_EQ(config.parameter.improvement, LsImprovement::Best);
+  EXPECT_EQ(config.parameter.improvement, LsImprovement::kBest);
   EXPECT_TRUE(config.operators.empty());
 }
 
@@ -58,7 +58,7 @@ TEST_F(StraLcConfigTest, EmptyTableUsesStandaloneDefaults) {
   const LsStrategyConfig config = this->parse(cfg);
 
   EXPECT_DOUBLE_EQ(config.parameter.epsilon, LsParameter{}.epsilon);
-  EXPECT_EQ(config.parameter.improvement, LsImprovement::Best);
+  EXPECT_EQ(config.parameter.improvement, LsImprovement::kBest);
   EXPECT_EQ(config.parameter.max_evaluated, 0);
   EXPECT_EQ(config.parameter.knn_neighbor_count, 10);
   EXPECT_TRUE(config.operators.empty());
@@ -104,8 +104,8 @@ TEST_F(StraLcConfigTest, ImprovementNamesRoundTrip) {
     best_cfg = { improvement = "best" }
   )");
 
-  EXPECT_EQ(this->parse(this->lua["first_cfg"]).parameter.improvement, LsImprovement::First);
-  EXPECT_EQ(this->parse(this->lua["best_cfg"]).parameter.improvement, LsImprovement::Best);
+  EXPECT_EQ(this->parse(this->lua["first_cfg"]).parameter.improvement, LsImprovement::kFirst);
+  EXPECT_EQ(this->parse(this->lua["best_cfg"]).parameter.improvement, LsImprovement::kBest);
 }
 
 TEST_F(StraLcConfigTest, ExplicitConfigRoundTripsKeepsImprovement) {
@@ -116,7 +116,7 @@ TEST_F(StraLcConfigTest, ExplicitConfigRoundTripsKeepsImprovement) {
   const LsStrategyConfig config = this->parse(this->lua["cfg"]);
 
   EXPECT_DOUBLE_EQ(config.parameter.epsilon, 1e-6);
-  EXPECT_EQ(config.parameter.improvement, LsImprovement::First);
+  EXPECT_EQ(config.parameter.improvement, LsImprovement::kFirst);
 }
 
 TEST_F(StraLcConfigTest, UnknownImprovementThrows) {
@@ -173,19 +173,19 @@ TEST_F(StraLcConfigTest, ExplicitConfigRoundTrips) {
   const auto& relocate = std::get<LsSegmentRelocateParam>(config.operators[0]);
   EXPECT_EQ(relocate.min_chain_len, 1);
   EXPECT_EQ(relocate.max_chain_len, 1);
-  EXPECT_EQ(relocate.route_scope, LsRouteScope::Intra);
+  EXPECT_EQ(relocate.route_scope, LsRouteScope::kIntra);
 
   ASSERT_TRUE(std::holds_alternative<LsSegmentRelocateParam>(config.operators[1]));
   const auto& or_opt = std::get<LsSegmentRelocateParam>(config.operators[1]);
   EXPECT_EQ(or_opt.min_chain_len, 2);
   EXPECT_EQ(or_opt.max_chain_len, 3);
-  EXPECT_EQ(or_opt.route_scope, LsRouteScope::Inter);
+  EXPECT_EQ(or_opt.route_scope, LsRouteScope::kInter);
 
   ASSERT_TRUE(std::holds_alternative<LsExchangeParam>(config.operators[2]));
-  EXPECT_EQ(std::get<LsExchangeParam>(config.operators[2]).route_scope, LsRouteScope::Intra);
+  EXPECT_EQ(std::get<LsExchangeParam>(config.operators[2]).route_scope, LsRouteScope::kIntra);
 
   ASSERT_TRUE(std::holds_alternative<LsExchangeParam>(config.operators[3]));
-  EXPECT_EQ(std::get<LsExchangeParam>(config.operators[3]).route_scope, LsRouteScope::Inter);
+  EXPECT_EQ(std::get<LsExchangeParam>(config.operators[3]).route_scope, LsRouteScope::kInter);
 
   ASSERT_TRUE(std::holds_alternative<LsTwoOptParam>(config.operators[4]));
   const auto& two_opt = std::get<LsTwoOptParam>(config.operators[4]);

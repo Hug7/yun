@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -24,11 +25,28 @@ class OrderRelationshipGraph;
  * @brief alns ruin算子编码
  */
 enum class AlnsRuinOperatorCode {
-  RuinRandomRemovalLoad,
-  RuinRandomRemovalOrder,
-  RuinWorstRemovalOrder,
-  RuinRandomSegmentRemoval,
+  kRuinRandomRemovalLoad,
+  kRuinRandomRemovalOrder,
+  kRuinWorstRemovalOrder,
+  kRuinRandomSegmentRemoval,
 };
+
+namespace magic_enum::customize {
+template <>
+constexpr customize_t enum_name<AlnsRuinOperatorCode>(AlnsRuinOperatorCode value) noexcept {
+  switch (value) {
+    case AlnsRuinOperatorCode::kRuinRandomRemovalLoad:
+      return "RuinRandomRemovalLoad";
+    case AlnsRuinOperatorCode::kRuinRandomRemovalOrder:
+      return "RuinRandomRemovalOrder";
+    case AlnsRuinOperatorCode::kRuinWorstRemovalOrder:
+      return "RuinWorstRemovalOrder";
+    case AlnsRuinOperatorCode::kRuinRandomSegmentRemoval:
+      return "RuinRandomSegmentRemoval";
+  }
+  return invalid_tag;
+}
+}  // namespace magic_enum::customize
 
 class AlnsRuinLoadActivity {
  public:
@@ -65,7 +83,7 @@ class AlnsRuinOperator {
   explicit AlnsRuinOperator(AlnsRuinOperatorCode operator_code, const SolverContext* _context,
                             const AlnsRuinShawRemovalParam& _shaw,
                             const OrderRelationshipGraph* _order_relationship_graph = nullptr,
-                            int random_seed = RandomParameter::DEFAULT_RANDOM_SEED);
+                            int random_seed = RandomParameter::kDefaultRandomSeed);
 
   virtual ~AlnsRuinOperator() = default;
 

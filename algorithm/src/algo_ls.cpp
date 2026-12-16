@@ -40,15 +40,15 @@ std::string LsReport::format() const {
 std::vector<LsOperatorParam> default_ls_operator_params() {
   return {
       LsSegmentRelocateParam{
-          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::Intra},
+          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::kIntra},
       LsSegmentRelocateParam{
-          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::Intra},
-      LsExchangeParam{.route_scope = LsRouteScope::Intra},
+          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kIntra},
+      LsExchangeParam{.route_scope = LsRouteScope::kIntra},
       LsSegmentRelocateParam{
-          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::Inter},
+          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::kInter},
       LsSegmentRelocateParam{
-          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::Inter},
-      LsExchangeParam{.route_scope = LsRouteScope::Inter},
+          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kInter},
+      LsExchangeParam{.route_scope = LsRouteScope::kInter},
       LsTwoOptStarParam{},
   };
 }

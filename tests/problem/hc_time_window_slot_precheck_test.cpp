@@ -72,7 +72,7 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   }
 
   // 距离矩阵的边长需覆盖链上全部站点索引
-  static constexpr int DIST_MATRIX_LEN = 64;
+  static constexpr int kDistMatrixLen = 64;
 
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, DistMatrix* dist_matrix) {
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
@@ -91,9 +91,9 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
 
   // 全部站点对之间取同一耗时, 便于构造"行驶时间吃掉窗口"的用例
   DistMatrix* MakeDistMatrix(std::int64_t travel_time) {
-    auto dist_matrix = std::make_unique<DistMatrix>(0, DIST_MATRIX_LEN);
-    for (int orig_ind = 0; orig_ind < DIST_MATRIX_LEN; ++orig_ind) {
-      for (int dest_ind = 0; dest_ind < DIST_MATRIX_LEN; ++dest_ind) {
+    auto dist_matrix = std::make_unique<DistMatrix>(0, kDistMatrixLen);
+    for (int orig_ind = 0; orig_ind < kDistMatrixLen; ++orig_ind) {
+      for (int dest_ind = 0; dest_ind < kDistMatrixLen; ++dest_ind) {
         dist_matrix->set_dist_time(orig_ind, dest_ind, 0, travel_time);
       }
     }

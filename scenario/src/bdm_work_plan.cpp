@@ -17,10 +17,10 @@
 // ====== implement of Calendar ======
 Calendar::Calendar(CalendarTimeRangeType time_range_type) {
   this->time_range_type = time_range_type;
-  if (this->time_range_type == CalendarTimeRangeType::WEEKLY) {
+  if (this->time_range_type == CalendarTimeRangeType::kWeekly) {
     this->day_time_ranges =
         std::vector<std::vector<std::pair<int, int>>>(7, std::vector<std::pair<int, int>>());
-  } else if (this->time_range_type == CalendarTimeRangeType::DAILY) {
+  } else if (this->time_range_type == CalendarTimeRangeType::kDaily) {
     this->day_time_ranges =
         std::vector<std::vector<std::pair<int, int>>>(1, std::vector<std::pair<int, int>>());
   } else {
@@ -38,7 +38,7 @@ void Calendar::set_one_day_time_ranges(const int day_ind,
     this->day_time_ranges[day_ind] = time_ranges;
   } else {
     std::vector<std::pair<int, int>> default_time_ranges;
-    default_time_ranges.emplace_back(WorkPlanParameter::DEFAULT_CALENDAR_TIME_RANGE);
+    default_time_ranges.emplace_back(WorkPlanParameter::kDefaultCalendarTimeRange);
     this->day_time_ranges[day_ind] = default_time_ranges;
   }
 }
@@ -46,7 +46,7 @@ void Calendar::set_one_day_time_ranges(const int day_ind,
 void Calendar::post_process() {
   for (auto& time_ranges : this->day_time_ranges) {
     if (time_ranges.empty()) {
-      time_ranges.emplace_back(WorkPlanParameter::DEFAULT_CALENDAR_TIME_RANGE);
+      time_ranges.emplace_back(WorkPlanParameter::kDefaultCalendarTimeRange);
     }
   }
 }
@@ -55,7 +55,7 @@ std::vector<TimeWindow> Calendar::intersection(const TimeWindow& tw) const {
   std::vector<TimeWindow> res_time_windows;
   auto early_dt = chrono_util::from_unix_date(tw.early);
   const auto late_dt = chrono_util::from_unix_date(tw.late);
-  if (this->time_range_type == CalendarTimeRangeType::WEEKLY) {
+  if (this->time_range_type == CalendarTimeRangeType::kWeekly) {
     while (early_dt <= late_dt) {
       const int day_of_week = chrono_util::day_of_week(early_dt);
       for (const auto& time_range : this->day_time_ranges[day_of_week]) {
@@ -71,7 +71,7 @@ std::vector<TimeWindow> Calendar::intersection(const TimeWindow& tw) const {
       }
       early_dt = chrono_util::add_days(early_dt, 1);
     }
-  } else if (this->time_range_type == CalendarTimeRangeType::DAILY) {
+  } else if (this->time_range_type == CalendarTimeRangeType::kDaily) {
     while (early_dt <= late_dt) {
       for (const auto& time_range : this->day_time_ranges[0]) {
         std::int64_t cur_early = chrono_util::to_unix(early_dt) + time_range.first;
@@ -92,19 +92,19 @@ std::vector<TimeWindow> Calendar::intersection(const TimeWindow& tw) const {
 
 // ====== implement of WorkEffect ======
 WorkEffect::WorkEffect(const DimensionManager* dim_manager) : dims_len(dim_manager->len) {
-  constexpr int activity_type_count = static_cast<int>(ActivityType::NONE);
+  constexpr int activity_type_count = static_cast<int>(ActivityType::kNone);
 
   this->effect_map = std::vector<std::vector<double>>(
       activity_type_count,
-      std::vector<double>(dim_manager->len, WorkPlanParameter::DEFAULT_WORK_EFFECT_QUANTITY));
+      std::vector<double>(dim_manager->len, WorkPlanParameter::kDefaultWorkEffectQuantity));
 }
 
 void WorkEffect::add(const Dimension* dim, ActivityType activity_type, double quantity) {
-  if (activity_type != ActivityType::PICK && activity_type != ActivityType::DROP) {
+  if (activity_type != ActivityType::kPick && activity_type != ActivityType::kDrop) {
     throw std::invalid_argument("WorkEffect only supports ActivityType PICK and DROP");
   }
   if (quantity > 0) {
-    const double factor = std::pow(10.0, WorkPlanParameter::WORK_EFFECT_QUANTITY_PRECISION);
+    const double factor = std::pow(10.0, WorkPlanParameter::kWorkEffectQuantityPrecision);
     const double dim_precision = std::pow(10.0, dim->precision);
     this->effect_map[static_cast<int>(activity_type)][dim->ind] =
         (std::round(quantity * factor) / factor) * dim_precision;
@@ -141,11 +141,11 @@ void WorkPlan::set_fixed_pick_time(const int _fixed_pick_time) {
 
 void WorkPlan::set_calendar(std::unique_ptr<Calendar> calendar, CalendarType calendar_type) {
   std::unique_ptr<Calendar>* target = nullptr;
-  if (calendar_type == CalendarType::PICK) {
+  if (calendar_type == CalendarType::kPick) {
     target = &this->pick_calendar;
-  } else if (calendar_type == CalendarType::DROP) {
+  } else if (calendar_type == CalendarType::kDrop) {
     target = &this->drop_calendar;
-  } else if (calendar_type == CalendarType::RESTRICT) {
+  } else if (calendar_type == CalendarType::kRestrict) {
     target = &this->restrict_calendar;
   } else {
     throw std::runtime_error("exist unsupported calendar type");

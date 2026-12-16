@@ -15,8 +15,8 @@ namespace {
  * @brief 由作用范围推导算子编码
  */
 [[nodiscard]] LsOperatorCode to_operator_code(const LsRouteScope route_scope) {
-  return route_scope == LsRouteScope::Intra ? LsOperatorCode::LsIntraRouteExchange
-                                            : LsOperatorCode::LsInterRouteExchange;
+  return route_scope == LsRouteScope::kIntra ? LsOperatorCode::kLsIntraRouteExchange
+                                             : LsOperatorCode::kLsInterRouteExchange;
 }
 }  // namespace
 
@@ -31,7 +31,7 @@ void LsExchangeOperator::enumerate(const LsOperatorContext& context,
   if (sol == nullptr || neighborhood == nullptr) {
     return;
   }
-  const bool intra_route = this->parameter.route_scope == LsRouteScope::Intra;
+  const bool intra_route = this->parameter.route_scope == LsRouteScope::kIntra;
   const int load_count = static_cast<int>(sol->loads.size());
   for (int first_load = 0; first_load < load_count; ++first_load) {
     const int first_unit_count = neighborhood->movable_unit_count(*sol, first_load);

@@ -93,7 +93,7 @@ class AlnsParameter {
   /**
    * @brief 默认的随机种子
    */
-  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int seed{RandomParameter::kDefaultRandomSeed};
 
   AlnsParameter() = default;
 

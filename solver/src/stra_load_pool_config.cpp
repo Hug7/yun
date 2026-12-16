@@ -16,14 +16,14 @@ namespace {
 
 class LoadPoolLuaField {
  public:
-  static constexpr const char* MAX_SIZE = "max_size";
-  static constexpr const char* PRUNE_THRESHOLD_RATIO = "prune_threshold_ratio";
-  static constexpr const char* PRUNE_CHECK_PERIOD = "prune_check_period";
-  static constexpr const char* PRUNE_FRACTION = "prune_fraction";
-  static constexpr const char* JACCARD_THRESHOLD = "jaccard_threshold";
-  static constexpr const char* VALUE_USED_BONUS = "value_used_bonus";
-  static constexpr const char* VALUE_RECENT_BONUS = "value_recent_bonus";
-  static constexpr const char* VALUE_RECENT_WINDOW = "value_recent_window";
+  static constexpr const char* kMaxSize = "max_size";
+  static constexpr const char* kPruneThresholdRatio = "prune_threshold_ratio";
+  static constexpr const char* kPruneCheckPeriod = "prune_check_period";
+  static constexpr const char* kPruneFraction = "prune_fraction";
+  static constexpr const char* kJaccardThreshold = "jaccard_threshold";
+  static constexpr const char* kValueUsedBonus = "value_used_bonus";
+  static constexpr const char* kValueRecentBonus = "value_recent_bonus";
+  static constexpr const char* kValueRecentWindow = "value_recent_window";
 };
 
 [[nodiscard]] std::string field_path(const std::string& owner, const char* field) {
@@ -75,11 +75,11 @@ void reject_unknown_fields(const sol::table& cfg, const std::string& owner) {
       throw std::invalid_argument(owner + ": unknown parameter (non-string key)");
     }
     const std::string name = key.as<std::string>();
-    if (name != LoadPoolLuaField::MAX_SIZE && name != LoadPoolLuaField::PRUNE_THRESHOLD_RATIO &&
-        name != LoadPoolLuaField::PRUNE_CHECK_PERIOD && name != LoadPoolLuaField::PRUNE_FRACTION &&
-        name != LoadPoolLuaField::JACCARD_THRESHOLD && name != LoadPoolLuaField::VALUE_USED_BONUS &&
-        name != LoadPoolLuaField::VALUE_RECENT_BONUS &&
-        name != LoadPoolLuaField::VALUE_RECENT_WINDOW) {
+    if (name != LoadPoolLuaField::kMaxSize && name != LoadPoolLuaField::kPruneThresholdRatio &&
+        name != LoadPoolLuaField::kPruneCheckPeriod && name != LoadPoolLuaField::kPruneFraction &&
+        name != LoadPoolLuaField::kJaccardThreshold && name != LoadPoolLuaField::kValueUsedBonus &&
+        name != LoadPoolLuaField::kValueRecentBonus &&
+        name != LoadPoolLuaField::kValueRecentWindow) {
       throw std::invalid_argument(owner + ": unknown parameter `" + name + "`");
     }
   }
@@ -103,58 +103,58 @@ LoadPoolParam parse_load_pool_strategy_config(const sol::object& cfg,
   const sol::table table = cfg.as<sol::table>();
   reject_unknown_fields(table, owner);
 
-  if (const auto value = get_optional_int(table, LoadPoolLuaField::MAX_SIZE, owner)) {
+  if (const auto value = get_optional_int(table, LoadPoolLuaField::kMaxSize, owner)) {
     if (*value < 1) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::MAX_SIZE) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kMaxSize) +
                                   " must be positive");
     }
     param.max_size = static_cast<std::size_t>(*value);
   }
-  if (const auto value = get_optional_int(table, LoadPoolLuaField::PRUNE_THRESHOLD_RATIO, owner)) {
+  if (const auto value = get_optional_int(table, LoadPoolLuaField::kPruneThresholdRatio, owner)) {
     if (*value < 0 || *value > 100) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::PRUNE_THRESHOLD_RATIO) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kPruneThresholdRatio) +
                                   " must be within [0, 100]");
     }
     param.prune_threshold_ratio = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_int(table, LoadPoolLuaField::PRUNE_CHECK_PERIOD, owner)) {
+  if (const auto value = get_optional_int(table, LoadPoolLuaField::kPruneCheckPeriod, owner)) {
     if (*value < 0) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::PRUNE_CHECK_PERIOD) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kPruneCheckPeriod) +
                                   " must be non-negative");
     }
     param.prune_check_period = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_double(table, LoadPoolLuaField::PRUNE_FRACTION, owner)) {
+  if (const auto value = get_optional_double(table, LoadPoolLuaField::kPruneFraction, owner)) {
     if (*value <= 0.0 || *value > 1.0) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::PRUNE_FRACTION) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kPruneFraction) +
                                   " must be within (0, 1]");
     }
     param.prune_fraction = *value;
   }
-  if (const auto value = get_optional_double(table, LoadPoolLuaField::JACCARD_THRESHOLD, owner)) {
+  if (const auto value = get_optional_double(table, LoadPoolLuaField::kJaccardThreshold, owner)) {
     if (*value < 0.0 || *value > 1.0) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::JACCARD_THRESHOLD) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kJaccardThreshold) +
                                   " must be within [0, 1]");
     }
     param.jaccard_threshold = *value;
   }
-  if (const auto value = get_optional_double(table, LoadPoolLuaField::VALUE_USED_BONUS, owner)) {
+  if (const auto value = get_optional_double(table, LoadPoolLuaField::kValueUsedBonus, owner)) {
     if (*value < 0.0) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::VALUE_USED_BONUS) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kValueUsedBonus) +
                                   " must be non-negative");
     }
     param.value_used_bonus = *value;
   }
-  if (const auto value = get_optional_double(table, LoadPoolLuaField::VALUE_RECENT_BONUS, owner)) {
+  if (const auto value = get_optional_double(table, LoadPoolLuaField::kValueRecentBonus, owner)) {
     if (*value < 0.0) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::VALUE_RECENT_BONUS) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kValueRecentBonus) +
                                   " must be non-negative");
     }
     param.value_recent_bonus = *value;
   }
-  if (const auto value = get_optional_int(table, LoadPoolLuaField::VALUE_RECENT_WINDOW, owner)) {
+  if (const auto value = get_optional_int(table, LoadPoolLuaField::kValueRecentWindow, owner)) {
     if (*value < 0) {
-      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::VALUE_RECENT_WINDOW) +
+      throw std::invalid_argument(field_path(owner, LoadPoolLuaField::kValueRecentWindow) +
                                   " must be non-negative");
     }
     param.value_recent_window = static_cast<int>(*value);

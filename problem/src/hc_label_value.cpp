@@ -154,7 +154,7 @@ LabelsetValueBitset::UPtr make_post_bitset(const LabelValueScope& scope, Load* l
                                            const Segment* segment, const bool pick) {
   LabelsetValueBitset::UPtr post_bitset = scope.labelset->empty_labelset_value_bitset();
   const LabelsetValueBitset* base_bitset = nullptr;
-  if (scope.entity == LabelValueEntity::Order) {
+  if (scope.entity == LabelValueEntity::kOrder) {
     base_bitset = load->get_order_labelset_value_bitset();
   } else {
     base_bitset = pick ? load->get_pick_loc_labelset_value_bitset()
@@ -166,7 +166,7 @@ LabelsetValueBitset::UPtr make_post_bitset(const LabelValueScope& scope, Load* l
 
   for (const Order* order : segment->orders) {
     const LabelsetValueBitset* order_bitset = nullptr;
-    if (scope.entity == LabelValueEntity::Order) {
+    if (scope.entity == LabelValueEntity::kOrder) {
       order_bitset = order->labelset_value_bitset.get();
     } else {
       const Location* loc = pick ? order->pick_loc : order->drop_loc;
@@ -186,7 +186,7 @@ LabelsetValueBitset::UPtr make_post_bitset(const LabelValueScope& scope, Load* l
 // ====== implement of HcLabelValueExclusive ======
 HcLabelValueExclusive::HcLabelValueExclusive(const LabelValueScope label_value_scope,
                                              const std::vector<std::vector<int>>& exclusive_groups)
-    : HardConstraint(HardConstrCode::LabelValueExclusive, 0, false, false),
+    : HardConstraint(HardConstrCode::kLabelValueExclusive, 0, false, false),
       scope(label_value_scope),
       groups(exclusive_groups),
       label_value_count_(label_value_scope.labelset->labels[label_value_scope.label_ind]->len),
@@ -203,41 +203,41 @@ HardConstrScore HcLabelValueExclusive::eval(Load* load) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
                            infeasible_reason);
   };
-  if (this->scope.entity == LabelValueEntity::Order) {
+  if (this->scope.entity == LabelValueEntity::kOrder) {
     if (this->violates(load->get_order_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::ORDER_LABEL_VALUE_EXCLUSIVE);
+      return violation(InfeasibleReasonCollection::kOrderLabelValueExclusive);
     }
-  } else if (this->scope.side == LabelValueSide::Pick) {
+  } else if (this->scope.side == LabelValueSide::kPick) {
     if (this->violates(load->get_pick_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_EXCLUSIVE);
+      return violation(InfeasibleReasonCollection::kPickLocationLabelValueExclusive);
     }
-  } else if (this->scope.side == LabelValueSide::Drop) {
+  } else if (this->scope.side == LabelValueSide::kDrop) {
     if (this->violates(load->get_drop_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_EXCLUSIVE);
+      return violation(InfeasibleReasonCollection::kDropLocationLabelValueExclusive);
     }
   } else {
     if (this->violates(load->get_pick_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_EXCLUSIVE);
+      return violation(InfeasibleReasonCollection::kPickLocationLabelValueExclusive);
     }
     if (this->violates(load->get_drop_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_EXCLUSIVE);
+      return violation(InfeasibleReasonCollection::kDropLocationLabelValueExclusive);
     }
   }
   return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcLabelValueExclusive::precheck(const HcPrecheckInput& input) const {
-  if (this->scope.entity == LabelValueEntity::Order) {
+  if (this->scope.entity == LabelValueEntity::kOrder) {
     return this->violates(make_post_bitset(this->scope, input.load, input.segment, true).get())
                ? HcPrecheckVerdict::kInfeasible
                : HcPrecheckVerdict::kPass;
   }
   // Location: 按侧别分别检查提货侧与卸货侧, Both 时两侧都要检查
-  if (this->scope.side != LabelValueSide::Drop &&
+  if (this->scope.side != LabelValueSide::kDrop &&
       this->violates(make_post_bitset(this->scope, input.load, input.segment, true).get())) {
     return HcPrecheckVerdict::kInfeasible;
   }
-  if (this->scope.side != LabelValueSide::Pick &&
+  if (this->scope.side != LabelValueSide::kPick &&
       this->violates(make_post_bitset(this->scope, input.load, input.segment, false).get())) {
     return HcPrecheckVerdict::kInfeasible;
   }
@@ -247,7 +247,7 @@ HcPrecheckVerdict HcLabelValueExclusive::precheck(const HcPrecheckInput& input) 
 // ====== implement of HcLabelValueCompatible ======
 HcLabelValueCompatible::HcLabelValueCompatible(
     const LabelValueScope label_value_scope, const std::vector<std::vector<int>>& compatible_groups)
-    : HardConstraint(HardConstrCode::LabelValueCompatible, 0, false, false),
+    : HardConstraint(HardConstrCode::kLabelValueCompatible, 0, false, false),
       scope(label_value_scope),
       groups(append_unlisted_group(label_value_scope.labelset, label_value_scope.label_ind,
                                    compatible_groups)),
@@ -288,40 +288,40 @@ HardConstrScore HcLabelValueCompatible::eval(Load* load) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
                            infeasible_reason);
   };
-  if (this->scope.entity == LabelValueEntity::Order) {
+  if (this->scope.entity == LabelValueEntity::kOrder) {
     if (this->violates(load->get_order_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::ORDER_LABEL_VALUE_COMPATIBLE);
+      return violation(InfeasibleReasonCollection::kOrderLabelValueCompatible);
     }
-  } else if (this->scope.side == LabelValueSide::Pick) {
+  } else if (this->scope.side == LabelValueSide::kPick) {
     if (this->violates(load->get_pick_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_COMPATIBLE);
+      return violation(InfeasibleReasonCollection::kPickLocationLabelValueCompatible);
     }
-  } else if (this->scope.side == LabelValueSide::Drop) {
+  } else if (this->scope.side == LabelValueSide::kDrop) {
     if (this->violates(load->get_drop_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_COMPATIBLE);
+      return violation(InfeasibleReasonCollection::kDropLocationLabelValueCompatible);
     }
   } else {
     if (this->violates(load->get_pick_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_COMPATIBLE);
+      return violation(InfeasibleReasonCollection::kPickLocationLabelValueCompatible);
     }
     if (this->violates(load->get_drop_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_COMPATIBLE);
+      return violation(InfeasibleReasonCollection::kDropLocationLabelValueCompatible);
     }
   }
   return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcLabelValueCompatible::precheck(const HcPrecheckInput& input) const {
-  if (this->scope.entity == LabelValueEntity::Order) {
+  if (this->scope.entity == LabelValueEntity::kOrder) {
     return this->violates(make_post_bitset(this->scope, input.load, input.segment, true).get())
                ? HcPrecheckVerdict::kInfeasible
                : HcPrecheckVerdict::kPass;
   }
-  if (this->scope.side != LabelValueSide::Drop &&
+  if (this->scope.side != LabelValueSide::kDrop &&
       this->violates(make_post_bitset(this->scope, input.load, input.segment, true).get())) {
     return HcPrecheckVerdict::kInfeasible;
   }
-  if (this->scope.side != LabelValueSide::Pick &&
+  if (this->scope.side != LabelValueSide::kPick &&
       this->violates(make_post_bitset(this->scope, input.load, input.segment, false).get())) {
     return HcPrecheckVerdict::kInfeasible;
   }
@@ -331,7 +331,7 @@ HcPrecheckVerdict HcLabelValueCompatible::precheck(const HcPrecheckInput& input)
 // ====== implement of HcLabelValueMaxCount ======
 HcLabelValueMaxCount::HcLabelValueMaxCount(const LabelValueScope label_value_scope,
                                            const int max_count)
-    : HardConstraint(HardConstrCode::LabelValueMaxCount, 0, false, false),
+    : HardConstraint(HardConstrCode::kLabelValueMaxCount, 0, false, false),
       scope(label_value_scope),
       max_count(max_count),
       label_words_len_((label_value_scope.labelset->labels[label_value_scope.label_ind]->len + 63) /
@@ -378,41 +378,41 @@ HardConstrScore HcLabelValueMaxCount::eval(Load* load) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
                            infeasible_reason);
   };
-  if (this->scope.entity == LabelValueEntity::Order) {
+  if (this->scope.entity == LabelValueEntity::kOrder) {
     if (this->violates(load->get_order_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::ORDER_LABEL_VALUE_MAX_COUNT);
+      return violation(InfeasibleReasonCollection::kOrderLabelValueMaxCount);
     }
-  } else if (this->scope.side == LabelValueSide::Pick) {
+  } else if (this->scope.side == LabelValueSide::kPick) {
     if (this->violates(load->get_pick_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::PICK_LOCATION_LABEL_VALUE_MAX_COUNT);
+      return violation(InfeasibleReasonCollection::kPickLocationLabelValueMaxCount);
     }
-  } else if (this->scope.side == LabelValueSide::Drop) {
+  } else if (this->scope.side == LabelValueSide::kDrop) {
     if (this->violates(load->get_drop_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::DROP_LOCATION_LABEL_VALUE_MAX_COUNT);
+      return violation(InfeasibleReasonCollection::kDropLocationLabelValueMaxCount);
     }
   } else {
     if (this->violates_union(load->get_pick_loc_labelset_value_bitset(),
                              load->get_drop_loc_labelset_value_bitset())) {
-      return violation(InfeasibleReasonCollection::LOCATION_LABEL_VALUE_MAX_COUNT);
+      return violation(InfeasibleReasonCollection::kLocationLabelValueMaxCount);
     }
   }
   return HardConstrScore(this->code);
 }
 
 HcPrecheckVerdict HcLabelValueMaxCount::precheck(const HcPrecheckInput& input) const {
-  if (this->scope.entity == LabelValueEntity::Order) {
+  if (this->scope.entity == LabelValueEntity::kOrder) {
     return this->violates(make_post_bitset(this->scope, input.load, input.segment, true).get())
                ? HcPrecheckVerdict::kInfeasible
                : HcPrecheckVerdict::kPass;
   }
-  if (this->scope.side == LabelValueSide::Both) {
+  if (this->scope.side == LabelValueSide::kBoth) {
     // 提货侧与卸货侧合并去重后计数, 与 eval 的判定口径一致
     const auto post_pick = make_post_bitset(this->scope, input.load, input.segment, true);
     const auto post_drop = make_post_bitset(this->scope, input.load, input.segment, false);
     return this->violates_union(post_pick.get(), post_drop.get()) ? HcPrecheckVerdict::kInfeasible
                                                                   : HcPrecheckVerdict::kPass;
   }
-  const bool pick = this->scope.side == LabelValueSide::Pick;
+  const bool pick = this->scope.side == LabelValueSide::kPick;
   return this->violates(make_post_bitset(this->scope, input.load, input.segment, pick).get())
              ? HcPrecheckVerdict::kInfeasible
              : HcPrecheckVerdict::kPass;

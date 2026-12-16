@@ -30,7 +30,7 @@ constexpr double kMinWeight = 0.05;
 class FakeRuin final : public AlnsRuinOperator {
  public:
   FakeRuin()
-      : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, nullptr,
+      : AlnsRuinOperator(AlnsRuinOperatorCode::kRuinRandomRemovalLoad, nullptr,
                          AlnsRuinShawRemovalParam{}) {}
 
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> execute(Solution* /*sol*/) override {
@@ -45,7 +45,7 @@ class FakeRuin final : public AlnsRuinOperator {
  */
 class FakeRepair final : public AlnsRepairOperator {
  public:
-  FakeRepair() : AlnsRepairOperator(AlnsRepairOperatorCode::RepairGreedy, nullptr, nullptr) {}
+  FakeRepair() : AlnsRepairOperator(AlnsRepairOperatorCode::kRepairGreedy, nullptr, nullptr) {}
 
   void execute(RepairMatrix* /*repair_matrix*/) override {}
 
@@ -166,17 +166,17 @@ TEST(AlnsOperatorManagerTest, RouletteProducesIndicesInsideRange) {
 TEST(AlnsOperatorManagerTest, CalOperatorScoreUsesRopkePisingerSigma) {
   AlnsOperatorCombination combination(0, 0);
 
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kDominateBestSolution);
   EXPECT_DOUBLE_EQ(combination.operator_score, 33.0);
 
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::DOMINATE_CURRENT_SOLUTION);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kDominateCurrentSolution);
   EXPECT_DOUBLE_EQ(combination.operator_score, 9.0);
 
   // σ3 > σ2: 接受劣解比优于当前解奖励更高, 用于鼓励多样化
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kProbabilityAccept);
   EXPECT_DOUBLE_EQ(combination.operator_score, 13.0);
 
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::REJECT);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kReject);
   EXPECT_DOUBLE_EQ(combination.operator_score, 0.0);
 }
 

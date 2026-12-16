@@ -41,8 +41,8 @@ LocationManager::LocationManager(Labelset* labelset, const DimensionManager* dim
       dim_manager(dim_manager),
       len(0) {
   // add default location
-  this->create_location(LocationParameter::DEFAULT_LOCATION_CODE,
-                        LocationParameter::DEFAULT_LOCATION_CODE, 0, 0);
+  this->create_location(LocationParameter::kDefaultLocationCode,
+                        LocationParameter::kDefaultLocationCode, 0, 0);
 }
 
 Location* LocationManager::create_location(const std::string& code, const std::string& name,
@@ -75,5 +75,5 @@ Location* LocationManager::get_location(const std::string& code) {
 }
 
 Location* LocationManager::get_default_location() {
-  return this->get_location(LocationParameter::DEFAULT_LOCATION_CODE);
+  return this->get_location(LocationParameter::kDefaultLocationCode);
 }

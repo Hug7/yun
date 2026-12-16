@@ -13,10 +13,10 @@ namespace {
 
 LoadConstrProfile::UPtr MakeProfile() {
   auto profile = std::make_unique<LoadConstrProfile>();
-  profile->hard_constr_scores.emplace_back(HardConstrCode::TimeWindow, false, 1, 1, true, true,
-                                           InfeasibleReasonCollection::TIME_WINDOW);
-  profile->soft_constr_scores.emplace_back(SoftConstrCode::Distance, 2, 3);
-  profile->cost_constr_scores.emplace_back(CostConstrCode::Charge, 1, 4.5, true, true);
+  profile->hard_constr_scores.emplace_back(HardConstrCode::kTimeWindow, false, 1, 1, true, true,
+                                           InfeasibleReasonCollection::kTimeWindow);
+  profile->soft_constr_scores.emplace_back(SoftConstrCode::kDistance, 2, 3);
+  profile->cost_constr_scores.emplace_back(CostConstrCode::kCharge, 1, 4.5, true, true);
   profile->total_hard_penalty = 1;
   profile->total_soft_penalty = 6;
   profile->total_cost = 4.5;
@@ -41,7 +41,7 @@ TEST(LoadConstrProfileTest, CopyKeepsAggregatesObjectiveAndScores) {
   EXPECT_TRUE(copy->hard_constr_scores[0].is_infeasible());
   EXPECT_TRUE(copy->hard_constr_scores[0].is_seq());
   EXPECT_TRUE(copy->hard_constr_scores[0].is_vehicle());
-  EXPECT_EQ(copy->hard_constr_scores[0].reason.code, InfeasibleReasonCollection::TIME_WINDOW.code);
+  EXPECT_EQ(copy->hard_constr_scores[0].reason.code, InfeasibleReasonCollection::kTimeWindow.code);
 
   ASSERT_EQ(copy->soft_constr_scores.size(), 1u);
   EXPECT_EQ(copy->soft_constr_scores[0].get_score(), 6);

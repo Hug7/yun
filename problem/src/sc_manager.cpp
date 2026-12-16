@@ -16,7 +16,7 @@ SoftConstraintManager::SoftConstraintManager(const Parameter* parameter) {
   // 可配置软约束
   for (const auto& soft_constr_item : parameter->soft_constr_items) {
     switch (soft_constr_item.code) {
-      case SoftConstrCode::Distance:
+      case SoftConstrCode::kDistance:
         this->add_constr(SoftConstrParser::distance(soft_constr_item));
         break;
       default:

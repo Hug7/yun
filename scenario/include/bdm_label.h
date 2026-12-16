@@ -21,24 +21,24 @@
 class LabelSetSupportItem {
  public:
   enum Item {
-    Location,
-    VehicleModel,
-    Order,
-    Carrier,
+    kLocation,
+    kVehicleModel,
+    kOrder,
+    kCarrier,
   };
 
-  static constexpr std::array item_names{
+  static constexpr std::array kItemNames{
       "Location",
       "VehicleModel",
       "Order",
       "Carrier",
   };
 
-  static inline const std::unordered_map<std::string, Item> item_map = {
-      {"Location", Location},
-      {"VehicleModel", VehicleModel},
-      {"Order", Order},
-      {"Carrier", Carrier},
+  static inline const std::unordered_map<std::string, Item> kItemMap = {
+      {"Location", kLocation},
+      {"VehicleModel", kVehicleModel},
+      {"Order", kOrder},
+      {"Carrier", kCarrier},
   };
 };
 

@@ -16,51 +16,51 @@ void StandardCsvReader::loading_vehicle(CarrierManager* carrier_manager,
                                         VehicleModelManager* vehicle_model_manager,
                                         LocationManager* location_manager) const {
   // === loading Vehicle.csv ===
-  this->logger->info("Loading {} ...", VehicleSchema::file_name);
-  const std::string vehicle_file_path = this->root_dir + "/" + VehicleSchema::file_name;
-  FileUtils::file_exists(vehicle_file_path, VehicleSchema::file_name);
+  this->logger->info("Loading {} ...", VehicleSchema::kFileName);
+  const std::string vehicle_file_path = this->root_dir + "/" + VehicleSchema::kFileName;
+  FileUtils::file_exists(vehicle_file_path, VehicleSchema::kFileName);
   rapidcsv::Document vehicle_doc(vehicle_file_path);
-  CsvUtils::check_column_exist(vehicle_doc, VehicleSchema::headers, VehicleSchema::file_name);
+  CsvUtils::check_column_exist(vehicle_doc, VehicleSchema::kHeaders, VehicleSchema::kFileName);
 
   size_t vehicle_count = vehicle_doc.GetRowCount();
   for (size_t u = 0; u < vehicle_count; u++) {
     const std::string carrier_code =
-        vehicle_doc.GetCell<std::string>(VehicleSchema::headers[VehicleSchema::CARRIER_CODE], u);
+        vehicle_doc.GetCell<std::string>(VehicleSchema::kHeaders[VehicleSchema::kCarrierCode], u);
     const std::string vehicle_model_code = vehicle_doc.GetCell<std::string>(
-        VehicleSchema::headers[VehicleSchema::VEHICLE_MODEL_CODE], u);
-    const int count = vehicle_doc.GetCell<int>(VehicleSchema::headers[VehicleSchema::COUNT], u);
+        VehicleSchema::kHeaders[VehicleSchema::kVehicleModelCode], u);
+    const int count = vehicle_doc.GetCell<int>(VehicleSchema::kHeaders[VehicleSchema::kCount], u);
     const std::string origin_location_code = vehicle_doc.GetCell<std::string>(
-        VehicleSchema::headers[VehicleSchema::ORIGIN_LOCATION_CODE], u);
+        VehicleSchema::kHeaders[VehicleSchema::kOriginLocationCode], u);
     const std::string destination_location_code = vehicle_doc.GetCell<std::string>(
-        VehicleSchema::headers[VehicleSchema::DESTINATION_LOCATION_CODE], u);
+        VehicleSchema::kHeaders[VehicleSchema::kDestinationLocationCode], u);
 
     Carrier* carrier = carrier_manager->get_carrier(carrier_code);
     if (carrier == nullptr) {
       throw std::runtime_error("Carrier " + carrier_code + " was not found in " +
-                               VehicleSchema::file_name);
+                               VehicleSchema::kFileName);
     }
 
     VehicleModel* vehicle_model = vehicle_model_manager->get_vehicle_model(vehicle_model_code);
     if (vehicle_model == nullptr) {
       throw std::runtime_error("Vehicle model " + vehicle_model_code + " was not found in " +
-                               VehicleSchema::file_name);
+                               VehicleSchema::kFileName);
     }
 
-    Location* orig_loc = location_manager->get_location(LocationParameter::DEFAULT_LOCATION_CODE);
+    Location* orig_loc = location_manager->get_location(LocationParameter::kDefaultLocationCode);
     if (!origin_location_code.empty()) {
       orig_loc = location_manager->get_location(origin_location_code);
       if (orig_loc == nullptr) {
         throw std::invalid_argument("Location " + origin_location_code + " was not found in " +
-                                    VehicleSchema::file_name);
+                                    VehicleSchema::kFileName);
       }
     }
 
-    Location* dest_loc = location_manager->get_location(LocationParameter::DEFAULT_LOCATION_CODE);
+    Location* dest_loc = location_manager->get_location(LocationParameter::kDefaultLocationCode);
     if (!destination_location_code.empty()) {
       dest_loc = location_manager->get_location(destination_location_code);
       if (dest_loc == nullptr) {
         throw std::invalid_argument("Location " + destination_location_code + " was not found in " +
-                                    VehicleSchema::file_name);
+                                    VehicleSchema::kFileName);
       }
     }
 
@@ -68,5 +68,5 @@ void StandardCsvReader::loading_vehicle(CarrierManager* carrier_manager,
   }
   vehicle_doc.Clear();
   this->logger->info("Loading {} is complete. A total of {} pieces of data have been obtained.",
-                     VehicleSchema::file_name, vehicle_count);
+                     VehicleSchema::kFileName, vehicle_count);
 }

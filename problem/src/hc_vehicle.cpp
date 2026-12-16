@@ -20,7 +20,7 @@ HardConstrScore HcVehicleCapacity::eval(Load* load) {
   for (size_t u = 0; u < dim_len; u++) {
     if (peak_load_dims[u] > dim_vals[u]) {
       return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                             InfeasibleReasonCollection::VEHICLE_CAPACITY);
+                             InfeasibleReasonCollection::kVehicleCapacity);
     }
   }
   return HardConstrScore(this->code);

@@ -94,7 +94,7 @@ std::vector<std::size_t> select_worst_removal_indices(const std::vector<double>&
 AlnsRuinWorstRemovalOrder::AlnsRuinWorstRemovalOrder(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinWorstRemovalOrderParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context, _parameter.shaw,
+    : AlnsRuinOperator(AlnsRuinOperatorCode::kRuinWorstRemovalOrder, _context, _parameter.shaw,
                        _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
@@ -139,7 +139,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     // 收益就是该 load 的目标值; 多订单 load 的 pick node 移空由下面的按 node 摘除分支处理
     if (load->get_activity_count() <= 2) {
       const double obj_val = load->get_obj_val();
-      if (obj_val >= LoadParameter::INIT_LOAD_OBJ_VAL) {
+      if (obj_val >= LoadParameter::kInitLoadObjVal) {
         throw std::runtime_error(this->code + ": load " + std::to_string(load_ind) +
                                  " has not been evaluated, obj_val = " + std::to_string(obj_val));
       }
@@ -151,7 +151,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     // 每个 load 只克隆一次: 在克隆体上反复"摘除-求值-接回", 原解不受影响
     Load::UPtr tmp_load = this->context->problem->pd_pattern->deep_copy_load(load);
     const double baseline = tmp_load->get_obj_val();
-    if (baseline >= LoadParameter::INIT_LOAD_OBJ_VAL) {
+    if (baseline >= LoadParameter::kInitLoadObjVal) {
       throw std::runtime_error(this->code + ": load " + std::to_string(load_ind) +
                                " has not been evaluated, obj_val = " + std::to_string(baseline));
     }

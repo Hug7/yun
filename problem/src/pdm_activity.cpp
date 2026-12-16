@@ -6,7 +6,7 @@
 #include "pdm_activity.h"
 
 // ====== implement of Activity ======
-Activity::Activity() : activity_type(ActivityType::NONE), order(nullptr) {
+Activity::Activity() : activity_type(ActivityType::kNone), order(nullptr) {
   this->prev = nullptr;
   this->next = nullptr;
   this->related = nullptr;
@@ -36,8 +36,8 @@ bool Activity::hase_prev() { return this->prev != nullptr; }
 // ====== implement of ActivityFactory ======
 std::pair<Activity::UPtr, Activity::UPtr> ActivityFactory::create_pair_activity(
     const Order* order) {
-  auto pick_activity = std::make_unique<Activity>(ActivityType::PICK, order);
-  auto drop_activity = std::make_unique<Activity>(ActivityType::DROP, order);
+  auto pick_activity = std::make_unique<Activity>(ActivityType::kPick, order);
+  auto drop_activity = std::make_unique<Activity>(ActivityType::kDrop, order);
   pick_activity->related = drop_activity.get();
   drop_activity->related = pick_activity.get();
 

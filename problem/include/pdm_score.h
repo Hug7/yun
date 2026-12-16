@@ -70,7 +70,7 @@ class HardConstrScore {
         value(0),
         seq_type(false),
         vehicle_type(false),
-        reason(InfeasibleReasonCollection::FEASIBLE) {}
+        reason(InfeasibleReasonCollection::kFeasible) {}
 
   [[nodiscard]] double get_score() const { return this->weight * this->value; }
 
@@ -166,7 +166,7 @@ class CostConstrScore {
         value(value),
         seq_type(seq_type),
         vehicle_type(vehicle_type),
-        reason(InfeasibleReasonCollection::FEASIBLE) {}
+        reason(InfeasibleReasonCollection::kFeasible) {}
 
   [[nodiscard]] double get_score() const { return this->weight * this->value; }
 

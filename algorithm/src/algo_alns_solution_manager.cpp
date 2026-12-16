@@ -31,14 +31,14 @@ AlnsSaAcceptStatusCode AlnsSolutionManager::update_sol() {
   const auto status_code =
       this->sa->cal_accept_status(this->tmp_sol.get(), this->cur_sol.get(), this->best_sol.get());
 
-  if (status_code == AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION) {
+  if (status_code == AlnsSaAcceptStatusCode::kDominateBestSolution) {
     this->best_sol = this->workspace->deep_copy_sol(this->tmp_sol.get());
     this->cur_sol = this->workspace->deep_copy_sol(this->tmp_sol.get());
-  } else if (status_code == AlnsSaAcceptStatusCode::DOMINATE_CURRENT_SOLUTION) {
+  } else if (status_code == AlnsSaAcceptStatusCode::kDominateCurrentSolution) {
     this->cur_sol = this->workspace->deep_copy_sol(this->tmp_sol.get());
-  } else if (status_code == AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT) {
+  } else if (status_code == AlnsSaAcceptStatusCode::kProbabilityAccept) {
     this->cur_sol = this->workspace->deep_copy_sol(this->tmp_sol.get());
-  } else if (status_code == AlnsSaAcceptStatusCode::REJECT) {
+  } else if (status_code == AlnsSaAcceptStatusCode::kReject) {
     this->tmp_sol = this->workspace->deep_copy_sol(this->cur_sol.get());
   }
 

@@ -28,18 +28,18 @@ namespace chrono_util {
 // 1. Constants
 // ============================================================================
 
-constexpr int64_t SEC_PER_MIN = 60;
-constexpr int64_t SEC_PER_HOUR = 3600;
-constexpr int64_t SEC_PER_DAY = 86400;
+constexpr int64_t kSecPerMin = 60;
+constexpr int64_t kSecPerHour = 3600;
+constexpr int64_t kSecPerDay = 86400;
 
 // Unix epoch: 1970-01-01 00:00:00 UTC
-constexpr int64_t UNIX_EPOCH_SERIAL = 719468;  // serial day number of 1970-01-01
+constexpr int64_t kUnixEpochSerial = 719468;  // serial day number of 1970-01-01
 
 // Internal global default timezone  (defined here so forward-references resolve)
 inline char _g_default_tz_name[64] = "Asia/Shanghai";
 
 // Sentinel: distinguishes "explicit UTC offset parsed" from "no timezone at all"
-inline const char TZ_EXPLICIT_OFFSET[] = "";
+inline const char kTzExplicitOffset[] = "";
 
 // ============================================================================
 // 2. Core types
@@ -74,10 +74,10 @@ struct DateTime {
 inline bool is_leap_year(int y) { return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0); }
 
 inline int days_in_month(int y, int m) {
-  static const int d[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  static const int kDaysInMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
   if (m < 1 || m > 12) return 0;
   if (m == 2 && is_leap_year(y)) return 29;
-  return d[m - 1];
+  return kDaysInMonth[m - 1];
 }
 
 inline bool valid_date(const Date& d) {
@@ -355,7 +355,7 @@ inline bool parse_format(const char* s, const char* fmt, DateTime& out) {
             tz_off = sign * (parse_int2(p) * 60);
             if (*p == ':') ++p;  // skip colon in +HH:MM
             if (*p >= '0' && *p <= '9') tz_off += sign * parse_int2(p);
-            tz_n = TZ_EXPLICIT_OFFSET;
+            tz_n = kTzExplicitOffset;
           }
           break;
         }
@@ -598,7 +598,7 @@ struct TzEntry {
 // Covers ~130 commonly-used IANA timezones.
 // DST rules are computed algorithmically for zones with has_dst=true;
 // zones with has_dst=false or for dates outside the DST window simply use utc_offset.
-const TzEntry TZ_DB[] = {
+const TzEntry kTzDb[] = {
     {"Africa/Abidjan", 0, false, 0},
     {"Africa/Accra", 0, false, 0},
     {"Africa/Addis_Ababa", 180, false, 0},
@@ -772,16 +772,16 @@ const TzEntry TZ_DB[] = {
     {"UTC", 0, false, 0},
 };
 
-constexpr int TZ_DB_SIZE = sizeof(TZ_DB) / sizeof(TZ_DB[0]);
+constexpr int kTzDbSize = sizeof(kTzDb) / sizeof(kTzDb[0]);
 
 // Binary search the timezone database.
 inline const TzEntry* find_tz_entry(const char* name) {
   if (!name || !*name) return nullptr;
-  int lo = 0, hi = TZ_DB_SIZE - 1;
+  int lo = 0, hi = kTzDbSize - 1;
   while (lo <= hi) {
     int mid = (lo + hi) / 2;
-    int cmp = strcmp(name, TZ_DB[mid].name);
-    if (cmp == 0) return &TZ_DB[mid];
+    int cmp = strcmp(name, kTzDb[mid].name);
+    if (cmp == 0) return &kTzDb[mid];
     if (cmp < 0)
       hi = mid - 1;
     else
@@ -1055,7 +1055,7 @@ inline bool apply_timezone_to_datetime(DateTime& dt, const char* tz_spec) {
   const char* nm = nullptr;
   if (parse_timezone_offset(tz_spec, off, nm)) {
     dt.utc_offset_minutes = off;
-    dt.tz_name = (nm ? nm : TZ_EXPLICIT_OFFSET);
+    dt.tz_name = (nm ? nm : kTzExplicitOffset);
     return true;
   }
   return false;
@@ -1077,7 +1077,7 @@ inline void _apply_default_timezone(DateTime& dt) {
     const char* nm = nullptr;
     parse_timezone_offset(_g_default_tz_name, off, nm);
     dt.utc_offset_minutes = off;
-    dt.tz_name = (nm ? nm : TZ_EXPLICIT_OFFSET);
+    dt.tz_name = (nm ? nm : kTzExplicitOffset);
   }
 }
 
@@ -1112,9 +1112,9 @@ inline DateTime now(const char* tz_spec = nullptr) {
 
 inline std::vector<const char*> list_timezones() {
   std::vector<const char*> names;
-  names.reserve(TZ_DB_SIZE);
-  for (int i = 0; i < TZ_DB_SIZE; ++i) {
-    names.push_back(TZ_DB[i].name);
+  names.reserve(kTzDbSize);
+  for (int i = 0; i < kTzDbSize; ++i) {
+    names.push_back(kTzDb[i].name);
   }
   return names;
 }

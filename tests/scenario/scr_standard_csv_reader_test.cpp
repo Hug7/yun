@@ -115,7 +115,7 @@ TEST_F(StandardCsvReaderTest, WeeklyCalendarMapsMondayToMonday) {
   ASSERT_NE(calendar, nullptr);
   EXPECT_EQ(calendar->day_time_ranges[1], (std::vector<std::pair<int, int>>{{8 * 3600, 9 * 3600}}));
   EXPECT_EQ(calendar->day_time_ranges[0],
-            (std::vector<std::pair<int, int>>{WorkPlanParameter::DEFAULT_CALENDAR_TIME_RANGE}));
+            (std::vector<std::pair<int, int>>{WorkPlanParameter::kDefaultCalendarTimeRange}));
 }
 
 TEST_F(StandardCsvReaderTest, RejectsUnsupportedWorkEffectActivityType) {

@@ -8,13 +8,13 @@
 // ====== implement of Load ======
 const std::vector<std::int64_t>& Load::get_peak_load_dims_sp() const {
   std::vector<std::int64_t>& peak_load_dims = this->route_profile->peak_load_dims;
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::PEAK_LOAD_DIMS)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPeakLoadDims)) {
     return peak_load_dims;
   }
   std::ranges::fill(peak_load_dims, 0L);
   const size_t dim_size = peak_load_dims.size();
   const Node* head_node = this->first_node->next.get();
-  if (head_node->activity_type == ActivityType::PICK) {
+  if (head_node->activity_type == ActivityType::kPick) {
     auto tail_activity = head_node->last;
     while (tail_activity != nullptr) {
       auto& cur_load_dims = tail_activity->order->dim_vals;
@@ -30,12 +30,12 @@ const std::vector<std::int64_t>& Load::get_peak_load_dims_sp() const {
 
 const std::vector<std::int64_t>& Load::get_peak_load_dims_sd() const {
   std::vector<std::int64_t>& peak_load_dims = this->route_profile->peak_load_dims;
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::PEAK_LOAD_DIMS)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPeakLoadDims)) {
     return peak_load_dims;
   }
   const size_t dim_size = peak_load_dims.size();
   const Node* tail_node = this->last_node->prev;
-  if (tail_node->activity_type == ActivityType::DROP) {
+  if (tail_node->activity_type == ActivityType::kDrop) {
     auto tail_activity = tail_node->last;
     while (tail_activity != nullptr) {
       auto& cur_load_dims = tail_activity->order->dim_vals;
@@ -51,12 +51,12 @@ const std::vector<std::int64_t>& Load::get_peak_load_dims_sd() const {
 
 const std::vector<std::int64_t>& Load::get_peak_load_dims_mp() const {
   std::vector<std::int64_t>& peak_load_dims = this->route_profile->peak_load_dims;
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::PEAK_LOAD_DIMS)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPeakLoadDims)) {
     return peak_load_dims;
   }
   const size_t dim_size = peak_load_dims.size();
   auto head_node = this->first_node->next.get();
-  while (head_node->activity_type == ActivityType::PICK) {
+  while (head_node->activity_type == ActivityType::kPick) {
     auto tail_activity = head_node->last;
     while (tail_activity != nullptr) {
       auto& cur_load_dims = tail_activity->order->dim_vals;
@@ -72,10 +72,10 @@ const std::vector<std::int64_t>& Load::get_peak_load_dims_mp() const {
 }
 
 int Load::get_pick_node_count_sp() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::PICK_NODE_COUNT)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPickNodeCount)) {
     return this->route_profile->pick_node_count;
   }
-  if (this->first_node->next->activity_type == ActivityType::PICK) {
+  if (this->first_node->next->activity_type == ActivityType::kPick) {
     this->route_profile->pick_node_count = 1;
     return 1;
   }
@@ -84,12 +84,12 @@ int Load::get_pick_node_count_sp() const {
 }
 
 int Load::get_pick_node_count_mp() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::PICK_NODE_COUNT)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPickNodeCount)) {
     return this->route_profile->pick_node_count;
   }
   auto head_node = this->first_node->next.get();
   int tmp_pick_node_count = 0;
-  while (head_node->activity_type == ActivityType::PICK) {
+  while (head_node->activity_type == ActivityType::kPick) {
     head_node = head_node->next.get();
     ++tmp_pick_node_count;
   }
@@ -98,10 +98,10 @@ int Load::get_pick_node_count_mp() const {
 }
 
 int Load::get_drop_node_count_sd() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::DROP_NODE_COUNT)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kDropNodeCount)) {
     return this->route_profile->drop_node_count;
   }
-  if (this->last_node->prev->activity_type == ActivityType::DROP) {
+  if (this->last_node->prev->activity_type == ActivityType::kDrop) {
     this->route_profile->drop_node_count = 1;
     return 1;
   }
@@ -110,12 +110,12 @@ int Load::get_drop_node_count_sd() const {
 }
 
 int Load::get_drop_node_count_md() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::DROP_NODE_COUNT)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kDropNodeCount)) {
     return this->route_profile->drop_node_count;
   }
   int tmp_drop_node_count = 0;
   Node* head_node = this->last_node->prev;
-  while (head_node->activity_type == ActivityType::DROP) {
+  while (head_node->activity_type == ActivityType::kDrop) {
     ++tmp_drop_node_count;
     head_node = head_node->prev;
   }
@@ -124,13 +124,12 @@ int Load::get_drop_node_count_md() const {
 }
 
 LabelsetValueBitset* Load::get_pick_loc_labelset_value_bitset_sp() const {
-  if (this->route_profile->get_set_dirty_mark(
-          LoadRouteProfileField::PICK_LOC_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPickLocLabelsetValueBitset)) {
     return &this->route_profile->pick_loc_labelset_value_bitset;
   }
   this->route_profile->pick_loc_labelset_value_bitset.clear_bitsets();
   Node* head_node = this->first_node->next.get();
-  if (head_node->activity_type == ActivityType::PICK) {
+  if (head_node->activity_type == ActivityType::kPick) {
     this->route_profile->pick_loc_labelset_value_bitset.merge(
         *head_node->loc->labelset_value_bitset);
   }
@@ -138,13 +137,12 @@ LabelsetValueBitset* Load::get_pick_loc_labelset_value_bitset_sp() const {
 }
 
 LabelsetValueBitset* Load::get_pick_loc_labelset_value_bitset_mp() const {
-  if (this->route_profile->get_set_dirty_mark(
-          LoadRouteProfileField::PICK_LOC_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kPickLocLabelsetValueBitset)) {
     return &this->route_profile->pick_loc_labelset_value_bitset;
   }
   this->route_profile->pick_loc_labelset_value_bitset.clear_bitsets();
   Node* head_node = this->first_node->next.get();
-  while (head_node->activity_type == ActivityType::PICK) {
+  while (head_node->activity_type == ActivityType::kPick) {
     this->route_profile->pick_loc_labelset_value_bitset.merge(
         *head_node->loc->labelset_value_bitset);
     head_node = head_node->next.get();
@@ -153,13 +151,12 @@ LabelsetValueBitset* Load::get_pick_loc_labelset_value_bitset_mp() const {
 }
 
 LabelsetValueBitset* Load::get_drop_loc_labelset_value_bitset_sd() const {
-  if (this->route_profile->get_set_dirty_mark(
-          LoadRouteProfileField::DROP_LOC_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kDropLocLabelsetValueBitset)) {
     return &this->route_profile->drop_loc_labelset_value_bitset;
   }
   this->route_profile->drop_loc_labelset_value_bitset.clear_bitsets();
   Node* tail_node = this->last_node->prev;
-  if (tail_node->activity_type == ActivityType::DROP) {
+  if (tail_node->activity_type == ActivityType::kDrop) {
     this->route_profile->drop_loc_labelset_value_bitset.merge(
         *tail_node->loc->labelset_value_bitset);
   }
@@ -167,13 +164,12 @@ LabelsetValueBitset* Load::get_drop_loc_labelset_value_bitset_sd() const {
 }
 
 LabelsetValueBitset* Load::get_drop_loc_labelset_value_bitset_md() const {
-  if (this->route_profile->get_set_dirty_mark(
-          LoadRouteProfileField::DROP_LOC_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kDropLocLabelsetValueBitset)) {
     return &this->route_profile->drop_loc_labelset_value_bitset;
   }
   this->route_profile->drop_loc_labelset_value_bitset.clear_bitsets();
   Node* tail_node = this->last_node->prev;
-  while (tail_node->activity_type == ActivityType::DROP) {
+  while (tail_node->activity_type == ActivityType::kDrop) {
     this->route_profile->drop_loc_labelset_value_bitset.merge(
         *tail_node->loc->labelset_value_bitset);
     tail_node = tail_node->prev;
@@ -182,12 +178,12 @@ LabelsetValueBitset* Load::get_drop_loc_labelset_value_bitset_md() const {
 }
 
 LabelsetValueBitset* Load::get_order_labelset_value_bitset_sp() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::ORDER_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kOrderLabelsetValueBitset)) {
     return &this->route_profile->order_labelset_value_bitset;
   }
   this->route_profile->order_labelset_value_bitset.clear_bitsets();
   Node* head_node = this->first_node->next.get();
-  if (head_node->activity_type == ActivityType::PICK) {
+  if (head_node->activity_type == ActivityType::kPick) {
     auto tail_activity = head_node->last;
     while (tail_activity != nullptr) {
       this->route_profile->order_labelset_value_bitset.merge(
@@ -199,12 +195,12 @@ LabelsetValueBitset* Load::get_order_labelset_value_bitset_sp() const {
 }
 
 LabelsetValueBitset* Load::get_order_labelset_value_bitset_sd() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::ORDER_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kOrderLabelsetValueBitset)) {
     return &this->route_profile->order_labelset_value_bitset;
   }
   this->route_profile->order_labelset_value_bitset.clear_bitsets();
   Node* tail_node = this->last_node->prev;
-  if (tail_node->activity_type == ActivityType::DROP) {
+  if (tail_node->activity_type == ActivityType::kDrop) {
     auto tail_activity = tail_node->last;
     while (tail_activity != nullptr) {
       this->route_profile->order_labelset_value_bitset.merge(
@@ -217,12 +213,12 @@ LabelsetValueBitset* Load::get_order_labelset_value_bitset_sd() const {
 }
 
 LabelsetValueBitset* Load::get_order_labelset_value_bitset_mp() const {
-  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::ORDER_LABELSET_VALUE_BITSET)) {
+  if (this->route_profile->get_set_dirty_mark(LoadRouteProfileField::kOrderLabelsetValueBitset)) {
     return &this->route_profile->order_labelset_value_bitset;
   }
   this->route_profile->order_labelset_value_bitset.clear_bitsets();
   Node* head_node = this->first_node->next.get();
-  while (head_node->activity_type == ActivityType::PICK) {
+  while (head_node->activity_type == ActivityType::kPick) {
     auto tail_activity = head_node->last;
     while (tail_activity != nullptr) {
       this->route_profile->order_labelset_value_bitset.merge(
