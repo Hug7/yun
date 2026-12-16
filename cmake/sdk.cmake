@@ -15,6 +15,7 @@ find_package(magic_enum CONFIG REQUIRED)
 find_package(lua CONFIG REQUIRED)
 find_package(sol2 CONFIG REQUIRED)
 find_package(libfork CONFIG REQUIRED)
+find_package(highs CONFIG REQUIRED)
 
 set(YUN_SDK_OWN_STATIC_TARGETS
     yun_solver
