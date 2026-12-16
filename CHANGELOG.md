@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 修正 `scenario_schema_reference.md` 中 `LocationLabelValue`、`VehicleModelLabelValue`、
+  `CarrierLabelValue`、`CargoSubOrderLabelValue` 四张表的主键，补上 `LabelValue`。 (#110)
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

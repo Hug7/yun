@@ -180,7 +180,7 @@
 ### 6. LocationLabelValue（站点标签值）
 
 - **CSV 文件**: `LocationLabelValue.csv`
-- **主键**: (`LocationCode`, `LabelCode`)
+- **主键**: (`LocationCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -375,7 +375,7 @@
 ### 14. VehicleModelLabelValue（车型标签值）
 
 - **CSV 文件**: `VehicleModelLabelValue.csv`
-- **主键**: (`VehicleModelCode`, `LabelCode`)
+- **主键**: (`VehicleModelCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -423,7 +423,7 @@
 ### 16. CarrierLabelValue（承运商标签值）
 
 - **CSV 文件**: `CarrierLabelValue.csv`
-- **主键**: (`CarrierCode`, `LabelCode`)
+- **主键**: (`CarrierCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -608,7 +608,7 @@
 ### 23. CargoSubOrderLabelValue（子订单标签值）
 
 - **CSV 文件**: `CargoSubOrderLabelValue.csv`
-- **主键**: (`CargoOrderCode`, `CargoSubOrderCode`, `LabelCode`)
+- **主键**: (`CargoOrderCode`, `CargoSubOrderCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
