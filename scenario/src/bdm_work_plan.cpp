@@ -100,6 +100,9 @@ WorkEffect::WorkEffect(const DimensionManager* dim_manager) : dims_len(dim_manag
 }
 
 void WorkEffect::add(const Dimension* dim, ActivityType activity_type, double quantity) {
+  if (activity_type != ActivityType::PICK && activity_type != ActivityType::DROP) {
+    throw std::invalid_argument("WorkEffect only supports ActivityType PICK and DROP");
+  }
   if (quantity > 0) {
     const double factor = std::pow(10.0, WorkPlanParameter::WORK_EFFECT_QUANTITY_PRECISION);
     const double dim_precision = std::pow(10.0, dim->precision);
@@ -137,13 +140,18 @@ void WorkPlan::set_fixed_pick_time(const int _fixed_pick_time) {
 }
 
 void WorkPlan::set_calendar(std::unique_ptr<Calendar> calendar, CalendarType calendar_type) {
+  std::unique_ptr<Calendar>* target = nullptr;
   if (calendar_type == CalendarType::PICK) {
-    this->pick_calendar = std::move(calendar);
+    target = &this->pick_calendar;
   } else if (calendar_type == CalendarType::DROP) {
-    this->drop_calendar = std::move(calendar);
+    target = &this->drop_calendar;
   } else if (calendar_type == CalendarType::RESTRICT) {
-    this->restrict_calendar = std::move(calendar);
+    target = &this->restrict_calendar;
   } else {
     throw std::runtime_error("exist unsupported calendar type");
   }
+  if (*target != nullptr) {
+    throw std::runtime_error("Calendar already exists for this calendar type in WorkPlan");
+  }
+  *target = std::move(calendar);
 }

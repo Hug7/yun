@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <magic_enum/magic_enum.hpp>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "c_constant.h"
@@ -86,6 +87,7 @@ void StandardCsvReader::loading_work_plan(LocationManager* location_manager,
                                WorkEffectSchema::file_name);
 
   size_t work_effect_count = work_effect_doc.GetRowCount();
+  std::set<std::tuple<Location*, ActivityType, Dimension*>> work_effect_keys;
   for (size_t u = 0; u < work_effect_count; u++) {
     const std::string location_code = work_effect_doc.GetCell<std::string>(
         WorkEffectSchema::headers[WorkEffectSchema::LOCATION_CODE], u);
@@ -106,12 +108,17 @@ void StandardCsvReader::loading_work_plan(LocationManager* location_manager,
                                WorkEffectSchema::file_name);
     }
 
-    auto activity_type = magic_enum::enum_cast<ActivityType>(activity_type_code);
-    if (!activity_type.has_value()) {
+    auto activity_type_it = ActivityTypeMap.find(activity_type_code);
+    if (activity_type_it == ActivityTypeMap.end()) {
       throw std::runtime_error("ActivityType " + activity_type_code + " was not support in " +
                                WorkEffectSchema::file_name);
     }
-    location->work_plan->work_effect->add(dim, activity_type.value(), per_hour_process_quantity);
+    if (!work_effect_keys.emplace(location, activity_type_it->second, dim).second) {
+      throw std::runtime_error("WorkEffect for location " + location_code + ", activity type " +
+                               activity_type_code + ", dimension " + dimension_code +
+                               " is repetitive in " + WorkEffectSchema::file_name);
+    }
+    location->work_plan->work_effect->add(dim, activity_type_it->second, per_hour_process_quantity);
   }
   work_effect_doc.Clear();
   this->logger->info("Loading {} is complete. A total of {} pieces of data have been obtained.",

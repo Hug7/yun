@@ -255,13 +255,15 @@
 |---|---|---|---|---|---|
 | 1 | LocationCode | string | 是 | 站点编码 | 必须存在于 Location.Code |
 | 2 | CalendarType | string | 是 | 日历类型 | PICK / DROP / RESTRICT |
-| 3 | Monday | string | 否 | 周一的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 4 | Tuesday | string | 否 | 周二的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 5 | Wednesday | string | 否 | 周三的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 6 | Thursday | string | 否 | 周四的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 7 | Friday | string | 否 | 周五的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 8 | Saturday | string | 否 | 周六的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 9 | Sunday | string | 否 | 周日的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
+| 3 | Monday | string | 否 | 周一的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 4 | Tuesday | string | 否 | 周二的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 5 | Wednesday | string | 否 | 周三的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 6 | Thursday | string | 否 | 周四的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 7 | Friday | string | 否 | 周五的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 8 | Saturday | string | 否 | 周六的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 9 | Sunday | string | 否 | 周日的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+
+> 空单元格的默认时间窗为 `(0, 86340)` 秒，即左闭右开区间 `[00:00, 23:59)`，不含最后一分钟。
 
 **外键依赖**:
 
@@ -299,7 +301,7 @@
 ### 11. WorkEffect（站点作业效率）
 
 - **CSV 文件**: `WorkEffect.csv`
-- **主键**: (`LocationCode`, `DimensionCode`)
+- **主键**: (`LocationCode`, `ActivityType`, `DimensionCode`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -389,7 +391,7 @@
 |---|---|---|
 | VehicleModelCode | VehicleModel | Code |
 | (LabelCode, LabelValue) | LabelValue | (LabelCode, LabelValue) |
-| LabelCode | LabelApply | (LabelCode, ApplyItem=`VehicleMode`l) |
+| LabelCode | LabelApply | (LabelCode, ApplyItem=`VehicleModel`) |
 
 **被依赖**: 无
 
@@ -437,7 +439,7 @@
 |---|---|---|
 | CarrierCode | Carrier | Code |
 | (LabelCode, LabelValue) | LabelValue | (LabelCode, LabelValue) |
-| LabelCode | LabelApply | (LabelCode, ApplyItem=`Carrier`l) |
+| LabelCode | LabelApply | (LabelCode, ApplyItem=`Carrier`) |
 
 **被依赖**: 无
 
@@ -504,9 +506,9 @@
 |---|---|---|---|---|---|
 | 1 | FromLocationCode | string | 是 | 起始站点编码 | 必须存在于 Location.Code |
 | 2 | ToLocationCode | string | 是 | 目标站点编码 | 必须存在于 Location.Code |
-| 3 | DistMatrixCode | int | 是 | 距离矩阵编码（分组键） | 与 VehicleModel.DistMatrixCode 匹配 |
+| 3 | DistMatrixCode | string | 是 | 距离矩阵编码（分组键） | 与 VehicleModel.DistMatrixCode 匹配 |
 | 4 | Distance | int | 是 | 距离，单位：米 | >=0 & <=60000000 |
-| 5 | Time | int | 是 | 耗时，单位：秒 | >=0 & <=2160000000  |
+| 5 | Time | int | 是 | 耗时，单位：秒 | >=0 & <=3600000 |
 
 **外键依赖**:
 
@@ -614,7 +616,7 @@
 |---|---|---|---|---|---|
 | 1 | CargoOrderCode | string | 是 | 父订单编码 | 与 CargoSubOrderCode 联合关联 CargoSubOrder |
 | 2 | CargoSubOrderCode | string | 是 | 子订单编码 | 与 CargoOrderCode 联合关联 CargoSubOrder |
-| 3 | LabelCode | string | 是 | 标签编码 | 必须存在于 Label.Code, 并且存在LabelApply.LabelCode=LabelCode & LabelApply.ApplyItem=`CargoOrder` |
+| 3 | LabelCode | string | 是 | 标签编码 | 必须存在于 Label.Code, 并且存在LabelApply.LabelCode=LabelCode & LabelApply.ApplyItem=`Order` |
 | 4 | LabelValue | string | 是 | 标签取值 | 必须存在于 LabelValue(LabelCode, LabelValue) |
 
 **外键依赖**:
@@ -623,7 +625,7 @@
 |---|---|---|
 | (CargoOrderCode, CargoSubOrderCode) | CargoSubOrder | (CargoOrderCode, CargoSubOrderCode) |
 | (LabelCode, LabelValue) | LabelValue | (LabelCode, LabelValue) |
-| LabelCode | LabelApply | (LabelCode, ApplyItem=`CargoOrder`l) |
+| LabelCode | LabelApply | (LabelCode, ApplyItem=`Order`) |
 
 **被依赖**: 无
 

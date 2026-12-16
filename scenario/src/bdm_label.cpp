@@ -43,6 +43,10 @@ LabelsetValue::~LabelsetValue() {
 }
 
 void LabelsetValue::add_label_value(const int label_ind4labelset, LabelValue* label_value) {
+  if (this->label_values[label_ind4labelset].contains(label_value->ind)) {
+    throw std::runtime_error("Label value " + label_value->value +
+                             " already exists in LabelsetValue");
+  }
   this->label_values[label_ind4labelset][label_value->ind] = label_value;
 }
 

@@ -20,9 +20,12 @@ namespace {
 
 class AlgoRouteEliminationTest : public ::testing::Test {
  protected:
-  /** @brief 夹具只有 1 个车型 "VM"; dim 0 = weight 能力 */
+  /** @brief 夹具的车型 dim 0 = weight 能力 */
   void set_vehicle_capacity(const std::int64_t capacity) const {
-    this->fixture.scenario()->vehicle_model_manager->vehicle_models.front()->dim_vals[0] = capacity;
+    for (const auto& vehicle_model :
+         this->fixture.scenario()->vehicle_model_manager->vehicle_models) {
+      vehicle_model->dim_vals[0] = capacity;
+    }
   }
 
   AlnsRepairFixture fixture;

@@ -9,6 +9,9 @@
 
 - 修正 `scenario_schema_reference.md` 中 `LocationLabelValue`、`VehicleModelLabelValue`、
   `CarrierLabelValue`、`CargoSubOrderLabelValue` 四张表的主键，补上 `LabelValue`。 (#110)
+- 修正 `scenario_schema_reference.md` 中距离矩阵耗时上限、`DistMatrixCode` 类型、`WorkEffect`
+  主键、`ActivityType` 取值、标签应用对象和时间窗默认说明；场景加载现在会拒绝不支持的
+  `ActivityType`，以及重复的 `WorkEffect`、日历、车辆和标签值。 (#111)
 
 ## [0.6.0] - 2026-12-13
 

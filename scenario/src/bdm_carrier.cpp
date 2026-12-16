@@ -50,6 +50,10 @@ Vehicle* CarrierManager::create_vehicle(const std::string& carrier_code,
   if (carrier == nullptr) {
     throw std::runtime_error("Carrier with code " + carrier_code + " does not exist.");
   }
+  if (carrier->get_vehicle(vehicle_model->code) != nullptr) {
+    throw std::runtime_error("Vehicle with carrier " + carrier_code + " and vehicle model " +
+                             vehicle_model->code + " already exists.");
+  }
   auto vehicle = std::make_unique<Vehicle>(carrier, this->vehicle_generate_index->next(),
                                            vehicle_model, count, orig_loc, dest_loc);
   Vehicle* vehicle_ptr = vehicle.get();
