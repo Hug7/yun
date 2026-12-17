@@ -7,6 +7,9 @@
 
 ### Changed
 
+- 随机种子改为分层相加：`Parameter.yaml` 的 `global_seed` 累加到 ALNS 的 `seed`（缺省 `37`），
+  算子的 `seed` / `random_seed`（缺省 `37`）累加到 ALNS 的 `seed`，不再互相覆盖。
+  设计见 [docs/adr/06_random_seed_design.md](docs/adr/06_random_seed_design.md)。 (#98)
 - style: 常量(枚举值)命名统一使用 k 前缀。 (#106)
 
 ### Fixed

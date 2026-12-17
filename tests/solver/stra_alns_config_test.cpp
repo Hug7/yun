@@ -127,7 +127,7 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
   ASSERT_EQ(config.ruin_operator_params.size(), 4U);
 
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.seed, 7);
+  EXPECT_EQ(load_param.seed, 7 + config.parameter->seed);
   EXPECT_DOUBLE_EQ(load_param.min_rate, 0.2);
   EXPECT_DOUBLE_EQ(load_param.max_rate, 0.5);
   EXPECT_DOUBLE_EQ(load_param.shaw.min_rate, 0.05);
@@ -137,7 +137,7 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
   const AlnsRuinRandomRemovalOrderParam default_order_param{};
   const auto& order_param =
       std::get<AlnsRuinRandomRemovalOrderParam>(config.ruin_operator_params[1]);
-  EXPECT_EQ(order_param.seed, default_order_param.seed);
+  EXPECT_EQ(order_param.seed, default_order_param.seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(order_param.min_rate, 0.3);
   EXPECT_DOUBLE_EQ(order_param.max_rate, default_order_param.max_rate);
   EXPECT_DOUBLE_EQ(order_param.shaw.min_rate, 0.05);
@@ -159,7 +159,7 @@ TEST_F(StraAlnsConfigTest, RuinOperatorParamsAreConvertedToTypedPods) {
   const AlnsRuinRandomSegmentRemovalParam default_segment_param{};
   const auto& segment_param =
       std::get<AlnsRuinRandomSegmentRemovalParam>(config.ruin_operator_params[3]);
-  EXPECT_EQ(segment_param.seed, default_segment_param.seed);
+  EXPECT_EQ(segment_param.seed, default_segment_param.seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(segment_param.min_rate, 0.15);
   EXPECT_DOUBLE_EQ(segment_param.max_rate, default_segment_param.max_rate);
   EXPECT_EQ(segment_param.max_ruin_load_count, 4);
@@ -184,14 +184,14 @@ TEST_F(StraAlnsConfigTest, RepairOperatorParamsAreConvertedToTypedPods) {
 
   ASSERT_EQ(config.repair_operator_params.size(), 3U);
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
-  EXPECT_EQ(greedy_param.random_seed, 11);
+  EXPECT_EQ(greedy_param.random_seed, 11 + config.parameter->seed);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, 0.5);
 
   const auto& regret_param = std::get<AlnsRepairRegretKParam>(config.repair_operator_params[1]);
   EXPECT_EQ(regret_param.regret_k, 4);
 
   const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[2]);
-  EXPECT_EQ(noise_param.random_seed, 5);
+  EXPECT_EQ(noise_param.random_seed, 5 + config.parameter->seed);
   EXPECT_DOUBLE_EQ(noise_param.noise_strength, 0.3);
   EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, 2.0);
 }
@@ -212,18 +212,20 @@ TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
 
   const AlnsRuinRandomRemovalLoadParam default_load_param{};
   const auto& load_param = std::get<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]);
-  EXPECT_EQ(load_param.seed, default_load_param.seed);
+  EXPECT_EQ(load_param.seed, default_load_param.seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(load_param.min_rate, default_load_param.min_rate);
   EXPECT_DOUBLE_EQ(load_param.max_rate, default_load_param.max_rate);
 
   const AlnsRepairGreedyParam default_greedy_param{};
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
-  EXPECT_EQ(greedy_param.random_seed, default_greedy_param.random_seed);
+  EXPECT_EQ(greedy_param.random_seed,
+            default_greedy_param.random_seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, default_greedy_param.top_rate);
 
   const AlnsRepairNoiseGreedyParam default_noise_param{};
   const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[1]);
-  EXPECT_EQ(noise_param.random_seed, default_noise_param.random_seed);
+  EXPECT_EQ(noise_param.random_seed,
+            default_noise_param.random_seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(noise_param.noise_strength, default_noise_param.noise_strength);
   EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, default_noise_param.min_noise_scale);
 }

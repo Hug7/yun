@@ -32,10 +32,10 @@ strategy_file: Strategy
 ```
 
 ### global_seed
-`global_seed`全局随机种子。缺省时 ALNS 的 `seed` 使用自身默认值，保持原有行为；
-配置后，策略中未显式设置 `seed` 时使用该值。
+`global_seed`全局随机种子。对 ALNS，它累加到 `seed` 上：实际 ALNS 种子 = `seed` + `global_seed`；
+未配置 `global_seed` 时按 `0` 计（`seed` 未显式配置时为默认值 `37`）。
 
-ALNS 各 ruin / repair 算子未单独配置种子时统一使用 `seed`。
+ALNS 各 ruin / repair 算子实际的随机种子 = 算子自身的 `seed`（repair 为 `random_seed`，未配置时为 `37`）+ 实际 ALNS 种子。
 demo如下所示:
 
 ```yaml

@@ -255,32 +255,32 @@ std::string AlnsOperatorManager::format_statistics() const {
 namespace {
 /**
  * @brief 默认的 ruin 算子参数
- * @param default_seed ALNS 默认随机种子, 默认算子未单独配置种子, 统一使用该值
+ * @param alns_seed ALNS 随机种子, 加到默认算子自身的种子上
  * @details 元素顺序即默认注册顺序, 保证求解前打印与轮盘下标稳定
  */
-std::vector<AlnsRuinOperatorParam> default_ruin_operator_params(int default_seed) {
+std::vector<AlnsRuinOperatorParam> default_ruin_operator_params(int alns_seed) {
   AlnsRuinRandomRemovalLoadParam load_param;
   AlnsRuinRandomRemovalOrderParam order_param;
   AlnsRuinWorstRemovalOrderParam worst_param;
   AlnsRuinRandomSegmentRemovalParam random_segment_param;
-  load_param.seed = default_seed;
-  order_param.seed = default_seed;
-  worst_param.seed = default_seed;
-  random_segment_param.seed = default_seed;
+  load_param.seed += alns_seed;
+  order_param.seed += alns_seed;
+  worst_param.seed += alns_seed;
+  random_segment_param.seed += alns_seed;
   return {load_param, order_param, worst_param, random_segment_param};
 }
 
 /**
  * @brief 默认的 repair 算子参数
- * @param default_seed ALNS 默认随机种子, 默认算子未单独配置种子, 统一使用该值
+ * @param alns_seed ALNS 随机种子, 加到默认算子自身的种子上
  * @details 元素顺序即默认注册顺序, 保证求解前打印与轮盘下标稳定
  */
-std::vector<AlnsRepairOperatorParam> default_repair_operator_params(int default_seed) {
+std::vector<AlnsRepairOperatorParam> default_repair_operator_params(int alns_seed) {
   AlnsRepairGreedyParam greedy_param;
   AlnsRepairRegretKParam regret_k_param;
   AlnsRepairNoiseGreedyParam noise_greedy_param;
-  greedy_param.random_seed = default_seed;
-  noise_greedy_param.random_seed = default_seed;
+  greedy_param.random_seed += alns_seed;
+  noise_greedy_param.random_seed += alns_seed;
   return {greedy_param, regret_k_param, noise_greedy_param};
 }
 
@@ -349,10 +349,10 @@ std::unique_ptr<AlnsOperatorManager> create_alns_operator(
     const AlnsParameter* alns_parameter, const SolverContext* context,
     ParallelExecutor* parallel_executor, const OrderRelationshipGraph* order_relationship_graph) {
   auto alns_operator_manager = std::make_unique<AlnsOperatorManager>(alns_parameter);
-  const int default_seed = alns_parameter->seed;
+  const int alns_seed = alns_parameter->seed;
   // 创建ruin算子, 为空时使用默认算子
   const std::vector<AlnsRuinOperatorParam> default_ruin_params =
-      default_ruin_operator_params(default_seed);
+      default_ruin_operator_params(alns_seed);
   const auto& ruin_params =
       ruin_operator_params.empty() ? default_ruin_params : ruin_operator_params;
   for (const auto& operator_param : ruin_params) {
@@ -361,7 +361,7 @@ std::unique_ptr<AlnsOperatorManager> create_alns_operator(
   }
   // 创建repair算子, 为空时使用默认算子
   const std::vector<AlnsRepairOperatorParam> default_repair_params =
-      default_repair_operator_params(default_seed);
+      default_repair_operator_params(alns_seed);
   const auto& repair_params =
       repair_operator_params.empty() ? default_repair_params : repair_operator_params;
   for (const auto& operator_param : repair_params) {

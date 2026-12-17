@@ -130,7 +130,7 @@ spp({ time_limit = 60, load_pool = pool })
 | `initial_temperature` | double | `2.0e-2` | 初始**相对**温度 τ₀（无量纲）。接受概率为 `exp(-Δf / (τ·f0))`，`f0` 是初始解的总目标值，故该值不随算例目标值量级变化；建议 `1e-3 ~ 2e-1`，大于 `1` 会告警。`initial_temperature`必须大于 `min_temperature`否则抛异常。 |
 | `min_temperature` | double | `2.0e-5` | 最小相对温度 τ_end（无量纲），温度取到该值后不再下降。 |
 | `annealing_factor` | double | `0.0` | 冷却系数 α，需满足 `0 < α < 1`；置为 `<= 0` 时由 `α = (τ_end / τ₀) ^ (1 / max_iter)` 自动推导，保证最后一轮恰好降到 τ_end。 |
-| `seed` | int | `37` | 默认随机种子。未配置时若 `Parameter.yaml` 设置了 `global_seed`，则使用 `global_seed`。 |
+| `seed` | int | `37` | ALNS 随机种子，实际值 = 该值 + `global_seed`（未配置时按 `0` 计）。 |
 | `print_operator_statistics` | bool | `false` | 运行结束后是否打印 ruin×repair 二维算子统计。 |
 | `load_pool` | `LoadPool` | 无 | 由 `load_pool({...})` 创建的车次池；传入时把每个子迭代在 SA 判定前的候选解归档进池，供 `spp` 复用。 |
 | `ruin_operator_params` | table | 无 | ruin 算子配置数组，详见下文。 |
@@ -139,9 +139,10 @@ spp({ time_limit = 60, load_pool = pool })
 
 终止条件：满足`max_iter`、`max_running_time_sec`，或`max_unimproved_iter`大于`0`且连续无改进次数达到该值时停止。
 
-`seed` 可在全局参数中显式配置；各 ruin 算子的 `seed` 与 repair 算子的 `random_seed`
-未显式配置时使用它，而全局 `seed` 在 `Parameter.yaml` 设置了 `global_seed` 时使用
-`global_seed`，否则使用默认值 `37`。
+`seed` 可在全局参数中显式配置，缺省为 `37`。`Parameter.yaml` 设置了 `global_seed` 时，
+实际 ALNS 种子 = `seed` + `global_seed`（未设置 `global_seed` 时即 `seed`）。各 ruin 算子的
+`seed` 与 repair 算子的 `random_seed` 缺省为 `37`，实际算子种子 = 该值 + 实际 ALNS 种子，
+三层种子依次相加、不再互相覆盖。
 
 #### ruin / repair 算子
 
