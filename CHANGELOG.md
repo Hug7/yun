@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- style: 常量(枚举值)命名统一使用 k 前缀。 (#106)
+
 ### Fixed
 
 - 修正 `scenario_schema_reference.md` 中 `LocationLabelValue`、`VehicleModelLabelValue`、
