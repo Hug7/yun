@@ -18,6 +18,14 @@
 - 修复 `WorkCalendarDaily`、`CarrierLabelValue` 从已清空的 CSV 读取列导致加载失败，以及
   `WorkCalendarWeekly` 星期索引整体错位的问题。 (#113)
 
+## [0.6.1] - 2026-12-16
+
+### Fixed
+
+- 修复 SDK 打包清单遗漏 HiGHS 与 zlib 静态库：根作用域的 `find_package` 遗漏了
+  `highs`，导致 `highs::highs` 与 `ZLIB::ZLIB` 未并入 `libyun_sdk.a`，消费方出现
+  `Highs::Highs()`、`vtable for PresolveComponent` 等未定义符号。 (#114)
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
