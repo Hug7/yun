@@ -33,6 +33,11 @@ class LoadContext {
   const PlanDatetimeRange* plan_datetime_range;
 
   /**
+   * @brief problem 参数
+   */
+  const Parameter* parameter;
+
+  /**
    * @brief 缓存
    * @details 同一请求的所有工作线程共享这一份: 并行阶段只读, 新增条目先落在任务私有的
    * StoreBuffer 上, 屏障之后由单线程归档进本表。
@@ -169,7 +174,7 @@ class Load {
 
   virtual LabelsetValueBitset* get_order_labelset_value_bitset() = 0;
 
-  virtual std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) = 0;
+  virtual std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard);
 
   virtual void fill_orders(std::vector<const Order*>& orders,
                            OrderFillMode mode = OrderFillMode::kStandard) = 0;
@@ -179,6 +184,10 @@ class Load {
   [[nodiscard]] virtual int get_order_count() const = 0;
 
   [[nodiscard]] virtual int get_activity_count() const = 0;
+
+  [[nodiscard]] virtual bool more_pick_nodes() const = 0;
+
+  [[nodiscard]] virtual bool more_drop_nodes() const = 0;
 
  protected:
   [[nodiscard]] const std::vector<std::int64_t>& get_peak_load_dims_sp() const;
@@ -215,41 +224,4 @@ class Load {
    * @return 链上全部节点都可行时返回 true
    */
   [[nodiscard]] bool propagate_time_window(bool stop_on_infeasible) const;
-};
-
-/**
- * @brief the load of SPMD VRP pattern
- */
-class LoadSPMD : public Load {
- public:
-  explicit LoadSPMD(LoadContext* context) : Load(context) {};
-
-  explicit LoadSPMD(const Load* other) : Load(other) {};
-
-  ~LoadSPMD() override;
-
-  int get_pick_node_count() override;
-
-  int get_drop_node_count() override;
-
-  [[nodiscard]] const std::vector<std::int64_t>& get_peak_load_dims() const override;
-
-  [[nodiscard]] const std::vector<std::int64_t>& get_total_load_dims() const override;
-
-  LabelsetValueBitset* get_pick_loc_labelset_value_bitset() override;
-
-  LabelsetValueBitset* get_drop_loc_labelset_value_bitset() override;
-
-  LabelsetValueBitset* get_order_labelset_value_bitset() override;
-
-  std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) override;
-
-  void fill_orders(std::vector<const Order*>& orders,
-                   OrderFillMode mode = OrderFillMode::kStandard) override;
-
-  std::vector<Activity*> get_pick_activities() override;
-
-  [[nodiscard]] int get_order_count() const override;
-
-  [[nodiscard]] int get_activity_count() const override;
 };

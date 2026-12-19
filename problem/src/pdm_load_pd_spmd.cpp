@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "pdm_load.h"
+#include "pdm_load_pd_spmd.h"
 
 // ====== implement of Load SPMD ======
 LoadSPMD::~LoadSPMD() = default;
@@ -17,7 +17,8 @@ const std::vector<std::int64_t>& LoadSPMD::get_peak_load_dims() const {
 }
 
 const std::vector<std::int64_t>& LoadSPMD::get_total_load_dims() const {
-  return this->get_peak_load_dims_sp();
+  (void)this->get_peak_load_dims_sp();
+  return this->route_profile->total_load_dims;
 }
 
 LabelsetValueBitset* LoadSPMD::get_pick_loc_labelset_value_bitset() {
@@ -32,13 +33,8 @@ LabelsetValueBitset* LoadSPMD::get_order_labelset_value_bitset() {
   return this->get_order_labelset_value_bitset_sp();
 }
 
-std::vector<const Order*> LoadSPMD::get_orders(const OrderFillMode mode) {
-  std::vector<const Order*> res;
-  this->fill_orders(res, mode);
-  return res;
-}
-
 void LoadSPMD::fill_orders(std::vector<const Order*>& orders, const OrderFillMode mode) {
+  orders.clear();
   if (mode == OrderFillMode::kFast) {
     if (this->first_node->next->activity_type != ActivityType::kPick) {
       return;
@@ -48,15 +44,18 @@ void LoadSPMD::fill_orders(std::vector<const Order*>& orders, const OrderFillMod
       orders.push_back(tail_activity->order);
       tail_activity = tail_activity->prev;
     }
-    return;
-  }
-  for (Node* node = this->first_node->next.get(); node != nullptr; node = node->next.get()) {
-    if (!node->is_drop()) {
-      continue;
+  } else if (mode == OrderFillMode::kStandard) {
+    for (const Node* node = this->first_node->next.get(); node != nullptr;
+         node = node->next.get()) {
+      if (node->is_pick()) {
+        continue;
+      }
+      for (const Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
+        orders.push_back(activity->order);
+      }
     }
-    for (Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
-      orders.push_back(activity->order);
-    }
+  } else {
+    throw std::invalid_argument("the OrderFillMode is not supported");
   }
 }
 
@@ -86,3 +85,7 @@ int LoadSPMD::get_activity_count() const {
   }
   return this->first_node->next->get_activity_count() * 2;
 }
+
+bool LoadSPMD::more_pick_nodes() const { return false; }
+
+bool LoadSPMD::more_drop_nodes() const { return true; }

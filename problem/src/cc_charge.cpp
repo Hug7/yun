@@ -85,7 +85,6 @@ class LoadChargeView final : public ChargeLoadView {
       return;
     }
     this->orders_loaded_ = true;
-    tls_orders.clear();
     tls_order_pick_locs.clear();
     tls_order_drop_locs.clear();
     int pre_ind = -1;

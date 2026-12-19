@@ -25,11 +25,11 @@
 #include "pdm_activity.h"
 #include "pdm_context.h"
 #include "pdm_load.h"
+#include "pdm_load_pd_spmd.h"
 #include "pdm_node.h"
 #include "pdm_order.h"
 #include "pdm_parameter.h"
 #include "pdm_time_window_pattern.h"
-#include "prob_pattern.h"
 #include "se_scenario.h"
 
 namespace {
@@ -311,6 +311,23 @@ TEST_F(HcLoadUnloadPolicyEvalTest, EmptyPickOnlyDropOnlyAndSingleDropLoadsPass) 
   tail = this->AppendPick(tail, {b});
   tail = this->AppendDrop(tail, {b, a});
   ExpectPolicies(single_drop, true, true);
+}
+
+TEST_F(HcLoadUnloadPolicyEvalTest, SharedPolicyHelperMatchesPoliciesAndHandlesNone) {
+  Order* a = this->MakeOrder(0);
+  Order* b = this->MakeOrder(1);
+  Load* load = this->MakeLoad();
+  Node* tail = load->first_node.get();
+  tail = this->AppendPick(tail, {a});
+  tail = this->AppendPick(tail, {b});
+  tail = this->AppendDrop(tail, {a});
+  tail = this->AppendDrop(tail, {b});
+  ExpectPolicies(load, true, false);
+
+  EXPECT_TRUE(satisfies_load_unload_policy(load, LoadUnloadPolicyType::kFifo));
+  EXPECT_FALSE(satisfies_load_unload_policy(load, LoadUnloadPolicyType::kFilo));
+  EXPECT_TRUE(satisfies_load_unload_policy(load, LoadUnloadPolicyType::kNone));
+  EXPECT_FALSE(satisfies_load_unload_policy(nullptr, LoadUnloadPolicyType::kNone));
 }
 
 }  // namespace

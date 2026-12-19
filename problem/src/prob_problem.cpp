@@ -10,6 +10,9 @@
 #include <stdexcept>
 
 #include "pdm_solution.h"
+#include "prob_pattern_pd_mpmd.h"
+#include "prob_pattern_pd_mpsd.h"
+#include "prob_pattern_pd_spmd.h"
 #include "prob_policy.h"
 
 // ====== implement of Problem ======
@@ -35,8 +38,11 @@ Problem::Problem(const Scenario* scenario, Parameter* parameter)
     case PickDropPatternType::kSpmd:
       this->pd_pattern = std::make_unique<PatternSPMD>();
       break;
+    case PickDropPatternType::kMpsd:
+      this->pd_pattern = std::make_unique<PatternMPSD>();
+      break;
     case PickDropPatternType::kMpmd:
-      throw std::invalid_argument("unsupported pick drop pattern!");
+      this->pd_pattern = std::make_unique<PatternMPMD>();
       break;
     default:
       throw std::invalid_argument("invalid pick drop pattern!");

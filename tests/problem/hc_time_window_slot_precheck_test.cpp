@@ -27,11 +27,13 @@
 #include "hc_manager.h"
 #include "pdm_context.h"
 #include "pdm_load.h"
+#include "pdm_load_pd_spmd.h"
 #include "pdm_node.h"
 #include "pdm_order.h"
 #include "pdm_parameter.h"
 #include "pdm_time_window_pattern.h"
 #include "prob_pattern.h"
+#include "prob_pattern_pd_spmd.h"
 #include "se_scenario.h"
 
 namespace {

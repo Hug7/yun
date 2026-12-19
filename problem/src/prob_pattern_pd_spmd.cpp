@@ -3,21 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "prob_pattern_pd_spmd.h"
+
+#include <memory>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
-#include "prob_pattern.h"
+#include "pdm_load_pd_spmd.h"
 
 // ====== implement of PatternSPMD ======
-Node* PatternSPMD::find_load_first_pick_node(Load* load) const {
-  auto& node = load->first_node->next;
-  if (node->is_pick()) {
-    return node.get();
-  }
-  return nullptr;
-}
-
 Node* PatternSPMD::find_load_last_pick_node(Load* load) const {
   auto& node = load->first_node->next;
   if (node->is_pick()) {
@@ -30,14 +25,6 @@ Node* PatternSPMD::find_load_first_drop_node(Load* load) const {
   auto& node = load->first_node->next;
   if (node->is_pick()) {
     return node->next.get();
-  }
-  return nullptr;
-}
-
-Node* PatternSPMD::find_load_last_drop_node(Load* load) const {
-  auto node = load->last_node->prev;
-  if (node->is_drop()) {
-    return node;
   }
   return nullptr;
 }

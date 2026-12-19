@@ -5,6 +5,9 @@
 
 #include "prob_pattern.h"
 
+#include <memory>
+
+#include "hc_load_unload_policy.h"
 #include "pdm_node.h"
 
 Node* PickDropPattern::find_first_pick_node(Node::UPtr& node) const {
@@ -65,11 +68,13 @@ Node* PickDropPattern::find_load_first_pick_node(Load* load) const {
 }
 
 Node* PickDropPattern::find_load_last_pick_node(Load* load) const {
-  Node* node = load->last_node->prev;
+  Node* node = load->first_node->next.get();
+  Node* prev_node = node;
   while (node != nullptr) {
-    if (node->is_pick()) {
-      return node;
+    if (node->is_drop()) {
+      return prev_node;
     }
+    prev_node = node;
     node = node->prev;
   }
   return nullptr;

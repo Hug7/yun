@@ -13,6 +13,7 @@
 #include "bdm_location.h"
 #include "pdm_node.h"
 #include "prob_pattern.h"
+#include "prob_pattern_pd_spmd.h"
 
 namespace {
 

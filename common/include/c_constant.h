@@ -42,8 +42,6 @@ static inline const std::unordered_map<std::string, ActivityType> kActivityTypeM
 };
 
 enum class PickDropPatternType {
-  // single pick location and single drop location
-  kSpsd,
   // single pick location and multi drop locations
   kSpmd,
   // multi pick locations and multi drop locations
@@ -81,8 +79,6 @@ constexpr customize_t enum_name<ActivityType>(ActivityType value) noexcept {
 template <>
 constexpr customize_t enum_name<PickDropPatternType>(PickDropPatternType value) noexcept {
   switch (value) {
-    case PickDropPatternType::kSpsd:
-      return "SPSD";
     case PickDropPatternType::kSpmd:
       return "SPMD";
     case PickDropPatternType::kMpmd:

@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "bdm_available_vehicle.h"
 #include "bdm_cargo_order.h"
 #include "bdm_carrier.h"
 #include "bdm_dimension.h"
@@ -27,11 +26,12 @@
 #include "hc_manager.h"
 #include "pdm_context.h"
 #include "pdm_load.h"
+#include "pdm_load_pd_spmd.h"
 #include "pdm_node.h"
 #include "pdm_order.h"
 #include "pdm_parameter.h"
 #include "pdm_time_window_pattern.h"
-#include "prob_pattern.h"
+#include "prob_pattern_pd_spmd.h"
 #include "se_scenario.h"
 
 namespace {

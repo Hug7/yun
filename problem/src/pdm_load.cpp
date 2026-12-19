@@ -15,6 +15,7 @@
 LoadContext::LoadContext(const Scenario* scenario, const Parameter* parameter)
     : scenario(scenario),
       plan_datetime_range(parameter->plan_datetime_range.get()),
+      parameter(parameter),
       cache(std::make_unique<Cache>(parameter)) {}
 
 // ====== implement of Load ======
