@@ -8,11 +8,6 @@
 #include "hc_constraint.h"
 
 /**
- * @brief 判断 load 的节点链是否满足装卸策略
- */
-bool satisfies_load_unload_policy(const Load* load, LoadUnloadPolicyType policy);
-
-/**
  * @brief 硬约束-装卸策略FILO
  */
 class HcLoadUnloadPolicyFILO : public HardConstraint {
