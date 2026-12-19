@@ -92,6 +92,8 @@ class FakeLoad : public Load {
   std::vector<Activity*> get_pick_activities() override { return {}; }
   int get_order_count() const override { return 0; }
   int get_activity_count() const override { return 0; }
+  bool more_pick_nodes() const override { return false; }
+  bool more_drop_nodes() const override { return false; }
 
  private:
   FakeLoad(FakeLoadContext context, LabelsetValueBitset::UPtr order_bitset,
