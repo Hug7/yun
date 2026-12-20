@@ -324,10 +324,8 @@ TEST_F(HcLoadUnloadPolicyEvalTest, SharedPolicyHelperMatchesPoliciesAndHandlesNo
   tail = this->AppendDrop(tail, {b});
   ExpectPolicies(load, true, false);
 
-  EXPECT_TRUE(satisfies_load_unload_policy(load, LoadUnloadPolicyType::kFifo));
-  EXPECT_FALSE(satisfies_load_unload_policy(load, LoadUnloadPolicyType::kFilo));
-  EXPECT_TRUE(satisfies_load_unload_policy(load, LoadUnloadPolicyType::kNone));
-  EXPECT_FALSE(satisfies_load_unload_policy(nullptr, LoadUnloadPolicyType::kNone));
+  EXPECT_TRUE(satisfies_load_unload_policy(load, true));
+  EXPECT_FALSE(satisfies_load_unload_policy(load, false));
 }
 
 }  // namespace

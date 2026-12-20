@@ -8,7 +8,24 @@
 #include <algorithm>
 #include <unordered_map>
 
-namespace {
+// ====== implement of HcLoadUnloadPolicyFILO ======
+HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
+  if (satisfies_load_unload_policy(load, false)) {
+    return HardConstrScore(code);
+  }
+  return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                         InfeasibleReasonCollection::kFiloLoadUnloadPolicy);
+}
+
+// ====== implement of HcLoadUnloadPolicyFIFO ======
+HardConstrScore HcLoadUnloadPolicyFIFO::eval(Load* load) {
+  if (satisfies_load_unload_policy(load, true)) {
+    return HardConstrScore(code);
+  }
+  return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
+                         InfeasibleReasonCollection::kFifoLoadUnloadPolicy);
+}
+
 bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
   std::unordered_map<int, int> order_pick_indices;
   int pick_index = -1;
@@ -51,25 +68,6 @@ bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
       prev_max = cur_max;
       has_prev_drop = true;
     }
-  }
+       }
   return true;
-}
-}  // namespace
-
-// ====== implement of HcLoadUnloadPolicyFILO ======
-HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
-  if (satisfies_load_unload_policy(load, false)) {
-    return HardConstrScore(code);
-  }
-  return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                         InfeasibleReasonCollection::kFiloLoadUnloadPolicy);
-}
-
-// ====== implement of HcLoadUnloadPolicyFIFO ======
-HardConstrScore HcLoadUnloadPolicyFIFO::eval(Load* load) {
-  if (satisfies_load_unload_policy(load, true)) {
-    return HardConstrScore(code);
-  }
-  return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                         InfeasibleReasonCollection::kFifoLoadUnloadPolicy);
 }
