@@ -36,13 +36,13 @@ Problem::Problem(const Scenario* scenario, Parameter* parameter)
   this->lu_policy = LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy);
   switch (this->parameter->pick_drop_pattern) {
     case PickDropPatternType::kSpmd:
-      this->pd_pattern = std::make_unique<PatternSPMD>();
+      this->pd_pattern = std::make_unique<PatternSPMD>(this->parameter);
       break;
     case PickDropPatternType::kMpsd:
-      this->pd_pattern = std::make_unique<PatternMPSD>();
+      this->pd_pattern = std::make_unique<PatternMPSD>(this->parameter);
       break;
     case PickDropPatternType::kMpmd:
-      this->pd_pattern = std::make_unique<PatternMPMD>();
+      this->pd_pattern = std::make_unique<PatternMPMD>(this->parameter);
       break;
     default:
       throw std::invalid_argument("invalid pick drop pattern!");

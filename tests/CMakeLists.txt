@@ -151,6 +151,14 @@ add_executable(prob_pattern_spmd_test problem/prob_pattern_spmd_test.cpp)
 target_link_libraries(prob_pattern_spmd_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME prob_pattern_spmd_test COMMAND prob_pattern_spmd_test)
 
+add_executable(prob_pattern_mpsd_test problem/prob_pattern_mpsd_test.cpp)
+target_link_libraries(prob_pattern_mpsd_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME prob_pattern_mpsd_test COMMAND prob_pattern_mpsd_test)
+
+add_executable(prob_pattern_mpmd_test problem/prob_pattern_mpmd_test.cpp)
+target_link_libraries(prob_pattern_mpmd_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME prob_pattern_mpmd_test COMMAND prob_pattern_mpmd_test)
+
 add_executable(visual_manager_test problem/visual_manager_test.cpp)
 target_link_libraries(visual_manager_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME visual_manager_test COMMAND visual_manager_test)

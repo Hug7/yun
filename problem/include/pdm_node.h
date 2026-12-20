@@ -181,12 +181,19 @@ class Node {
   [[nodiscard]] int get_activity_count() const;
 };
 
+class Load;
+
 namespace NodeFactory {
 Node::UPtr create_pick_node(const Order* order, Activity::UPtr activity);
 
 Node::UPtr create_drop_node(const Order* order, Activity::UPtr activity);
 
-std::pair<Node::UPtr, Node::UPtr> create_pair_node(const Order* order);
+/**
+ * @brief 用订单的 pick/drop 节点初始化空 load。
+ * @param load 空 load：first_node 为 START，其后为 END。
+ * @param order 要放入 load 的订单。
+ */
+void init_empty_load(Load* load, const Order* order);
 }  // namespace NodeFactory
 
 namespace NodeOps {

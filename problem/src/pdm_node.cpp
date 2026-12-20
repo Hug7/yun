@@ -14,6 +14,7 @@
 
 #include "bdm_time_window.h"
 #include "bdm_time_window_utils.h"
+#include "pdm_load.h"
 #include "pdm_time_window_key.h"
 
 // ====== implement of Node ======
@@ -213,14 +214,13 @@ Node::UPtr NodeFactory::create_drop_node(const Order* order, Activity::UPtr acti
   return std::make_unique<Node>(ActivityType::kDrop, order->drop_loc, std::move(activity));
 }
 
-std::pair<Node::UPtr, Node::UPtr> NodeFactory::create_pair_node(const Order* order) {
-  auto activities_it = ActivityFactory::create_pair_activity(order);
-  auto pick_node = std::make_unique<Node>(ActivityType::kPick, order->pick_loc);
-  auto drop_node = std::make_unique<Node>(ActivityType::kDrop, order->drop_loc);
-  pick_node->add_front_activity(std::move(activities_it.first));
-  drop_node->add_back_activity(std::move(activities_it.second));
+void NodeFactory::init_empty_load(Load* load, const Order* order) {
+  auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+  auto pick_node = create_pick_node(order, std::move(pick_activity));
+  auto drop_node = create_drop_node(order, std::move(drop_activity));
 
-  return std::make_pair(std::move(pick_node), std::move(drop_node));
+  NodeOps::attach_chain_after(pick_node.get(), std::move(drop_node));
+  NodeOps::attach_chain_after(load->first_node.get(), std::move(pick_node));
 }
 
 // ====== implement of NodeFactory ======

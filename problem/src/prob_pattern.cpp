@@ -69,7 +69,10 @@ Node* PickDropPattern::find_load_first_pick_node(Load* load) const {
 
 Node* PickDropPattern::find_load_last_pick_node(Load* load) const {
   Node* node = load->first_node->next.get();
-  Node* prev_node = node;
+  Node* prev_node = nullptr;
+  if (node->is_pick()) {
+    prev_node = node;
+  }
   while (node != nullptr) {
     if (node->is_drop()) {
       return prev_node;

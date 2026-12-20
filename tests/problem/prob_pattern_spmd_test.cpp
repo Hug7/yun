@@ -13,6 +13,7 @@
 #include "bdm_location.h"
 #include "pdm_node.h"
 #include "prob_pattern.h"
+#include "prob_pattern_append_order_test_helper.h"
 #include "prob_pattern_pd_spmd.h"
 
 namespace {
@@ -83,7 +84,7 @@ constexpr std::int64_t d(const int from, const int to) { return from == to ? 0 :
 
 }  // namespace
 
-TEST(PatternSpmdEstimateDropDeltaDist, AppendsAfterAnchorAndBeforeSuccessor) {
+TEST(PatternSPMDTest, AppendsAfterAnchorAndBeforeSuccessor) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
@@ -101,7 +102,7 @@ TEST(PatternSpmdEstimateDropDeltaDist, AppendsAfterAnchorAndBeforeSuccessor) {
   EXPECT_EQ(successor->prev, anchor);
 }
 
-TEST(PatternSpmdEstimateDropDeltaDist, SingleDropAtAnchorLocationCostsNothing) {
+TEST(PatternSPMDTest, SingleDropAtAnchorLocationCostsNothing) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
@@ -115,7 +116,7 @@ TEST(PatternSpmdEstimateDropDeltaDist, SingleDropAtAnchorLocationCostsNothing) {
   EXPECT_EQ(delta, 0);
 }
 
-TEST(PatternSpmdEstimateDropDeltaDist, UsesFirstAndLastDropLocationsOnly) {
+TEST(PatternSPMDTest, UsesFirstAndLastDropLocationsOnly) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
@@ -131,7 +132,7 @@ TEST(PatternSpmdEstimateDropDeltaDist, UsesFirstAndLastDropLocationsOnly) {
   EXPECT_EQ(delta, d(2, 3) + d(1, 4) - d(2, 4));
 }
 
-TEST(PatternSpmdEstimateDropDeltaDist, RepeatedDropLocationsDoNotDoubleCount) {
+TEST(PatternSPMDTest, RepeatedDropLocationsDoNotDoubleCount) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
@@ -145,7 +146,7 @@ TEST(PatternSpmdEstimateDropDeltaDist, RepeatedDropLocationsDoNotDoubleCount) {
   EXPECT_EQ(delta, d(3, 5) + d(5, 4) - d(3, 4));
 }
 
-TEST(PatternSpmdEstimateDropDeltaDist, InsertsBeforeExistingDropNode) {
+TEST(PatternSPMDTest, InsertsBeforeExistingDropNode) {
   const auto dist_matrix = BuildDistMatrix();
   LocationPool locs;
   NodeChain chain;
@@ -158,4 +159,97 @@ TEST(PatternSpmdEstimateDropDeltaDist, InsertsBeforeExistingDropNode) {
       PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));
 
   EXPECT_EQ(delta, d(2, 5) + d(5, 3) - d(2, 3));
+}
+
+namespace {
+
+using pattern_test::AppendOrderScenario;
+using pattern_test::NodeExpectation;
+
+}  // namespace
+
+TEST(PatternSPMDTest, AppendToEmptyLoadCreatesPickThenDropNode) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0}},
+                                    });
+}
+
+TEST(PatternSPMDTest, AppendSamePickLocationAppendsPickAndCreatesDropNodeAtTail) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0, 1}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0}},
+                                        {ActivityType::kDrop, scenario.loc(4), {1}},
+                                    });
+}
+
+TEST(PatternSPMDTest, AppendSameDropLocationAppendsToLastDropNode) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  scenario.set_sites(2, 0, 4);
+
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(2)));
+
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0, 1, 2}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0}},
+                                        {ActivityType::kDrop, scenario.loc(4), {1, 2}},
+                                    });
+}
+
+TEST(PatternSPMDTest, AppendRejectsDifferentPickLocationWithoutChangingRoute) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  const std::vector<NodeExpectation> before = scenario.snapshot(load.get());
+
+  scenario.set_sites(2, 1, 4);
+  EXPECT_FALSE(pattern.append_order_to_load(load.get(), scenario.order(2)));
+
+  EXPECT_EQ(scenario.snapshot(load.get()), before);
+  scenario.expect_invariants(load.get());
+}
+
+TEST(PatternSPMDTest, AppendInvalidatesRouteProfileCaches) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+
+  for (int field = 0; field < static_cast<int>(LoadRouteProfileField::kFieldsCount); ++field) {
+    load->route_profile->set_dirty_mark(static_cast<LoadRouteProfileField>(field));
+  }
+  scenario.set_sites(1, 0, 4);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+
+  for (int field = 0; field < static_cast<int>(LoadRouteProfileField::kFieldsCount); ++field) {
+    EXPECT_FALSE(load->route_profile->get_dirty_mark(static_cast<LoadRouteProfileField>(field)))
+        << "field " << field;
+  }
 }

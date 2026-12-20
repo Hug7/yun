@@ -80,6 +80,7 @@ class HcPrecheckTest : public ::testing::Test {
     this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
     this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
+    this->pattern = std::make_unique<PatternSPMD>(this->parameter);
   }
 
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, std::int64_t capacity) {
@@ -141,9 +142,9 @@ class HcPrecheckTest : public ::testing::Test {
   }
 
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders, const Vehicle* vehicle) {
-    auto load = this->pattern.create_load(this->context);
+    auto load = this->pattern->create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load.get(), order);
+      this->pattern->append_order_to_load(load.get(), order);
     }
     load->vehicle = vehicle;
     this->loads_.push_back(std::move(load));
@@ -170,7 +171,7 @@ class HcPrecheckTest : public ::testing::Test {
   Parameter* parameter{nullptr};
   LoadContext* context{nullptr};
   Carrier* carrier{nullptr};
-  PatternSPMD pattern;
+  std::unique_ptr<PatternSPMD> pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
   Load::VecUPtr loads_;
@@ -211,7 +212,7 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
   const Segment check({this->MakeOrder(4, pick, drop2, 3)});
   const auto inserted =
-      this->pattern.insert_segment_at(load, &check, InsertSlot(ActivityType::kDrop, 0));
+      this->pattern->insert_segment_at(load, &check, InsertSlot(ActivityType::kDrop, 0));
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
 }

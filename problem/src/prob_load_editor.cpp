@@ -49,7 +49,7 @@ Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders,
                              const VehicleResource& vehicle_resource) const {
   auto load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
   for (const auto order : orders) {
-    this->problem->pd_pattern->insert_last_delivery(load.get(), order);
+    this->problem->pd_pattern->append_order_to_load(load.get(), order);
   }
   // try using different vehicle
   LoadConstrProfile::UPtr best_profile = nullptr;
@@ -89,7 +89,7 @@ Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders, const Vehi
   // 局部丢弃式写缓冲: 调用方传入非空时, 本 Load 的时间窗重算只落该缓冲、不污染共享冻结表
   load->store_buffer = store_buffer;
   for (const auto order : orders) {
-    this->problem->pd_pattern->insert_last_delivery(load.get(), order);
+    this->problem->pd_pattern->append_order_to_load(load.get(), order);
   }
   load->change_vehicle(vehicle);
   this->problem->eval_load(load.get());

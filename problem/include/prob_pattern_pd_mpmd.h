@@ -9,13 +9,13 @@
 
 class PatternMPMD : public PickDropPattern {
  public:
-  PatternMPMD() : PickDropPattern() {}
+  explicit PatternMPMD(const Parameter* _parameter) : PickDropPattern(_parameter) {}
 
   Load::UPtr create_load(LoadContext* context) const override;
 
   Load::UPtr deep_copy_load(const Load* other) const override;
 
-  bool insert_last_delivery(Load* load, const Order* order) const override;
+  bool append_order_to_load(Load* load, const Order* order) const override;
 
   std::vector<InsertSlot> enumerate_insert_slots(Load* load, const Segment* segment) const override;
 

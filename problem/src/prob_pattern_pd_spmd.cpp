@@ -156,22 +156,13 @@ Load::UPtr PatternSPMD::deep_copy_load(const Load* other) const {
   return std::make_unique<LoadSPMD>(other);
 }
 
-bool PatternSPMD::insert_last_delivery(Load* load, const Order* order) const {
+bool PatternSPMD::append_order_to_load(Load* load, const Order* order) const {
   // 重置route profile
   load->reset_route_profile();
   // 找到第一个pick node
   Node* first_pick_node = this->find_load_first_pick_node(load);
   if (first_pick_node == nullptr) {
-    // case of empty load
-    auto node_pair_it = NodeFactory::create_pair_node(order);
-    // connect previous
-    node_pair_it.first->prev = load->first_node.get();
-    node_pair_it.second->prev = node_pair_it.first.get();
-    load->last_node->prev = node_pair_it.second.get();
-    // connect next
-    node_pair_it.second->next = std::move(load->first_node->next);
-    node_pair_it.first->next = std::move(node_pair_it.second);
-    load->first_node->next = std::move(node_pair_it.first);
+    NodeFactory::init_empty_load(load, order);
   } else {
     // 校验第一个pick node和order的pick loc是否一致
     if (first_pick_node->loc != order->pick_loc) {
@@ -179,7 +170,7 @@ bool PatternSPMD::insert_last_delivery(Load* load, const Order* order) const {
     }
     auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
     // insert pick activity
-    first_pick_node->add_front_activity(std::move(pick_activity));
+    first_pick_node->add_back_activity(std::move(pick_activity));
     // insert drop activity
     // A->B, insert C to A->C->B
     // A=last drop node, B=last node, C=current drop node
@@ -188,7 +179,7 @@ bool PatternSPMD::insert_last_delivery(Load* load, const Order* order) const {
       auto cur_drop_node = NodeFactory::create_drop_node(order, std::move(drop_activity));
       NodeOps::attach_chain_after(last_drop_node, std::move(cur_drop_node));
     } else {
-      last_drop_node->add_front_activity(std::move(drop_activity));
+      last_drop_node->add_back_activity(std::move(drop_activity));
     }
   }
   return true;

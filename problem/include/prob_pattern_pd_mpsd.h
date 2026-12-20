@@ -9,7 +9,7 @@
 
 class PatternMPSD : public PickDropPattern {
  public:
-  PatternMPSD() : PickDropPattern() {}
+  explicit PatternMPSD(const Parameter* _parameter) : PickDropPattern(_parameter) {}
 
   Node* find_load_last_pick_node(Load* load) const override;
 
@@ -19,7 +19,7 @@ class PatternMPSD : public PickDropPattern {
 
   Load::UPtr deep_copy_load(const Load* other) const override;
 
-  bool insert_last_delivery(Load* load, const Order* order) const override;
+  bool append_order_to_load(Load* load, const Order* order) const override;
 
   std::vector<InsertSlot> enumerate_insert_slots(Load* load, const Segment* segment) const override;
 

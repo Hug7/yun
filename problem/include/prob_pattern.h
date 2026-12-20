@@ -11,6 +11,7 @@
 
 #include "pdm_load.h"
 #include "pdm_node.h"
+#include "pdm_parameter.h"
 #include "pdm_segment.h"
 
 /**
@@ -29,6 +30,12 @@ struct InsertSlot {
 };
 
 class PickDropPattern {
+ protected:
+  /**
+   * @brief problem 参数
+   */
+  const Parameter* parameter;
+
  public:
   virtual ~PickDropPattern() = default;
 
@@ -52,7 +59,12 @@ class PickDropPattern {
 
   virtual Load::UPtr deep_copy_load(const Load* other) const = 0;
 
-  virtual bool insert_last_delivery(Load* load, const Order* order) const = 0;
+  /**
+   * @brief 向 load 追加一个 order，使其成为当前车次最后送达的 order
+   * @details 写入该 order 的 pick/drop activity；pick 位置由 pattern 与 load_unload_policy 决定。
+   * @return false 时 load 的 node / activity 链不变
+   */
+  virtual bool append_order_to_load(Load* load, const Order* order) const = 0;
 
   /**
    * @brief 枚举 segment 可插入 load 的位置
@@ -81,5 +93,5 @@ class PickDropPattern {
   virtual std::vector<std::int64_t> estimate_insert_delta_dists(
       Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const = 0;
 
-  PickDropPattern() = default;
+  explicit PickDropPattern(const Parameter* _parameter) : parameter(_parameter) {}
 };
