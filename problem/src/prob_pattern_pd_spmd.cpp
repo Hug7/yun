@@ -32,7 +32,7 @@ Node* PatternSPMD::find_load_first_drop_node(Load* load) const {
 std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
                                                             const Segment* segment) const {
   const std::vector<const Order*>& orders = segment->orders;
-  if (orders.empty()) {
+  if (load->is_empty() || orders.empty()) {
     return {};
   }
   // SPMD 下 segment 内所有订单必须共享同一提货点, 且与 load 唯一的 pick node 一致
@@ -47,11 +47,12 @@ std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
     return {};
   }
   // 送货侧是唯一的自由度: k 个 drop node 对应 k+1 个插入位
+  const int pick_node_count = load->get_pick_node_count();
   const int drop_node_count = load->get_drop_node_count();
   std::vector<InsertSlot> slots;
   slots.reserve(drop_node_count + 1);
-  for (int ind = 0; ind <= drop_node_count; ++ind) {
-    slots.emplace_back(ActivityType::kDrop, ind);
+  for (int drop_ind = 0; drop_ind <= drop_node_count; ++drop_ind) {
+    slots.push_back(InsertSlot{.pick_ind = pick_node_count, .drop_ind = drop_ind});
   }
   return slots;
 }
@@ -67,15 +68,20 @@ std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment*
         "PickDropPattern function insert_segment_at not allow `segment` is empty!");
   }
   const std::vector<const Order*>& orders = segment->orders;
+  const int pick_node_count = load->get_pick_node_count();
+  const int drop_node_count = load->get_drop_node_count();
+  if (slot.pick_ind != pick_node_count || slot.drop_ind < 0 || slot.drop_ind > drop_node_count) {
+    return {};
+  }
   // 提货侧: SPMD 下全部并入唯一 pick node
   Node* pick_node = this->find_load_first_pick_node(load);
   if (pick_node->loc != orders.front()->pick_loc) {
     return {};
   }
   // 解析锚点: 新片段插在 anchor 之后。首尾 depot 哨兵会被 change_vehicle 替换, 故每次重新解析
-  Node* anchor = load->last_node->prev;
-  for (int ind = 0; ind < slot.ind; ++ind) {
-    anchor = anchor->prev;
+  Node* anchor = pick_node;
+  for (int drop_ind = 0; drop_ind < slot.drop_ind; ++drop_ind) {
+    anchor = anchor->next.get();
   }
   Node* cursor = anchor;
   Node* successor = anchor->next.get();
@@ -141,8 +147,8 @@ std::vector<std::int64_t> PatternSPMD::estimate_insert_delta_dists(
 
   const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
   for (int u = 0; u < slot_len; ++u) {
-    delta_dists[u] =
-        estimate_drop_delta_dist(dist_matrix, anchors[slots[u].ind], first_drop_loc, last_drop_loc);
+    delta_dists[u] = estimate_drop_delta_dist(
+        dist_matrix, anchors[drop_node_count - slots[u].drop_ind], first_drop_loc, last_drop_loc);
   }
 
   return delta_dists;

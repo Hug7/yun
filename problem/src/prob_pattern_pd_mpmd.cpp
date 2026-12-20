@@ -60,7 +60,20 @@ bool PatternMPMD::append_order_to_load(Load* load, const Order* order) const {
 
 std::vector<InsertSlot> PatternMPMD::enumerate_insert_slots(Load* load,
                                                             const Segment* segment) const {
-  throw std::logic_error("not implemented");
+  if (load->is_empty() || segment->orders.empty()) {
+    return {};
+  }
+  const int pick_node_count = load->get_pick_node_count();
+  const int drop_node_count = load->get_drop_node_count();
+  std::vector<InsertSlot> slots;
+  slots.reserve(static_cast<std::size_t>(pick_node_count + 1) *
+                static_cast<std::size_t>(drop_node_count + 1));
+  for (int pick_ind = 0; pick_ind <= pick_node_count; ++pick_ind) {
+    for (int drop_ind = 0; drop_ind <= drop_node_count; ++drop_ind) {
+      slots.push_back(InsertSlot{.pick_ind = pick_ind, .drop_ind = drop_ind});
+    }
+  }
+  return slots;
 }
 
 std::vector<Activity*> PatternMPMD::insert_segment_at(Load* load, const Segment* segment,

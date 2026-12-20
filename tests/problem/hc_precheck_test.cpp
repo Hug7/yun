@@ -212,7 +212,7 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
   const Segment check({this->MakeOrder(4, pick, drop2, 3)});
   const auto inserted =
-      this->pattern->insert_segment_at(load, &check, InsertSlot(ActivityType::kDrop, 0));
+      this->pattern->insert_segment_at(load, &check, InsertSlot{1, 1});
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
 }

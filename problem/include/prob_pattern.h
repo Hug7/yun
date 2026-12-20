@@ -16,17 +16,14 @@
 
 /**
  * @brief segment 在 load 中的插入位置
- * @details node_type 指定插入区(PICK 区/DROP 区); index 表示"插入后, 新片段前/后剩余的原有 node
- * 数": PICK 区从前往后数(新片段前面剩余 index 个 pick node), DROP 区从后往前数(新片段后面剩余 index
- * 个 drop node)。取值区间为 [0, 该区 node 数], 首尾 depot 哨兵不参与计数。
+ * @details pick_ind / drop_ind 是插入点前该类型 node 的数量, 取值 0..该类型 node 总数。
+ * 插入点位于该区第 ind 个 node 之前: 0 为区首, 该类型 node 总数为区尾。
  */
 struct InsertSlot {
-  ActivityType node_type;
-  int ind;
+  int pick_ind = 0;
+  int drop_ind = 0;
 
-  InsertSlot() : node_type(ActivityType::kDrop), ind(-1) {}
-
-  InsertSlot(const ActivityType _node_type, const int _ind) : node_type(_node_type), ind(_ind) {}
+  bool operator==(const InsertSlot&) const = default;
 };
 
 class PickDropPattern {

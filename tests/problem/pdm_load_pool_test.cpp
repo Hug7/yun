@@ -46,10 +46,9 @@ TEST(LoadPoolTest, StandardOrdersFollowDropVisitOrderAfterSegmentInsert) {
   auto load = fixture.load_editor()->build({o[0]}, *sol->vehicle_resource);
   ASSERT_NE(load, nullptr);
   const Segment segment({o[1]});
-  ASSERT_FALSE(
-      fixture.problem()
-          ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot(ActivityType::kDrop, 0))
-          .empty());
+  ASSERT_FALSE(fixture.problem()
+                   ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot{1, 1})
+                   .empty());
   const std::vector<const Order*> standard = load->get_orders();
   EXPECT_EQ(standard, (std::vector<const Order*>{o[0], o[1]}));
   EXPECT_EQ(load->get_orders(OrderFillMode::kFast), (std::vector<const Order*>{o[1], o[0]}));

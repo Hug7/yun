@@ -235,6 +235,66 @@ TEST(PatternSPMDTest, AppendRejectsDifferentPickLocationWithoutChangingRoute) {
   scenario.expect_invariants(load.get());
 }
 
+TEST(PatternSPMDTest, EnumerateCountsDropBoundariesFromFront) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  scenario.set_sites(2, 0, 5);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(2)));
+  scenario.set_sites(3, 0, 3);
+  const Segment segment({scenario.order(3)});
+
+  EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
+            (std::vector<InsertSlot>{{1, 0}, {1, 1}, {1, 2}, {1, 3}}));
+}
+
+TEST(PatternSPMDTest, EnumerateEmptySegmentReturnsNoSlots) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  const Segment segment({});
+
+  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
+}
+
+TEST(PatternSPMDTest, EnumerateEmptyLoadReturnsNoSlots) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  const Segment segment({scenario.order(0)});
+
+  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
+}
+
+TEST(PatternSPMDTest, InsertsBetweenDropNodesUsingDropInd) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 0, 3);
+  const Segment segment({scenario.order(2)});
+
+  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 1});
+
+  ASSERT_EQ(inserted.size(), 2u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0, 1, 2}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0}},
+                                        {ActivityType::kDrop, scenario.loc(3), {2}},
+                                        {ActivityType::kDrop, scenario.loc(4), {1}},
+                                    });
+}
+
 TEST(PatternSPMDTest, AppendInvalidatesRouteProfileCaches) {
   AppendOrderScenario scenario;
   PatternSPMD pattern(scenario.parameter());
