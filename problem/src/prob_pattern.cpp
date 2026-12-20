@@ -75,7 +75,7 @@ Node* PickDropPattern::find_load_last_pick_node(Load* load) const {
       return prev_node;
     }
     prev_node = node;
-    node = node->prev;
+    node = node->next.get();
   }
   return nullptr;
 }
