@@ -14,13 +14,13 @@
 一次求解任务的输入数据集：位置、距离矩阵、车型、承运商、订单等。加载和预处理完成后不可修改。
 _Avoid_: 数据源、输入集
 
-**Location**（位置）:
+**Location**（站点）:
 一个地理点位，含经纬度、工作计划、标签、可用车辆集合。
-_Avoid_: 站点、坐标点、点
+_Avoid_: 坐标点、点
 
 **CargoOrder**（货物订单）:
 数据层的取送货任务。有一个提货 Location、一个卸货 Location、时间窗、子订单明细。求解时会被合并或拆分后转为模型层的 Order。
-_Avoid_: 运单、工单
+_Avoid_: 订单、运单、工单
 
 **Vehicle**（车辆）:
 一个车辆实例，属于某个承运商、某个车型，有数量、起始车场（origin_loc）和目的车场（dest_loc）。车场未指定时使用预留空站点（距离/时间恒为 0）。
@@ -55,12 +55,13 @@ _Avoid_: 算子（ruin / repair 才是搜索算子）、工厂、生成器
 一次车辆出车计划。包含一条 Node 链（行驶路径）、一辆分配车辆、路由级聚合属性（LoadRouteProfile）和约束评分。构造时即建立双哨兵 depot：起始车场 Node 和目的车场 Node。`VisualPlanSummary` 中「总车次数 = loads.size()」。
 _Avoid_: 路线、任务、运次、车辆（Vehicle，车次的承载工具）
 
-**Node**（停靠点）:
-Load 的 Node 链上的一个停留点。含位置、计划时间窗（ptws）、从上一 Node 到此的 travel_dist/travel_time，以及一个 Activity 链表。首尾两个 Node 为 depot 哨兵。
+**Node**（节点）:
+Load 的 Node 链上的一个节点。含站点、计划时间窗（ptws）、从上一 Node 到此的 travel_dist/travel_time，以及一个 Activity 链表。首尾两个 Node 为 depot 哨兵。
 _Avoid_: 站点、访问点
 
 **Activity**（活动）:
-在某个 Node 上针对特定 Order 的动作：取货（pick）或送货（drop）。每个 Order 产生一对 Activity，pair 创建函数保证取货在前、送货在后。
+在某个 Node 上针对特定 Order 的动作：取货（pick）或送货（drop）。每个 Order 都有一对 Activity 并且 Pick Activity 始终在 Drop Activity 前访问。
+在 VRP\TSP 场景下所有 Pick Activity 都在 Drop Activity 前访问。
 
 **Depot**（车场）:
 Load 的 Node 链的起点或终点。由 Vehicle 的 origin_loc / dest_loc 决定；车辆未指定车场时使用预留空站点，其到任意位置的距离和时间均为 0。
