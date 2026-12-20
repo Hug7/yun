@@ -250,7 +250,7 @@ void Load::remove_activities(const std::vector<Activity*>& activities) const {
     Node* cur_node = activity->owner_node;
     if (cur_node->remove_activity(activity)) {
       // node 已无 activity: 摘除并释放(cur_node 必为前驱 next 所指)
-      NodeOps::splice_out(cur_node->prev->next, cur_node);
+      NodeOps::detach_range(cur_node->prev->next, cur_node);
     }
   }
 }

@@ -99,7 +99,7 @@ std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment*
     } else {
       auto drop_node = NodeFactory::create_drop_node(order, std::move(drop_activity));
       Node* new_drop_node = drop_node.get();
-      NodeOps::splice_in_after(cursor, std::move(drop_node));
+      NodeOps::attach_chain_after(cursor, std::move(drop_node));
       cursor = new_drop_node;
     }
   }
@@ -177,24 +177,18 @@ bool PatternSPMD::insert_last_delivery(Load* load, const Order* order) const {
     if (first_pick_node->loc != order->pick_loc) {
       return false;
     }
-    auto activities_it = ActivityFactory::create_pair_activity(order);
+    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+    // insert pick activity
+    first_pick_node->add_front_activity(std::move(pick_activity));
+    // insert drop activity
     // A->B, insert C to A->C->B
-    // A=last drop node, B=last node, C=curent drop node
-    first_pick_node->add_front_activity(std::move(activities_it.first));
-    auto last_drop_node = load->last_node->prev;
+    // A=last drop node, B=last node, C=current drop node
+    auto last_drop_node = this->find_load_last_drop_node(load);
     if (last_drop_node->loc != order->drop_loc) {
-      auto cur_drop_node = NodeFactory::create_drop_node(order, std::move(activities_it.second));
-      // Node* cur_drop_node_ptr = cur_drop_node.get();
-      // link C->prev = A
-      cur_drop_node->prev = last_drop_node;
-      // link C->next = B
-      cur_drop_node->next = std::move(last_drop_node->next);
-      // link A->next = C
-      last_drop_node->next = std::move(cur_drop_node);
-      // link B->prev = C
-      load->last_node->prev = last_drop_node->next.get();
+      auto cur_drop_node = NodeFactory::create_drop_node(order, std::move(drop_activity));
+      NodeOps::attach_chain_after(last_drop_node, std::move(cur_drop_node));
     } else {
-      last_drop_node->add_front_activity(std::move(activities_it.second));
+      last_drop_node->add_front_activity(std::move(drop_activity));
     }
   }
   return true;

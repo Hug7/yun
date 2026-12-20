@@ -125,7 +125,7 @@ class HcLoadUnloadPolicyEvalTest : public ::testing::Test {
       node->add_back_activity(std::make_unique<Activity>(type, order));
     }
     Node* raw_node = node.get();
-    NodeOps::splice_in_after(after, std::move(node));
+    NodeOps::attach_chain_after(after, std::move(node));
     return raw_node;
   }
 

@@ -144,6 +144,56 @@ TEST(NodeOwnerNode, SurvivingActivityKeepsOwnerAfterRemove) {
   EXPECT_EQ(survivor->owner_node, pick_node);
 }
 
+TEST(NodeOpsDetachRange, DetachesSingleNodeAndReconnectsNeighbors) {
+  Node::UPtr head = BuildChain();
+  Node* start = head.get();
+  Node* pick_node = start->next.get();
+  Node* drop_node = pick_node->next.get();
+
+  Node::UPtr detached = NodeOps::detach_range(start->next, pick_node);
+
+  EXPECT_EQ(detached.get(), pick_node);
+  EXPECT_EQ(detached->prev, nullptr);
+  EXPECT_EQ(detached->next, nullptr);
+  EXPECT_EQ(start->next.get(), drop_node);
+  EXPECT_EQ(drop_node->prev, start);
+  EXPECT_EQ(ChainLen(head.get()), 3);
+}
+
+TEST(NodeOpsDetachRange, DetachesRangeKeepingInternalLinks) {
+  Node::UPtr head = BuildChain();
+  Node* start = head.get();
+  Node* pick_node = start->next.get();
+  Node* drop_node = pick_node->next.get();
+  Node* end = drop_node->next.get();
+
+  Node::UPtr detached = NodeOps::detach_range(start->next, drop_node);
+
+  EXPECT_EQ(detached.get(), pick_node);
+  EXPECT_EQ(detached->prev, nullptr);
+  EXPECT_EQ(detached->next.get(), drop_node);
+  EXPECT_EQ(drop_node->prev, pick_node);
+  EXPECT_EQ(drop_node->next, nullptr);
+  EXPECT_EQ(start->next.get(), end);
+  EXPECT_EQ(end->prev, start);
+  EXPECT_EQ(ChainLen(head.get()), 2);
+  EXPECT_EQ(ChainLen(detached.get()), 2);
+}
+
+TEST(NodeOpsDetachRange, DetachesWholeChainThroughTail) {
+  Node::UPtr head = BuildChain();
+  Node* old_head = head.get();
+  Node* old_tail = NodeOps::tail(head);
+
+  Node::UPtr detached = NodeOps::detach_range(head, old_tail);
+
+  EXPECT_EQ(head, nullptr);
+  EXPECT_EQ(detached.get(), old_head);
+  EXPECT_EQ(detached->prev, nullptr);
+  EXPECT_EQ(NodeOps::tail(detached), old_tail);
+  EXPECT_EQ(ChainLen(detached.get()), 4);
+}
+
 TEST(NodeOpsDeepCopyChain, NullHeadReturnsNull) {
   EXPECT_EQ(NodeOps::deep_copy_chain(nullptr), nullptr);
 }

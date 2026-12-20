@@ -188,15 +188,15 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
       Node::UPtr drop_node_chain;
       Node::UPtr adjacent_node_chain;
       if (adjacent_nodes) {
-        adjacent_node_chain = NodeOps::splice_out(pick_node->prev->next, drop_node);
+        adjacent_node_chain = NodeOps::detach_range(pick_node->prev->next, drop_node);
       } else {
         if (pick_is_single_activity_node) {
-          pick_node_chain = NodeOps::splice_out(pick_node->prev->next, pick_node);
+          pick_node_chain = NodeOps::detach_range(pick_node->prev->next, pick_node);
         } else {
           pick_activity_chain = splice_out_activity(pick_node, pick);
         }
         if (drop_is_single_activity_node) {
-          drop_node_chain = NodeOps::splice_out(drop_node->prev->next, drop_node);
+          drop_node_chain = NodeOps::detach_range(drop_node->prev->next, drop_node);
         } else {
           drop_activity_chain = splice_out_activity(drop_node, drop);
         }
@@ -209,15 +209,15 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
 
       // 原位接回(不重算, 依赖下一轮的 eval_load 全量重算); 按摘除的逆序还原
       if (adjacent_nodes) {
-        NodeOps::splice_in_after(pick_pred_node, std::move(adjacent_node_chain));
+        NodeOps::attach_chain_after(pick_pred_node, std::move(adjacent_node_chain));
       } else {
         if (drop_is_single_activity_node) {
-          NodeOps::splice_in_after(drop_pred_node, std::move(drop_node_chain));
+          NodeOps::attach_chain_after(drop_pred_node, std::move(drop_node_chain));
         } else {
           splice_in_activity_after(drop_node, drop_prev, std::move(drop_activity_chain));
         }
         if (pick_is_single_activity_node) {
-          NodeOps::splice_in_after(pick_pred_node, std::move(pick_node_chain));
+          NodeOps::attach_chain_after(pick_pred_node, std::move(pick_node_chain));
         } else {
           splice_in_activity_after(pick_node, pick_prev, std::move(pick_activity_chain));
         }

@@ -189,24 +189,51 @@ Node::UPtr create_drop_node(const Order* order, Activity::UPtr activity);
 std::pair<Node::UPtr, Node::UPtr> create_pair_node(const Order* order);
 }  // namespace NodeFactory
 
-struct NodeOps {
-  static Node* tail(const Node::UPtr& head);
+namespace NodeOps {
+Node* tail(const Node::UPtr& head);
 
-  // 从链表中摘除子链 [from_ptr 指向的节点 ... to]
-  // from_ptr: 即 Load::first_node 或 前驱节点->next
-  // 执行后 from_ptr 指向 to 后面的节点
-  // 返回: 被摘下的独立子链 (prev 已置 nullptr)
-  static Node::UPtr splice_out(Node::UPtr& from_ptr, Node* to);
+/**
+ * @brief 摘除从 head_slot 持有的首节点到 last_included 的子链。
+ * @param head_slot: 实际持有首节点的所有权槽，即链头或前驱节点的 next。
+ * @param last_included: 链的尾节点
+ * @details 要求：
+ * - head_slot 必须是实际持有首节点的所有权槽（链头变量或前驱节点的 next），
+ *   且其中至少有一个节点；
+ * - last_included 必须是从该首节点沿 next 可达的节点。
+ *
+ * 若调用方另有变量或字段指向这条链的尾节点，摘除后须由调用方自行更新。
+ * 调用后 head_slot 持有 last_included 后面的剩余链（可能为空）；
+ * 返回的子链首节点 prev 为 nullptr。
+ */
+Node::UPtr detach_range(Node::UPtr& head_slot, Node* last_included);
 
-  // 将 chain 插入 after 后面
-  // 自动修正 chain 内部所有 prev、以及 after->next 的 prev
-  static void splice_in_after(Node* after, Node::UPtr chain);
+/**
+ * @brief 将已脱离原链的独立子链 chain 接到 after 节点后面。
+ * @param after 目标链中要接在哪个节点后面，不能为空。
+ * @param chain 已脱离原链、与 after 所在链不相交的子链；为空时无操作。
+ * @details 调用后 chain 的所有权归 after 所在链所有；
+ * chain 首节点的 prev 指向 after，原后继的 prev 指向 chain 的尾节点。
+ */
+void attach_chain_after(Node* after, Node::UPtr chain);
 
-  // 翻转独立链。返回新头 (原尾)。修正内部所有 prev
-  static Node::UPtr reverse_chain(Node::UPtr chain);
+/**
+ * @brief 翻转一条独立链的节点顺序。
+ * @param chain 链头，prev 必须为 nullptr；可为空。
+ * @details 原链尾成为新链头，链内节点的 next、prev 按翻转后的顺序重连。
+ * @return 翻转后的链头，其 prev 为 nullptr；chain 为空时返回 nullptr。
+ */
+Node::UPtr reverse_chain(Node::UPtr chain);
 
-  // 深度克隆整条链 [head ... 尾节点]
-  // 克隆 node 标量属性、ptws、activity 子链, 修正 prev 与 related 指向
-  // 返回: 新链的头节点 (prev 为 nullptr)
-  static Node::UPtr deep_copy_chain(const Node* head);
-};
+/**
+ * @brief 深度克隆一条完整节点链。
+ * @param head 源链头节点，可为空。
+ * @details 逐节点复制 activity_type、loc、ptws、travel_dist、travel_time
+ * 及 activity 子链的 activity_type、order；loc 与 order 仍指向原对象。
+ * 克隆后，节点与 activity 的 prev/next、节点的 last、activity 的 owner_node
+ * 均指向克隆内的对象；activity 的 related 只在克隆链内重映射，
+ * 指向链外的置为 nullptr。链首节点的 prev 与链尾节点的 next 为 nullptr。
+ * 派生缓存不复制，由新链按需重算。源链不被修改。
+ * @return 新链头节点，其 prev 为 nullptr；head 为空时返回 nullptr。
+ */
+Node::UPtr deep_copy_chain(const Node* head);
+}  // namespace NodeOps

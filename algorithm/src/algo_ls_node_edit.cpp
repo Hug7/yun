@@ -21,7 +21,7 @@ Node::UPtr take_block(const std::vector<Node*>& drops, const int first_unit, con
   assert(unit_count >= 1);
   Node::UPtr& from_ptr = drops[static_cast<std::size_t>(first_unit)]->prev->next;
   Node* block_last = drops[static_cast<std::size_t>(first_unit + unit_count - 1)];
-  return NodeOps::splice_out(from_ptr, block_last);
+  return NodeOps::detach_range(from_ptr, block_last);
 }
 
 /**
@@ -193,7 +193,7 @@ bool relocate_intra(Node::UPtr& first_node, const LsBlock& block, const int to_s
     return false;
   }
   Node::UPtr chain = take_block(drops, block.first_unit, block.unit_count);
-  NodeOps::splice_in_after(anchor, std::move(chain));
+  NodeOps::attach_chain_after(anchor, std::move(chain));
   return true;
 }
 
@@ -227,7 +227,7 @@ bool relocate_cross(Node::UPtr& from_first_node, Node::UPtr& to_first_node, cons
   }
   move_pick_activities(from_pick, to_pick, block_nodes);
   Node::UPtr chain = take_block(drops, block.first_unit, block.unit_count);
-  NodeOps::splice_in_after(anchor, std::move(chain));
+  NodeOps::attach_chain_after(anchor, std::move(chain));
   return true;
 }
 
@@ -254,9 +254,9 @@ bool exchange_intra(Node::UPtr& first_node, const LsBlock& first, const LsBlock&
   Node::UPtr right_chain = take_block(drops, right.first_unit, right.unit_count);
   Node::UPtr left_chain = take_block(drops, left.first_unit, left.unit_count);
   // 右块占左块原位；左块插到右块原位（相邻时直接跟在右块之后）
-  NodeOps::splice_in_after(anchor_left, std::move(right_chain));
+  NodeOps::attach_chain_after(anchor_left, std::move(right_chain));
   Node* anchor_left_after = adjacent ? right_last : mid_last;
-  NodeOps::splice_in_after(anchor_left_after, std::move(left_chain));
+  NodeOps::attach_chain_after(anchor_left_after, std::move(left_chain));
   return true;
 }
 
@@ -288,8 +288,8 @@ bool exchange_cross(Node::UPtr& from_first_node, Node::UPtr& to_first_node,
   // 双向搬 pick activity：from 的订单去 to，to 的订单来 from
   move_pick_activities(from_pick, to_pick, from_block_nodes);
   move_pick_activities(to_pick, from_pick, to_block_nodes);
-  NodeOps::splice_in_after(anchor_from, std::move(to_chain));
-  NodeOps::splice_in_after(anchor_to, std::move(from_chain));
+  NodeOps::attach_chain_after(anchor_from, std::move(to_chain));
+  NodeOps::attach_chain_after(anchor_to, std::move(from_chain));
   return true;
 }
 
@@ -304,7 +304,7 @@ bool reverse(Node::UPtr& first_node, const LsBlock& block) {
   }
   Node::UPtr chain = take_block(drops, block.first_unit, block.unit_count);
   Node::UPtr reversed = NodeOps::reverse_chain(std::move(chain));
-  NodeOps::splice_in_after(anchor, std::move(reversed));
+  NodeOps::attach_chain_after(anchor, std::move(reversed));
   return true;
 }
 
@@ -319,7 +319,7 @@ void canonicalize(Node::UPtr& first_node) {
     Node* next = cur->next.get();
     if (cur->first == nullptr) {
       // 空 DROP 节点直接摘除
-      NodeOps::splice_out(prev->next, cur);
+      NodeOps::detach_range(prev->next, cur);
     } else if (prev->is_drop() && prev->loc == cur->loc) {
       // 相邻同站点：把后者的 activity 逐个挂到前者，再摘除空节点
       while (cur->first != nullptr) {
@@ -329,7 +329,7 @@ void canonicalize(Node::UPtr& first_node) {
         }
         prev->add_back_activity(std::move(activity));
       }
-      NodeOps::splice_out(prev->next, cur);
+      NodeOps::detach_range(prev->next, cur);
     } else {
       prev = cur;
     }

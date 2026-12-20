@@ -237,21 +237,21 @@ Node* NodeOps::tail(const Node::UPtr& head) {
   return cur;
 }
 
-Node::UPtr NodeOps::splice_out(Node::UPtr& from_ptr, Node* to) {
-  auto subchain = std::move(from_ptr);
-  Node* pred = subchain->prev;  // 记住前驱
+Node::UPtr NodeOps::detach_range(Node::UPtr& head_slot, Node* last_included) {
+  auto subchain = std::move(head_slot);
+  Node* pred = subchain->prev;
+  // head_slot 保存的是前驱节点的 next 这个所有权槽的引用，当前驱节点存在时，它本身就是 pred->next
+  head_slot = std::move(last_included->next);
 
-  from_ptr = std::move(to->next);  // 后半段接回前驱
-
-  if (from_ptr) {
-    from_ptr->prev = pred;  // 后半段头节点的 prev
+  if (head_slot) {
+    head_slot->prev = pred;
   }
-
-  subchain->prev = nullptr;  // 独立链无前驱
+  // 独立链无前驱
+  subchain->prev = nullptr;
   return subchain;
 }
 
-void NodeOps::splice_in_after(Node* after, Node::UPtr chain) {
+void NodeOps::attach_chain_after(Node* after, Node::UPtr chain) {
   if (!chain) {
     return;
   }
