@@ -211,8 +211,7 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   // 预检用的峰值推算必须与真实插入后的峰值一致, 否则剪枝会误杀可行插入
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
   const Segment check({this->MakeOrder(4, pick, drop2, 3)});
-  const auto inserted =
-      this->pattern->insert_segment_at(load, &check, InsertSlot{1, 1});
+  const auto inserted = this->pattern->insert_segment_at(load, &check, InsertSlot{1, 0});
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
 }

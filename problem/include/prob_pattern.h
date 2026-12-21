@@ -16,8 +16,8 @@
 
 /**
  * @brief segment 在 load 中的插入位置
- * @details pick_ind / drop_ind 是插入点前该类型 node 的数量, 取值 0..该类型 node 总数。
- * 插入点位于该区第 ind 个 node 之前: 0 为区首, 该类型 node 总数为区尾。
+ * @details pick_ind 从头计数, 为插入点前的 pick node 数; drop_ind 从尾计数,
+ * 为插入点后的 drop node 数。两者取值均为 0..对应类型 node 总数。
  */
 struct InsertSlot {
   int pick_ind = 0;

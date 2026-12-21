@@ -59,29 +59,13 @@ std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
 
 std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment* segment,
                                                       const InsertSlot& slot) const {
-  if (load->is_empty()) {
-    throw std::runtime_error(
-        "PickDropPattern function insert_segment_at not allow `load` is empty!");
-  }
-  if (segment->order_count == 0) {
-    throw std::runtime_error(
-        "PickDropPattern function insert_segment_at not allow `segment` is empty!");
-  }
   const std::vector<const Order*>& orders = segment->orders;
-  const int pick_node_count = load->get_pick_node_count();
-  const int drop_node_count = load->get_drop_node_count();
-  if (slot.pick_ind != pick_node_count || slot.drop_ind < 0 || slot.drop_ind > drop_node_count) {
-    return {};
-  }
-  // 提货侧: SPMD 下全部并入唯一 pick node
+  // 提货Node
   Node* pick_node = this->find_load_first_pick_node(load);
-  if (pick_node->loc != orders.front()->pick_loc) {
-    return {};
-  }
   // 解析锚点: 新片段插在 anchor 之后。首尾 depot 哨兵会被 change_vehicle 替换, 故每次重新解析
-  Node* anchor = pick_node;
+  Node* anchor = load->last_node->prev;
   for (int drop_ind = 0; drop_ind < slot.drop_ind; ++drop_ind) {
-    anchor = anchor->next.get();
+    anchor = anchor->prev;
   }
   Node* cursor = anchor;
   Node* successor = anchor->next.get();
@@ -94,8 +78,9 @@ std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment*
     auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
     inserted.push_back(pick_activity.get());
     inserted.push_back(drop_activity.get());
+    // insert pick activity
     pick_node->add_back_activity(std::move(pick_activity));
-
+    // insert drop activity
     if (cursor->is_drop() && cursor->loc == order->drop_loc) {
       cursor->add_back_activity(std::move(drop_activity));
     } else if (successor->is_drop() && successor->loc == order->drop_loc) {
@@ -136,7 +121,7 @@ std::vector<std::int64_t> PatternSPMD::estimate_insert_delta_dists(
   const Location* first_drop_loc = segment->orders.front()->drop_loc;
   const Location* last_drop_loc = segment->orders.back()->drop_loc;
 
-  // 预先收集每个插入位的 anchor(插在其后): ind 个原 drop node 之后, ind=0 即最后一个 drop node 之后
+  // anchors[drop_ind] 为从尾计数的 drop_ind 对应的插入锚点(插在其后)
   const int drop_node_count = load->get_drop_node_count();
   std::vector<const Node*> anchors(static_cast<std::size_t>(drop_node_count) + 1, nullptr);
   const Node* node = load->last_node->prev;
@@ -147,8 +132,8 @@ std::vector<std::int64_t> PatternSPMD::estimate_insert_delta_dists(
 
   const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
   for (int u = 0; u < slot_len; ++u) {
-    delta_dists[u] = estimate_drop_delta_dist(
-        dist_matrix, anchors[drop_node_count - slots[u].drop_ind], first_drop_loc, last_drop_loc);
+    delta_dists[u] = estimate_drop_delta_dist(dist_matrix, anchors[slots[u].drop_ind],
+                                              first_drop_loc, last_drop_loc);
   }
 
   return delta_dists;

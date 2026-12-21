@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "pdm_load_pd_mpmd.h"
@@ -78,7 +79,74 @@ std::vector<InsertSlot> PatternMPMD::enumerate_insert_slots(Load* load,
 
 std::vector<Activity*> PatternMPMD::insert_segment_at(Load* load, const Segment* segment,
                                                       const InsertSlot& slot) const {
-  throw std::logic_error("not implemented");
+  // pick node 连续排在路线开头，从头走 pick_ind 个 node 即为 pick 侧锚点。
+  Node* pick_cursor = load->first_node.get();
+  for (int ind = 0; ind < slot.pick_ind; ++ind) {
+    pick_cursor = pick_cursor->next.get();
+  }
+  Node* drop_cursor = load->last_node->prev;
+  for (int ind = 0; ind < slot.drop_ind; ++ind) {
+    drop_cursor = drop_cursor->prev;
+  }
+  Node* pick_successor = pick_cursor->next.get();
+  Node* drop_successor = drop_cursor->next.get();
+
+  std::vector<Activity*> inserted;
+  inserted.reserve(static_cast<std::size_t>(segment->order_count) * 2);
+  std::vector<std::pair<Activity::UPtr, Activity::UPtr>> activities;
+  activities.reserve(static_cast<std::size_t>(segment->order_count));
+  for (const Order* order : segment->orders) {
+    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+    inserted.push_back(pick_activity.get());
+    inserted.push_back(drop_activity.get());
+    activities.emplace_back(std::move(pick_activity), std::move(drop_activity));
+  }
+
+  const bool fifo = this->parameter->load_unload_policy == LoadUnloadPolicyType::kFifo;
+  for (int i = 0; i < segment->order_count; ++i) {
+    const int pick_order_ind = fifo ? i : segment->order_count - 1 - i;
+    const Order* pick_order = segment->orders[pick_order_ind];
+    Activity::UPtr& pick_activity = activities[pick_order_ind].first;
+    if (pick_cursor->is_pick() && pick_cursor->loc == pick_order->pick_loc) {
+      pick_cursor->add_back_activity(std::move(pick_activity));
+    } else if (pick_successor->is_pick() && pick_successor->loc == pick_order->pick_loc) {
+      pick_successor->add_back_activity(std::move(pick_activity));
+      pick_cursor = pick_successor;
+      pick_successor = pick_cursor->next.get();
+    } else {
+      auto pick_node = NodeFactory::create_pick_node(pick_order, std::move(pick_activity));
+      Node* new_pick_node = pick_node.get();
+      NodeOps::attach_chain_after(pick_cursor, std::move(pick_node));
+      // drop 插入锚点位于最后一个 pick node 之后时，锚点跟随新的 pick node。 e.g.
+      // P1 → P2 → D1 → D2
+      // pick_cursor == drop_cursor == P2
+      // insert P3 after P2
+      // P1 → P2 → P3 → D1 → D2
+      // pick_cursor == drop_cursor == P3
+      if (drop_cursor == pick_cursor) {
+        drop_cursor = new_pick_node;
+      }
+      pick_cursor = new_pick_node;
+      pick_successor = pick_cursor->next.get();
+    }
+
+    const Order* drop_order = segment->orders[i];
+    Activity::UPtr& drop_activity = activities[i].second;
+    if (drop_cursor->is_drop() && drop_cursor->loc == drop_order->drop_loc) {
+      drop_cursor->add_back_activity(std::move(drop_activity));
+    } else if (drop_successor->is_drop() && drop_successor->loc == drop_order->drop_loc) {
+      drop_successor->add_back_activity(std::move(drop_activity));
+      drop_cursor = drop_successor;
+      drop_successor = drop_cursor->next.get();
+    } else {
+      auto drop_node = NodeFactory::create_drop_node(drop_order, std::move(drop_activity));
+      Node* new_drop_node = drop_node.get();
+      NodeOps::attach_chain_after(drop_cursor, std::move(drop_node));
+      drop_cursor = new_drop_node;
+      drop_successor = drop_cursor->next.get();
+    }
+  }
+  return inserted;
 }
 
 std::vector<std::int64_t> PatternMPMD::estimate_insert_delta_dists(

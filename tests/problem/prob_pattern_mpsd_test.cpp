@@ -118,7 +118,7 @@ TEST(PatternMPSDTest, EnumerateCoversEveryPickBoundaryBeforeUniqueDrop) {
   const Segment segment({scenario.order(3), scenario.order(4)});
 
   EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
-            (std::vector<InsertSlot>{{0, 1}, {1, 1}, {2, 1}, {3, 1}}));
+            (std::vector<InsertSlot>{{0, 0}, {1, 0}, {2, 0}, {3, 0}}));
 }
 
 TEST(PatternMPSDTest, EnumerateRejectsSegmentWithOrderAtDifferentDropLocation) {
@@ -172,4 +172,126 @@ TEST(PatternMPSDTest, AppendInvalidatesRouteProfileCaches) {
     EXPECT_FALSE(load->route_profile->get_dirty_mark(static_cast<LoadRouteProfileField>(field)))
         << "field " << field;
   }
+}
+
+TEST(PatternMPSDTest, InsertAtPickBoundaryMergesAdjacentPicksAndAppendsToUniqueDropNode) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 1, 2);
+  scenario.set_sites(3, 0, 2);
+  const Segment segment({scenario.order(2), scenario.order(3)});
+
+  const std::vector<Activity*> inserted =
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+
+  ASSERT_EQ(inserted.size(), 4u);
+  EXPECT_EQ(inserted[0]->order, scenario.order(2));
+  EXPECT_EQ(inserted[0]->activity_type, ActivityType::kPick);
+  EXPECT_EQ(inserted[1]->order, scenario.order(2));
+  EXPECT_EQ(inserted[1]->activity_type, ActivityType::kDrop);
+  EXPECT_EQ(inserted[2]->order, scenario.order(3));
+  EXPECT_EQ(inserted[2]->activity_type, ActivityType::kPick);
+  EXPECT_EQ(inserted[3]->order, scenario.order(3));
+  EXPECT_EQ(inserted[3]->activity_type, ActivityType::kDrop);
+  for (const Activity* activity : inserted) {
+    EXPECT_NE(activity->owner_node, nullptr);
+  }
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0}},
+                                        {ActivityType::kPick, scenario.loc(1), {1, 2}},
+                                        {ActivityType::kPick, scenario.loc(0), {3}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0, 1, 2, 3}},
+                                    });
+}
+
+TEST(PatternMPSDTest, InsertAtPickBoundaryMergesIntoPreviousPickNode) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 0, 2);
+  const Segment segment({scenario.order(2)});
+
+  const std::vector<Activity*> inserted =
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+
+  ASSERT_EQ(inserted.size(), 2u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0, 2}},
+                                        {ActivityType::kPick, scenario.loc(1), {1}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0, 1, 2}},
+                                    });
+}
+
+TEST(PatternMPSDTest, InsertAtFrontPickBoundaryCreatesPickNodeBeforeFirstPick) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  scenario.set_sites(1, 1, 2);
+  const Segment segment({scenario.order(1)});
+
+  const std::vector<Activity*> inserted =
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{0, 0});
+
+  ASSERT_EQ(inserted.size(), 2u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(1), {1}},
+                                        {ActivityType::kPick, scenario.loc(0), {0}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0, 1}},
+                                    });
+}
+
+TEST(PatternMPSDTest, InsertAtEndPickBoundaryCreatesPickNodeAfterLastPick) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 2, 2);
+  const Segment segment({scenario.order(2)});
+
+  const std::vector<Activity*> inserted =
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{2, 0});
+
+  ASSERT_EQ(inserted.size(), 2u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0}},
+                                        {ActivityType::kPick, scenario.loc(1), {1}},
+                                        {ActivityType::kPick, scenario.loc(2), {2}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0, 1, 2}},
+                                    });
+}
+
+TEST(PatternMPSDTest, InsertMultipleOrdersAtEndPickBoundaryKeepsDropsInOrder) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  scenario.set_sites(1, 1, 3);
+  scenario.set_sites(2, 2, 3);
+  const Segment segment({scenario.order(1), scenario.order(2)});
+
+  const std::vector<Activity*> inserted =
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+
+  ASSERT_EQ(inserted.size(), 4u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0}},
+                                        {ActivityType::kPick, scenario.loc(1), {1}},
+                                        {ActivityType::kPick, scenario.loc(2), {2}},
+                                        {ActivityType::kDrop, scenario.loc(3), {0, 1, 2}},
+                                    });
 }

@@ -21,17 +21,17 @@ Activity::Activity(const ActivityType activity_type, const Order* order)
   this->owner_node = nullptr;
 }
 
-void Activity::set_prev(Activity* prev) { this->prev = prev; }
+void Activity::set_prev(Activity* _prev) { this->prev = _prev; }
 
-void Activity::set_next(Activity::UPtr next) { this->next = std::move(next); }
+void Activity::set_next(Activity::UPtr _next) { this->next = std::move(_next); }
 
-void Activity::set_related(Activity* related) { this->related = related; }
+void Activity::set_related(Activity* _related) { this->related = _related; }
 
-void Activity::set_owner_node(Node* owner_node) { this->owner_node = owner_node; }
+void Activity::set_owner_node(Node* _owner_node) { this->owner_node = _owner_node; }
 
-bool Activity::hase_next() { return this->next != nullptr; }
+bool Activity::has_next() const { return this->next != nullptr; }
 
-bool Activity::hase_prev() { return this->prev != nullptr; }
+bool Activity::has_prev() const { return this->prev != nullptr; }
 
 // ====== implement of ActivityFactory ======
 std::pair<Activity::UPtr, Activity::UPtr> ActivityFactory::create_pair_activity(

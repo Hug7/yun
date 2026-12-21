@@ -235,7 +235,7 @@ TEST(PatternSPMDTest, AppendRejectsDifferentPickLocationWithoutChangingRoute) {
   scenario.expect_invariants(load.get());
 }
 
-TEST(PatternSPMDTest, EnumerateCountsDropBoundariesFromFront) {
+TEST(PatternSPMDTest, EnumerateCountsDropBoundariesFromBack) {
   AppendOrderScenario scenario;
   PatternSPMD pattern(scenario.parameter());
   auto load = scenario.create_load(pattern);
@@ -291,6 +291,50 @@ TEST(PatternSPMDTest, InsertsBetweenDropNodesUsingDropInd) {
                                         {ActivityType::kPick, scenario.loc(0), {0, 1, 2}},
                                         {ActivityType::kDrop, scenario.loc(2), {0}},
                                         {ActivityType::kDrop, scenario.loc(3), {2}},
+                                        {ActivityType::kDrop, scenario.loc(4), {1}},
+                                    });
+}
+
+TEST(PatternSPMDTest, InsertsAfterLastDropUsingZeroDropInd) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 0, 3);
+  const Segment segment({scenario.order(2)});
+
+  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+
+  ASSERT_EQ(inserted.size(), 2u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0, 1, 2}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0}},
+                                        {ActivityType::kDrop, scenario.loc(4), {1}},
+                                        {ActivityType::kDrop, scenario.loc(3), {2}},
+                                    });
+}
+
+TEST(PatternSPMDTest, InsertsBeforeFirstDropUsingDropNodeCount) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 0, 3);
+  const Segment segment({scenario.order(2)});
+
+  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 2});
+
+  ASSERT_EQ(inserted.size(), 2u);
+  scenario.expect_route(load.get(), {
+                                        {ActivityType::kPick, scenario.loc(0), {0, 1, 2}},
+                                        {ActivityType::kDrop, scenario.loc(3), {2}},
+                                        {ActivityType::kDrop, scenario.loc(2), {0}},
                                         {ActivityType::kDrop, scenario.loc(4), {1}},
                                     });
 }
