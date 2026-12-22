@@ -130,5 +130,22 @@ std::vector<Activity*> PatternMPSD::insert_segment_at(Load* load, const Segment*
 
 std::vector<std::int64_t> PatternMPSD::estimate_insert_delta_dists(
     Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const {
-  throw std::logic_error("not implemented");
+  const int slot_len = static_cast<int>(slots.size());
+  std::vector<std::int64_t> delta_dists(slot_len, 0);
+  if (slot_len == 0) {
+    return delta_dists;
+  }
+
+  const Location* first_pick_loc = segment->orders.front()->pick_loc;
+  const Location* last_pick_loc = segment->orders.back()->pick_loc;
+
+  const std::vector<const Node*> anchors = collect_pick_anchors(load);
+
+  const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
+  for (int u = 0; u < slot_len; ++u) {
+    delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, anchors[slots[u].pick_ind],
+                                                            first_pick_loc, last_pick_loc);
+  }
+
+  return delta_dists;
 }

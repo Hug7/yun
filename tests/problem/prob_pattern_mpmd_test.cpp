@@ -392,3 +392,99 @@ TEST(PatternMPMDTest, InsertFiloSegmentReversesPickOrder) {
                                     });
   EXPECT_TRUE(satisfies_load_unload_policy(load.get(), false));
 }
+
+TEST(PatternMPMDTest, EstimateSharedAnchorAddsPickToDropBridgeOnce) {
+  AppendOrderScenario scenario;
+  scenario.set_policy(LoadUnloadPolicyType::kFifo);
+  PatternMPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  load->change_vehicle(scenario.vehicle());
+  scenario.set_sites(0, 0, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  scenario.set_sites(1, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 4, 1);
+  scenario.set_sites(3, 5, 4);
+  const Segment segment({scenario.order(2), scenario.order(3)});
+  scenario.set_dist(scenario.loc(5), scenario.loc(1), 200);
+
+  const std::vector<const Node*> nodes = AppendOrderScenario::active_nodes(load.get());
+  ASSERT_EQ(nodes.size(), 4u);
+  const Node* anchor = nodes[1];
+  const Node* successor = nodes[2];
+  const DistMatrix* dist_matrix = load->vehicle->get_dist_matrix();
+  const auto expected = dist_matrix->get_dist(anchor->loc->ind, scenario.loc(4)->ind) +
+                        dist_matrix->get_dist(scenario.loc(5)->ind, scenario.loc(1)->ind) +
+                        dist_matrix->get_dist(scenario.loc(4)->ind, successor->loc->ind) -
+                        dist_matrix->get_dist(anchor->loc->ind, successor->loc->ind);
+
+  const std::vector<InsertSlot> slots{InsertSlot{2, 2}};
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
+
+  ASSERT_EQ(delta_dists.size(), 1u);
+  EXPECT_EQ(delta_dists[0], expected);
+}
+
+TEST(PatternMPMDTest, EstimateDistinctAnchorsChainsPickAndDropConnections) {
+  AppendOrderScenario scenario;
+  scenario.set_policy(LoadUnloadPolicyType::kFifo);
+  PatternMPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  load->change_vehicle(scenario.vehicle());
+  scenario.set_sites(0, 0, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  scenario.set_sites(1, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 4, 5);
+  scenario.set_sites(3, 5, 4);
+  scenario.set_dist(scenario.loc(0), scenario.loc(4), 100);
+  scenario.set_dist(scenario.loc(3), scenario.loc(5), 200);
+  const Segment segment({scenario.order(2), scenario.order(3)});
+  const std::vector<InsertSlot> slots{InsertSlot{1, 0}};
+
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
+
+  EXPECT_EQ(delta_dists, (std::vector<std::int64_t>{360}));
+}
+
+TEST(PatternMPMDTest, EstimateNonFifoReversesPickEndpoints) {
+  for (const LoadUnloadPolicyType policy :
+       {LoadUnloadPolicyType::kFilo, LoadUnloadPolicyType::kNone}) {
+    SCOPED_TRACE(static_cast<int>(policy));
+    AppendOrderScenario scenario;
+    scenario.set_policy(policy);
+    PatternMPMD pattern(scenario.parameter());
+    auto load = scenario.create_load(pattern);
+    load->change_vehicle(scenario.vehicle());
+    scenario.set_sites(0, 0, 2);
+    ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+    scenario.set_sites(1, 1, 3);
+    ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+    scenario.set_sites(2, 4, 1);
+    scenario.set_sites(3, 5, 4);
+    const Segment segment({scenario.order(2), scenario.order(3)});
+    const std::vector<InsertSlot> slots{InsertSlot{1, 0}};
+
+    const std::vector<std::int64_t> delta_dists =
+        pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
+
+    EXPECT_EQ(delta_dists, (std::vector<std::int64_t>{108}));
+  }
+}
+
+TEST(PatternMPMDTest, EstimateEmptySlotsReturnsEmpty) {
+  AppendOrderScenario scenario;
+  PatternMPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  const Segment segment({scenario.order(1)});
+
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, {});
+
+  EXPECT_TRUE(delta_dists.empty());
+}

@@ -93,7 +93,7 @@ TEST(PatternSPMDTest, AppendsAfterAnchorAndBeforeSuccessor) {
   Node* successor = chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
-      PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(6));
+      PickDropPattern::connection_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(6));
 
   // 只算两端连接边: 块内部 d(5, 6) 不累计
   EXPECT_EQ(delta, d(3, 5) + d(6, 4) - d(3, 4));
@@ -111,7 +111,7 @@ TEST(PatternSPMDTest, SingleDropAtAnchorLocationCostsNothing) {
   chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
-      PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(2), locs.get(2));
+      PickDropPattern::connection_delta_dist(*dist_matrix, anchor, locs.get(2), locs.get(2));
 
   EXPECT_EQ(delta, 0);
 }
@@ -127,7 +127,7 @@ TEST(PatternSPMDTest, UsesFirstAndLastDropLocationsOnly) {
 
   // 首 drop(3) 恰好等于 successor, 但该启发式不模拟合并, 仍按首/尾站点计算
   const auto delta =
-      PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(3), locs.get(1));
+      PickDropPattern::connection_delta_dist(*dist_matrix, anchor, locs.get(3), locs.get(1));
 
   EXPECT_EQ(delta, d(2, 3) + d(1, 4) - d(2, 4));
 }
@@ -141,7 +141,7 @@ TEST(PatternSPMDTest, RepeatedDropLocationsDoNotDoubleCount) {
   chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
-      PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));
+      PickDropPattern::connection_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));
 
   EXPECT_EQ(delta, d(3, 5) + d(5, 4) - d(3, 4));
 }
@@ -156,7 +156,7 @@ TEST(PatternSPMDTest, InsertsBeforeExistingDropNode) {
   chain.append(ActivityType::kEnd, locs.get(4));
 
   const auto delta =
-      PatternSPMD::estimate_drop_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));
+      PickDropPattern::connection_delta_dist(*dist_matrix, anchor, locs.get(5), locs.get(5));
 
   EXPECT_EQ(delta, d(2, 5) + d(5, 3) - d(2, 3));
 }
@@ -271,6 +271,44 @@ TEST(PatternSPMDTest, EnumerateEmptyLoadReturnsNoSlots) {
   const Segment segment({scenario.order(0)});
 
   EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
+}
+
+TEST(PatternSPMDTest, EstimateUsesDropAnchorsAndSegmentDropEndpoints) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  load->change_vehicle(scenario.vehicle());
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 4);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 0, 3);
+  scenario.set_sites(3, 0, 5);
+  scenario.set_dist(scenario.loc(0), scenario.loc(3), 103);
+  scenario.set_dist(scenario.loc(2), scenario.loc(3), 101);
+  scenario.set_dist(scenario.loc(4), scenario.loc(3), 102);
+  const Segment segment({scenario.order(2), scenario.order(3)});
+  const std::vector<InsertSlot> slots{InsertSlot{1, 0}, InsertSlot{1, 1}, InsertSlot{1, 2}};
+
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
+
+  EXPECT_EQ(delta_dists, (std::vector<std::int64_t>{112, 131, 153}));
+}
+
+TEST(PatternSPMDTest, EstimateEmptySlotsReturnsEmpty) {
+  AppendOrderScenario scenario;
+  PatternSPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 0, 2);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  const Segment segment({scenario.order(1)});
+
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, {});
+
+  EXPECT_TRUE(delta_dists.empty());
 }
 
 TEST(PatternSPMDTest, InsertsBetweenDropNodesUsingDropInd) {

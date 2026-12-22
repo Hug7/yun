@@ -104,3 +104,34 @@ Node* PickDropPattern::find_load_last_drop_node(Load* load) const {
   }
   return nullptr;
 }
+
+std::vector<const Node*> PickDropPattern::collect_pick_anchors(Load* load) {
+  const int pick_node_count = load->get_pick_node_count();
+  std::vector<const Node*> anchors(static_cast<std::size_t>(pick_node_count) + 1, nullptr);
+  const Node* node = load->first_node.get();
+  for (const Node*& anchor : anchors) {
+    anchor = node;
+    node = node->next.get();
+  }
+  return anchors;
+}
+
+std::vector<const Node*> PickDropPattern::collect_drop_anchors(Load* load) {
+  const int drop_node_count = load->get_drop_node_count();
+  std::vector<const Node*> anchors(static_cast<std::size_t>(drop_node_count) + 1, nullptr);
+  const Node* node = load->last_node->prev;
+  for (const Node*& anchor : anchors) {
+    anchor = node;
+    node = node->prev;
+  }
+  return anchors;
+}
+
+std::int64_t PickDropPattern::connection_delta_dist(const DistMatrix& dist_matrix,
+                                                    const Node* anchor, const Location* first_loc,
+                                                    const Location* last_loc) {
+  const Node* successor = anchor->next.get();
+  return dist_matrix.get_dist(anchor->loc->ind, first_loc->ind) +
+         dist_matrix.get_dist(last_loc->ind, successor->loc->ind) -
+         dist_matrix.get_dist(anchor->loc->ind, successor->loc->ind);
+}

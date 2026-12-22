@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -84,6 +85,19 @@ class AppendOrderScenario {
 
   const Location* loc(const int loc_ind) const {
     return this->fixture_.managed_locations().at(static_cast<std::size_t>(loc_ind));
+  }
+
+  const Vehicle* vehicle(const int vehicle_ind = 0) const {
+    return this->fixture_.vehicles().at(static_cast<std::size_t>(vehicle_ind));
+  }
+
+  /**
+   * @brief 覆写两站点之间的距离; 参数是 Location 对象
+   */
+  void set_dist(const Location* from, const Location* to, const std::int64_t dist) const {
+    // 夹具独占距离矩阵；覆写距离让不同锚点产生可区分的估算值。
+    auto* dist_matrix = const_cast<DistMatrix*>(this->vehicle()->get_dist_matrix());
+    dist_matrix->set_dist_time(from->ind, to->ind, dist, dist_matrix->get_time(from->ind, to->ind));
   }
 
   void set_policy(const LoadUnloadPolicyType policy) const {

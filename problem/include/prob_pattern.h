@@ -80,8 +80,10 @@ class PickDropPattern {
   /**
    * @brief 估算 segment 插入各槽位后连接处的距离变化
    * @details 只依据插入位置与当前车型的距离矩阵估算, 不修改 load, 不检查任何约束, 也不创建
-   * node/activity。不模拟同站点合并: 直接把 segment 当成夹在 anchor 与 successor 之间的整块,
-   * 只取 segment 首/尾 drop 站点的两条连接边, 作为槽位排序用的启发式值。
+   * node/activity。不模拟同站点合并: 新块统一视为插在 anchor 与 successor 之间, 只算
+   * anchor -> 新块 head、新块 tail -> successor 两条新边并扣除旧边。SPMD 只插 drop 块,
+   * MPSD 只插 pick 块; MPMD 的 pick 端点顺序由 load_unload_policy 决定, 且 pick 与 drop
+   * 锚点相同时两块依次接在同一锚点后, 旧边只扣一次并计入两块间的连接边。
    * @param load 要操作的车次
    * @param segment 要插入的segment
    * @param slots 由 enumerate_insert_slots 返回的槽位集合
@@ -89,6 +91,29 @@ class PickDropPattern {
    */
   virtual std::vector<std::int64_t> estimate_insert_delta_dists(
       Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const = 0;
+
+  /**
+   * @brief 收集 pick_ind 与插入锚点的映射
+   * @details anchors[i] 对应 pick_ind == i 时的插入锚点; 长度为 pick node 数 + 1.
+   */
+  static std::vector<const Node*> collect_pick_anchors(Load* load);
+
+  /**
+   * @brief 收集 drop_ind 与插入锚点的映射
+   * @details anchors[i] 对应 drop_ind == i 时的插入锚点; 长度为 drop node 数 + 1.
+   */
+  static std::vector<const Node*> collect_drop_anchors(Load* load);
+
+  /**
+   * @brief 估算把片段插入 anchor 之后, 两端连接处的距离变化
+   * @param dist_matrix 距离矩阵
+   * @param anchor 锚点
+   * @param first_loc 片段 head
+   * @param last_loc 片段 tail
+   * @return 变化的距离
+   */
+  static std::int64_t connection_delta_dist(const DistMatrix& dist_matrix, const Node* anchor,
+                                            const Location* first_loc, const Location* last_loc);
 
   explicit PickDropPattern(const Parameter* _parameter) : parameter(_parameter) {}
 };

@@ -155,6 +155,43 @@ TEST(PatternMPSDTest, EnumerateEmptyLoadReturnsNoSlots) {
   EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
 }
 
+TEST(PatternMPSDTest, EstimateUsesPickAnchorsAndSegmentPickEndpoints) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  load->change_vehicle(scenario.vehicle());
+  scenario.set_sites(0, 0, 3);
+  scenario.set_sites(1, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  scenario.set_sites(2, 4, 3);
+  scenario.set_sites(3, 5, 3);
+  scenario.set_dist(scenario.loc(0), scenario.loc(4), 100);
+  scenario.set_dist(scenario.loc(1), scenario.loc(4), 300);
+  const Segment segment({scenario.order(2), scenario.order(3)});
+  const std::vector<InsertSlot> slots{InsertSlot{0, 0}, InsertSlot{1, 0}, InsertSlot{2, 0}};
+
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
+
+  EXPECT_EQ(delta_dists, (std::vector<std::int64_t>{161, 150, 340}));
+}
+
+TEST(PatternMPSDTest, EstimateEmptySlotsReturnsEmpty) {
+  AppendOrderScenario scenario;
+  PatternMPSD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 3);
+  scenario.set_sites(1, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  const Segment segment({scenario.order(1)});
+
+  const std::vector<std::int64_t> delta_dists =
+      pattern.estimate_insert_delta_dists(load.get(), &segment, {});
+
+  EXPECT_TRUE(delta_dists.empty());
+}
+
 TEST(PatternMPSDTest, AppendInvalidatesRouteProfileCaches) {
   AppendOrderScenario scenario;
   PatternMPSD pattern(scenario.parameter());
