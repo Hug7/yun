@@ -65,6 +65,7 @@ class PickDropPattern {
 
   /**
    * @brief 枚举 segment 可插入 load 的位置
+   * @pre load 非 nullptr、有订单且可行; segment 非 nullptr 且有订单
    * @return 空集合表示该 segment 无法插入此 load
    */
   virtual std::vector<InsertSlot> enumerate_insert_slots(Load* load,

@@ -5,6 +5,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <vector>
 
 #include "hc_load_unload_policy.h"
@@ -25,6 +27,10 @@ std::vector<NodeExpectation> FirstPickInsertionRoute(const AppendOrderScenario& 
       {ActivityType::kDrop, scenario.loc(3), {1, 2}},
       {ActivityType::kDrop, scenario.loc(4), {3, 4}},
   };
+}
+
+bool ContainsSlot(const std::vector<InsertSlot>& slots, const InsertSlot& slot) {
+  return std::find(slots.begin(), slots.end(), slot) != slots.end();
 }
 
 }  // namespace
@@ -107,7 +113,7 @@ TEST(PatternMPMDTest, AppendNoneUsesFirstPickNodeAndLastDropNode) {
   scenario.expect_route(load.get(), FirstPickInsertionRoute(scenario));
 }
 
-TEST(PatternMPMDTest, EnumerateAllPickAndDropBoundariesByIndex) {
+TEST(PatternMPMDTest, EnumerateFifoSkipsSlotsThatViolatePolicy) {
   AppendOrderScenario scenario;
   scenario.set_policy(LoadUnloadPolicyType::kFifo);
   PatternMPMD pattern(scenario.parameter());
@@ -124,36 +130,124 @@ TEST(PatternMPMDTest, EnumerateAllPickAndDropBoundariesByIndex) {
   const Segment segment({scenario.order(3)});
 
   EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
-            (std::vector<InsertSlot>{{0, 0},
-                                     {0, 1},
-                                     {0, 2},
-                                     {1, 0},
-                                     {1, 1},
-                                     {1, 2},
-                                     {2, 0},
-                                     {2, 1},
-                                     {2, 2}}));
+            (std::vector<InsertSlot>{{0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 0}, {2, 1}}));
 }
 
-TEST(PatternMPMDTest, EnumerateEmptySegmentReturnsNoSlots) {
+TEST(PatternMPMDTest, EnumerateFiloSkipsSlotsThatViolatePolicy) {
   AppendOrderScenario scenario;
+  scenario.set_policy(LoadUnloadPolicyType::kFilo);
   PatternMPMD pattern(scenario.parameter());
   auto load = scenario.create_load(pattern);
   scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 3);
   ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
-  const Segment segment({});
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  ASSERT_EQ(load->get_pick_node_count(), 2);
+  ASSERT_EQ(load->get_drop_node_count(), 2);
+  scenario.set_sites(2, 4, 5);
+  const Segment segment({scenario.order(2)});
 
-  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
+  EXPECT_EQ(
+      pattern.enumerate_insert_slots(load.get(), &segment),
+      (std::vector<InsertSlot>{{0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 1}, {2, 2}}));
 }
 
-TEST(PatternMPMDTest, EnumerateEmptyLoadReturnsNoSlots) {
+TEST(PatternMPMDTest, EnumerateNoneReturnsAllPickAndDropBoundaries) {
   AppendOrderScenario scenario;
+  scenario.set_policy(LoadUnloadPolicyType::kNone);
   PatternMPMD pattern(scenario.parameter());
   auto load = scenario.create_load(pattern);
   scenario.set_sites(0, 0, 2);
-  const Segment segment({scenario.order(0)});
+  scenario.set_sites(1, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  ASSERT_EQ(load->get_pick_node_count(), 2);
+  ASSERT_EQ(load->get_drop_node_count(), 2);
+  scenario.set_sites(2, 4, 5);
+  const Segment segment({scenario.order(2)});
 
-  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
+  EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
+            (std::vector<InsertSlot>{
+                {0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 0}, {2, 1}, {2, 2}}));
+}
+
+TEST(PatternMPMDTest, EnumerateFifoKeepsSlotsWhoseFirstDropMergesWithNeighbor) {
+  AppendOrderScenario scenario;
+  scenario.set_policy(LoadUnloadPolicyType::kFifo);
+  PatternMPMD pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 3);
+  scenario.set_sites(2, 1, 3);
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(1)));
+  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(2)));
+  ASSERT_EQ(load->get_pick_node_count(), 2);
+  ASSERT_EQ(load->get_drop_node_count(), 2);
+
+  scenario.set_sites(3, 4, 3);
+  const Segment left_merge_segment({scenario.order(3)});
+  const std::vector<InsertSlot> left_merge_slots =
+      pattern.enumerate_insert_slots(load.get(), &left_merge_segment);
+  EXPECT_TRUE(ContainsSlot(left_merge_slots, InsertSlot{0, 0}));
+
+  scenario.set_sites(3, 4, 2);
+  const Segment right_merge_segment({scenario.order(3)});
+  const std::vector<InsertSlot> right_merge_slots =
+      pattern.enumerate_insert_slots(load.get(), &right_merge_segment);
+  EXPECT_TRUE(ContainsSlot(right_merge_slots, InsertSlot{2, 2}));
+}
+
+TEST(PatternMPMDTest, EnumerateOnlyPrunesSlotsThatViolatePolicy) {
+  const std::vector<std::array<int, 4>> site_cases{
+      {4, 5, 5, 4},
+      {0, 2, 2, 2},
+      {1, 3, 0, 4},
+      {0, 4, 2, 3},
+  };
+  int pruned_count = 0;
+  for (const LoadUnloadPolicyType policy :
+       {LoadUnloadPolicyType::kFifo, LoadUnloadPolicyType::kFilo}) {
+    SCOPED_TRACE(static_cast<int>(policy));
+    AppendOrderScenario scenario;
+    scenario.set_policy(policy);
+    PatternMPMD pattern(scenario.parameter());
+    auto load = scenario.create_load(pattern);
+    scenario.set_sites(0, 0, 2);
+    scenario.set_sites(1, 1, 3);
+    scenario.set_sites(2, 1, 3);
+    for (int order_ind = 0; order_ind < 3; ++order_ind) {
+      ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(order_ind)));
+    }
+    ASSERT_EQ(load->get_pick_node_count(), 2);
+    ASSERT_EQ(load->get_drop_node_count(), 2);
+
+    for (std::size_t case_ind = 0; case_ind < site_cases.size(); ++case_ind) {
+      const auto& sites = site_cases[case_ind];
+      SCOPED_TRACE(case_ind);
+      scenario.set_sites(3, sites[0], sites[1]);
+      scenario.set_sites(4, sites[2], sites[3]);
+      const Segment segment({scenario.order(3), scenario.order(4)});
+      const std::vector<InsertSlot> slots = pattern.enumerate_insert_slots(load.get(), &segment);
+      for (int pick_ind = 0; pick_ind <= 2; ++pick_ind) {
+        for (int drop_ind = 0; drop_ind <= 2; ++drop_ind) {
+          const InsertSlot slot{.pick_ind = pick_ind, .drop_ind = drop_ind};
+          if (ContainsSlot(slots, slot)) {
+            continue;
+          }
+          ++pruned_count;
+          SCOPED_TRACE(pick_ind);
+          SCOPED_TRACE(drop_ind);
+          Load::UPtr copy = pattern.deep_copy_load(load.get());
+          ASSERT_FALSE(pattern.insert_segment_at(copy.get(), &segment, slot).empty());
+          EXPECT_FALSE(
+              satisfies_load_unload_policy(copy.get(), policy == LoadUnloadPolicyType::kFifo))
+              << "pruned a feasible slot";
+        }
+      }
+    }
+  }
+  EXPECT_GT(pruned_count, 0);
 }
 
 TEST(PatternMPMDTest, AppendInvalidatesRouteProfileCaches) {

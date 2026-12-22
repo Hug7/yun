@@ -134,27 +134,6 @@ TEST(PatternMPSDTest, EnumerateRejectsSegmentWithOrderAtDifferentDropLocation) {
   EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
 }
 
-TEST(PatternMPSDTest, EnumerateEmptySegmentReturnsNoSlots) {
-  AppendOrderScenario scenario;
-  PatternMPSD pattern(scenario.parameter());
-  auto load = scenario.create_load(pattern);
-  scenario.set_sites(0, 0, 2);
-  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
-  const Segment segment({});
-
-  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
-}
-
-TEST(PatternMPSDTest, EnumerateEmptyLoadReturnsNoSlots) {
-  AppendOrderScenario scenario;
-  PatternMPSD pattern(scenario.parameter());
-  auto load = scenario.create_load(pattern);
-  scenario.set_sites(0, 0, 2);
-  const Segment segment({scenario.order(0)});
-
-  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
-}
-
 TEST(PatternMPSDTest, EstimateUsesPickAnchorsAndSegmentPickEndpoints) {
   AppendOrderScenario scenario;
   PatternMPSD pattern(scenario.parameter());

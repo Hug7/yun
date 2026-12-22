@@ -252,27 +252,6 @@ TEST(PatternSPMDTest, EnumerateCountsDropBoundariesFromBack) {
             (std::vector<InsertSlot>{{1, 0}, {1, 1}, {1, 2}, {1, 3}}));
 }
 
-TEST(PatternSPMDTest, EnumerateEmptySegmentReturnsNoSlots) {
-  AppendOrderScenario scenario;
-  PatternSPMD pattern(scenario.parameter());
-  auto load = scenario.create_load(pattern);
-  scenario.set_sites(0, 0, 2);
-  ASSERT_TRUE(pattern.append_order_to_load(load.get(), scenario.order(0)));
-  const Segment segment({});
-
-  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
-}
-
-TEST(PatternSPMDTest, EnumerateEmptyLoadReturnsNoSlots) {
-  AppendOrderScenario scenario;
-  PatternSPMD pattern(scenario.parameter());
-  auto load = scenario.create_load(pattern);
-  scenario.set_sites(0, 0, 2);
-  const Segment segment({scenario.order(0)});
-
-  EXPECT_TRUE(pattern.enumerate_insert_slots(load.get(), &segment).empty());
-}
-
 TEST(PatternSPMDTest, EstimateUsesDropAnchorsAndSegmentDropEndpoints) {
   AppendOrderScenario scenario;
   PatternSPMD pattern(scenario.parameter());

@@ -70,16 +70,10 @@ bool PatternMPSD::append_order_to_load(Load* load, const Order* order) const {
 
 std::vector<InsertSlot> PatternMPSD::enumerate_insert_slots(Load* load,
                                                             const Segment* segment) const {
-  const std::vector<const Order*>& orders = segment->orders;
-  if (load->is_empty() || orders.empty()) {
-    return {};
-  }
-  Node* drop_node = this->find_load_first_drop_node(load);
-  if (drop_node == nullptr) {
-    return {};
-  }
-  for (const Order* order : orders) {
-    if (order->drop_loc != drop_node->loc) {
+  // MPSD 下 segment 内所有订单必须共享同一卸货点, 且与 load 唯一的 drop node 一致
+  const Location* drop_node_location = this->find_load_first_drop_node(load)->loc;
+  for (const Order* order : segment->orders) {
+    if (order->drop_loc != drop_node_location) {
       return {};
     }
   }
@@ -94,7 +88,6 @@ std::vector<InsertSlot> PatternMPSD::enumerate_insert_slots(Load* load,
 
 std::vector<Activity*> PatternMPSD::insert_segment_at(Load* load, const Segment* segment,
                                                       const InsertSlot& slot) const {
-  const std::vector<const Order*>& orders = segment->orders;
   // 卸货Node
   Node* drop_node = this->find_load_last_drop_node(load);
   // pick node 连续排在路线开头，从头走 pick_ind 个 node 即为 pick 侧锚点。

@@ -31,28 +31,19 @@ Node* PatternSPMD::find_load_first_drop_node(Load* load) const {
 
 std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
                                                             const Segment* segment) const {
-  const std::vector<const Order*>& orders = segment->orders;
-  if (load->is_empty() || orders.empty()) {
-    return {};
-  }
   // SPMD 下 segment 内所有订单必须共享同一提货点, 且与 load 唯一的 pick node 一致
-  const Location* pick_loc = orders.front()->pick_loc;
-  for (const Order* order : orders) {
-    if (order->pick_loc != pick_loc) {
+  const Location* pick_node_location = this->find_load_first_pick_node(load)->loc;
+  for (const Order* order : segment->orders) {
+    if (order->pick_loc != pick_node_location) {
       return {};
     }
   }
-  const Node* first_pick_node = this->find_load_first_pick_node(load);
-  if (first_pick_node != nullptr && first_pick_node->loc != pick_loc) {
-    return {};
-  }
   // 送货侧是唯一的自由度: k 个 drop node 对应 k+1 个插入位
-  const int pick_node_count = load->get_pick_node_count();
   const int drop_node_count = load->get_drop_node_count();
   std::vector<InsertSlot> slots;
   slots.reserve(drop_node_count + 1);
   for (int drop_ind = 0; drop_ind <= drop_node_count; ++drop_ind) {
-    slots.push_back(InsertSlot{.pick_ind = pick_node_count, .drop_ind = drop_ind});
+    slots.push_back(InsertSlot{.pick_ind = 1, .drop_ind = drop_ind});
   }
   return slots;
 }
