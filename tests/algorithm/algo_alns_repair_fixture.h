@@ -89,7 +89,8 @@ class AlnsRepairFixture {
   /** @brief 距离软约束因子 */
   static constexpr double kDistFactor = 1.0;
 
-  AlnsRepairFixture();
+  explicit AlnsRepairFixture(PickDropPatternType pick_drop_pattern = PickDropPatternType::kSpmd,
+                             LoadUnloadPolicyType load_unload_policy = LoadUnloadPolicyType::kFilo);
 
   AlnsRepairFixture(const AlnsRepairFixture&) = delete;
 
@@ -174,7 +175,8 @@ class AlnsRepairFixture {
   std::vector<Order::UPtr> orders_;
 };
 
-inline AlnsRepairFixture::AlnsRepairFixture() {
+inline AlnsRepairFixture::AlnsRepairFixture(const PickDropPatternType pick_drop_pattern,
+                                            const LoadUnloadPolicyType load_unload_policy) {
   // 矩阵长度 = default(ind 0) + L1..L6(ind 1..6)
   constexpr int kMatrixLen = kManagedLocationCount + 1;
   constexpr int kLocationPoolSize = kManagedLocationCount;
@@ -248,8 +250,8 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   this->parameter_owner_ = std::make_unique<Parameter>(logger);
   this->parameter_ = this->parameter_owner_.get();
   this->parameter_->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-  this->parameter_->pick_drop_pattern = PickDropPatternType::kSpmd;
-  this->parameter_->load_unload_policy = LoadUnloadPolicyType::kFilo;
+  this->parameter_->pick_drop_pattern = pick_drop_pattern;
+  this->parameter_->load_unload_policy = load_unload_policy;
   this->parameter_->soft_constr_items.emplace_back(SoftConstrCode::kDistance,
                                                    YamlNode(YAML::Load("dist_factor: 1.0")));
 

@@ -236,8 +236,8 @@ LabelsetValueBitset* Load::get_order_labelset_value_bitset_mp() const {
   return &profile.order_labelset_value_bitset;
 }
 
-std::vector<const Order*> Load::get_orders(const OrderFillMode mode) {
+std::vector<const Order*> Load::get_orders() {
   std::vector<const Order*> res;
-  this->fill_orders(res, mode);
+  this->fill_orders(res);
   return res;
 }

@@ -33,29 +33,15 @@ LabelsetValueBitset* LoadMPSD::get_order_labelset_value_bitset() {
   return this->get_order_labelset_value_bitset_mp();
 }
 
-void LoadMPSD::fill_orders(std::vector<const Order*>& orders, const OrderFillMode mode) {
+void LoadMPSD::fill_orders(std::vector<const Order*>& orders) {
   orders.clear();
-  if (mode == OrderFillMode::kFast) {
-    if (this->last_node->prev->activity_type != ActivityType::kPick) {
-      return;
-    }
-    auto tail_activity = this->last_node->prev->last;
-    while (tail_activity != nullptr) {
-      orders.push_back(tail_activity->order);
-      tail_activity = tail_activity->prev;
-    }
-  } else if (mode == OrderFillMode::kStandard) {
-    for (const Node* node = this->first_node->next.get(); node != nullptr;
-         node = node->next.get()) {
-      if (node->is_drop()) {
-        break;
-      }
-      for (const Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
-        orders.push_back(activity->order);
-      }
-    }
-  } else {
-    throw std::invalid_argument("the OrderFillMode is not supported");
+  if (!this->last_node->prev->is_drop()) {
+    return;
+  }
+  auto tail_activity = this->last_node->prev->last;
+  while (tail_activity != nullptr) {
+    orders.push_back(tail_activity->order);
+    tail_activity = tail_activity->prev;
   }
 }
 

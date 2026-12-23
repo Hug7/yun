@@ -48,10 +48,14 @@ class LoadContext {
 };
 
 /**
- * @brief 订单收集模式
- * @details Fast 只走首个提货节点, 顺序不可靠; Standard 按节点链顺序收集全部订单.
+ * @brief 车次两侧的订单活动顺序
+ * @details pick_orders 按 pick node 链顺序展开每个节点内的 activity 链(首到尾);
+ *          drop_orders 按 drop node 链顺序展开。每个订单在两侧各出现一次。
  */
-enum class OrderFillMode { kFast, kStandard };
+struct LoadRouteOrders {
+  std::vector<const Order*> pick_orders;
+  std::vector<const Order*> drop_orders;
+};
 
 /**
  * @brief load
@@ -160,6 +164,12 @@ class Load {
 
   void fill_locations(std::vector<const Location*>& locations) const;
 
+  /**
+   * @brief 收集车次两侧的订单活动顺序
+   * @details 节点按链顺序, 节点内按 activity 链首到尾展开; 空车次两侧均为空。
+   */
+  void fill_route_orders(LoadRouteOrders& route_orders) const;
+
   [[nodiscard]] virtual const std::vector<std::int64_t>& get_peak_load_dims() const = 0;
 
   [[nodiscard]] virtual const std::vector<std::int64_t>& get_total_load_dims() const = 0;
@@ -174,10 +184,13 @@ class Load {
 
   virtual LabelsetValueBitset* get_order_labelset_value_bitset() = 0;
 
-  virtual std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard);
+  /**
+   * @brief 收集车次上的全部订单
+   * @details 顺序不保证; 只保证全部订单各出现一次.
+   */
+  virtual std::vector<const Order*> get_orders();
 
-  virtual void fill_orders(std::vector<const Order*>& orders,
-                           OrderFillMode mode = OrderFillMode::kStandard) = 0;
+  virtual void fill_orders(std::vector<const Order*>& orders) = 0;
 
   virtual std::vector<Activity*> get_pick_activities() = 0;
 

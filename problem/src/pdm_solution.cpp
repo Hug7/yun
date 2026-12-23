@@ -46,7 +46,7 @@ double Solution::total_penalty() const {
 }
 
 void Solution::add_load(Load::UPtr load) {
-  auto orders = load->get_orders(OrderFillMode::kFast);
+  auto orders = load->get_orders();
   this->add_load(std::move(load), orders);
 }
 
@@ -84,7 +84,7 @@ void Solution::remove_load_by_ind(const int load_ind) {
   // order_indices为空则代表移除整个车次
   Load* cur_load = this->loads[load_ind].get();
   // 将 cur_load 放到未指派的订单池中
-  this->add_unassigned_orders(cur_load->get_orders(OrderFillMode::kFast));
+  this->add_unassigned_orders(cur_load->get_orders());
   // 释放 cur_load 占用的车辆资源
   this->vehicle_resource->release(cur_load->vehicle);
   // 移除 loads 在索引 load_ind 的元素

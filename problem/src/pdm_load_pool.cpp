@@ -68,7 +68,7 @@ const std::vector<LoadPoolEntry>& LoadPool::entries() const { return this->entri
 const std::vector<const Order*>& LoadPool::order_index() const { return this->order_index_; }
 
 Load::UPtr LoadPool::build_load(const LoadPoolEntry& entry) const {
-  return LoadEditor{this->problem_}.build(entry.orders, entry.vehicle);
+  return LoadEditor{this->problem_}.build(entry.route_orders, entry.vehicle);
 }
 
 std::size_t LoadPool::add_batch(const Solution* sol) {
@@ -94,7 +94,9 @@ std::size_t LoadPool::add_batch(const Solution* sol) {
 }
 
 bool LoadPool::add_entry(Load* load) {
-  const std::vector<const Order*> orders = load->get_orders();
+  LoadRouteOrders route_orders;
+  load->fill_route_orders(route_orders);
+  const std::vector<const Order*>& orders = route_orders.drop_orders;
   if (orders.empty()) {
     return false;
   }
@@ -106,19 +108,23 @@ bool LoadPool::add_entry(Load* load) {
   const std::size_t hash = hash_indices(coverage_indices(orders));
   auto& bucket = this->hash_index_[hash];
   for (const std::size_t index : bucket) {
-    if (!same_indices(this->entries_[index].orders, orders)) {
+    if (!same_indices(this->entries_[index].route_orders.drop_orders, orders)) {
       continue;
     }
     // 同覆盖: 只保留 obj_val 更低的一条
     if (load->get_obj_val() < this->entries_[index].obj_val - this->param_.eps) {
-      this->entries_[index].orders = orders;
+      this->entries_[index].route_orders = std::move(route_orders);
       this->entries_[index].vehicle = load->vehicle;
       this->entries_[index].obj_val = load->get_obj_val();
     }
     return false;
   }
-  this->entries_.push_back(
-      LoadPoolEntry{orders, load->vehicle, load->get_obj_val(), 0, this->epoch_, 0});
+  this->entries_.push_back(LoadPoolEntry{.route_orders = std::move(route_orders),
+                                         .vehicle = load->vehicle,
+                                         .obj_val = load->get_obj_val(),
+                                         .usage_count = 0,
+                                         .born_epoch = this->epoch_,
+                                         .last_selected_epoch = 0});
   bucket.push_back(this->entries_.size() - 1);
   return true;
 }
@@ -153,7 +159,8 @@ void LoadPool::prune() {
   // 位置布隆位: 子集关系必然满足位的子集关系, 用来在排序/包含判断前排除大部分对
   std::vector<std::uint64_t> coverage_bits(this->entries_.size(), 0);
   for (std::size_t index = 0; index < this->entries_.size(); ++index) {
-    coverage[index] = order_positions(this->entries_[index].orders, this->order_pos_);
+    coverage[index] =
+        order_positions(this->entries_[index].route_orders.drop_orders, this->order_pos_);
     score[index] = this->value_score(this->entries_[index]);
     for (const int order_pos : coverage[index]) {
       coverage_bits[index] |= std::uint64_t{1} << (order_pos % 64);
@@ -256,7 +263,8 @@ void LoadPool::prune() {
   std::unordered_map<std::size_t, std::vector<std::size_t>> next_hash;
   for (const std::size_t index : kept) {
     next.push_back(std::move(this->entries_[index]));
-    next_hash[hash_indices(coverage_indices(next.back().orders))].push_back(next.size() - 1);
+    next_hash[hash_indices(coverage_indices(next.back().route_orders.drop_orders))].push_back(
+        next.size() - 1);
   }
   this->entries_ = std::move(next);
   this->hash_index_ = std::move(next_hash);

@@ -32,8 +32,7 @@ class LoadMPSD : public Load {
 
   LabelsetValueBitset* get_order_labelset_value_bitset() override;
 
-  void fill_orders(std::vector<const Order*>& orders,
-                   OrderFillMode mode = OrderFillMode::kStandard) override;
+  void fill_orders(std::vector<const Order*>& orders) override;
 
   std::vector<Activity*> get_pick_activities() override;
 

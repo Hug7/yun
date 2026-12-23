@@ -32,7 +32,7 @@ struct LoadPoolParam {
 };
 
 struct LoadPoolEntry {
-  std::vector<const Order*> orders;
+  LoadRouteOrders route_orders;
   const Vehicle* vehicle{nullptr};
   double obj_val{0.0};
   std::size_t usage_count{0};
@@ -54,13 +54,14 @@ class LoadPool {
   LoadPool& operator=(const LoadPool&) = delete;
 
   /**
-   * @brief 把解中的每条车次入池, 记录订单列表、车辆与目标值快照; 覆盖相同的只保留更便宜的一条
+   * @brief 把解中的每条车次入池, 记录两侧订单活动顺序、车辆与目标值快照;
+   * 覆盖相同的只保留更便宜的一条
    * @return 新增条目数
    */
   [[nodiscard]] std::size_t add_batch(const Solution* sol);
 
   /**
-   * @brief 按条目的订单列表与车辆复现 Load
+   * @brief 按条目的两侧订单活动顺序与车辆复现 Load
    * @return 新的 Load, 所有权归调用方
    */
   [[nodiscard]] Load::UPtr build_load(const LoadPoolEntry& entry) const;

@@ -33,29 +33,15 @@ LabelsetValueBitset* LoadSPMD::get_order_labelset_value_bitset() {
   return this->get_order_labelset_value_bitset_sp();
 }
 
-void LoadSPMD::fill_orders(std::vector<const Order*>& orders, const OrderFillMode mode) {
+void LoadSPMD::fill_orders(std::vector<const Order*>& orders) {
   orders.clear();
-  if (mode == OrderFillMode::kFast) {
-    if (this->first_node->next->activity_type != ActivityType::kPick) {
-      return;
-    }
-    auto tail_activity = this->first_node->next->last;
-    while (tail_activity != nullptr) {
-      orders.push_back(tail_activity->order);
-      tail_activity = tail_activity->prev;
-    }
-  } else if (mode == OrderFillMode::kStandard) {
-    for (const Node* node = this->first_node->next.get(); node != nullptr;
-         node = node->next.get()) {
-      if (node->is_pick()) {
-        continue;
-      }
-      for (const Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
-        orders.push_back(activity->order);
-      }
-    }
-  } else {
-    throw std::invalid_argument("the OrderFillMode is not supported");
+  if (!this->first_node->next->is_pick()) {
+    return;
+  }
+  auto tail_activity = this->first_node->next->last;
+  while (tail_activity != nullptr) {
+    orders.push_back(tail_activity->order);
+    tail_activity = tail_activity->prev;
   }
 }
 

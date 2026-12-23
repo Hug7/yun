@@ -323,3 +323,23 @@ void Load::fill_locations(std::vector<const Location*>& locations) const {
     node = node->next.get();
   }
 }
+
+void Load::fill_route_orders(LoadRouteOrders& route_orders) const {
+  route_orders.pick_orders.clear();
+  route_orders.drop_orders.clear();
+  for (const Node* node = this->first_node->next.get(); node != nullptr && node != this->last_node;
+       node = node->next.get()) {
+    std::vector<const Order*>* orders = nullptr;
+    if (node->is_pick()) {
+      orders = &route_orders.pick_orders;
+    } else if (node->is_drop()) {
+      orders = &route_orders.drop_orders;
+    } else {
+      continue;
+    }
+    for (const Activity* activity = node->first.get(); activity != nullptr;
+         activity = activity->next.get()) {
+      orders->push_back(activity->order);
+    }
+  }
+}

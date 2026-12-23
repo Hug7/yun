@@ -23,7 +23,7 @@ KnnGraph construct_knn_graph(const OrderRelationshipGraph& order_relationship_gr
   }
   // 拼装load中订单
   for (const auto& load : sol->loads) {
-    auto cur_orders = load->get_orders(OrderFillMode::kFast);
+    auto cur_orders = load->get_orders();
     orders.insert(orders.end(), cur_orders.begin(), cur_orders.end());
   }
   // 构造订单间的knn图

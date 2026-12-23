@@ -11,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <unordered_map>
 #include <vector>
 
 #include "c_rang_utils.h"
@@ -91,6 +92,49 @@ Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders, const Vehi
   for (const auto order : orders) {
     this->problem->pd_pattern->append_order_to_load(load.get(), order);
   }
+  load->change_vehicle(vehicle);
+  this->problem->eval_load(load.get());
+  load->store_buffer = nullptr;
+  return load;
+}
+
+Load::UPtr LoadEditor::build(const LoadRouteOrders& route_orders, const Vehicle* vehicle,
+                             CacheStoreBuffer* store_buffer) const {
+  auto load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
+  load->store_buffer = store_buffer;
+
+  std::unordered_map<const Order*, Activity::UPtr> drop_activities;
+  drop_activities.reserve(route_orders.pick_orders.size());
+  Node* cursor = load->first_node.get();
+  Node* last_pick_node = nullptr;
+  for (const Order* order : route_orders.pick_orders) {
+    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+    drop_activities.emplace(order, std::move(drop_activity));
+    if (last_pick_node != nullptr && last_pick_node->loc == order->pick_loc) {
+      last_pick_node->add_back_activity(std::move(pick_activity));
+      continue;
+    }
+    auto pick_node = NodeFactory::create_pick_node(order, std::move(pick_activity));
+    last_pick_node = pick_node.get();
+    NodeOps::attach_chain_after(cursor, std::move(pick_node));
+    cursor = last_pick_node;
+  }
+
+  Node* last_drop_node = nullptr;
+  for (const Order* order : route_orders.drop_orders) {
+    auto it = drop_activities.find(order);
+    Activity::UPtr drop_activity = std::move(it->second);
+    drop_activities.erase(it);
+    if (last_drop_node != nullptr && last_drop_node->loc == order->drop_loc) {
+      last_drop_node->add_back_activity(std::move(drop_activity));
+      continue;
+    }
+    auto drop_node = NodeFactory::create_drop_node(order, std::move(drop_activity));
+    last_drop_node = drop_node.get();
+    NodeOps::attach_chain_after(cursor, std::move(drop_node));
+    cursor = last_drop_node;
+  }
+
   load->change_vehicle(vehicle);
   this->problem->eval_load(load.get());
   load->store_buffer = nullptr;

@@ -93,6 +93,17 @@ class LoadEditor {
                    CacheStoreBuffer* store_buffer = nullptr) const;
 
   /**
+   * @brief 按两侧订单活动顺序构造 Load
+   * @pre route_orders 的 pick_orders 与 drop_orders 包含同一批订单各一次, 顺序均为
+   *      规范化节点链展开顺序(相邻同站点订单属于同一 node)
+   * @param route_orders 车次两侧的订单活动顺序
+   * @param vehicle 车辆
+   * @param store_buffer 非 nullptr 时, 本 Load 的重算只落该丢弃式写缓冲、不污染共享冻结表
+   */
+  [[nodiscard]] Load::UPtr build(const LoadRouteOrders& route_orders, const Vehicle* vehicle,
+                                 CacheStoreBuffer* store_buffer = nullptr) const;
+
+  /**
    * @brief 为当前插入动作采集所有车型的评估快照
    * @details 逐个车型 change_vehicle + eval_load, 记录是否可行、目标值、是否还有空位,
    * 再按 obj_val 升序稳定排序(不可行排在最后)。只评估、不占用资源; 结束时把 load 恢复成

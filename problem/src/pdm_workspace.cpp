@@ -78,7 +78,7 @@ Solution::UPtr Workspace::generate_sol() const {
   sol->unassigned_orders = this->unassigned_orders;
   // 订单视图
   for (size_t u = 0; u < load_len; ++u) {
-    for (const auto& order : sol->loads[u]->get_orders(OrderFillMode::kFast)) {
+    for (const auto& order : sol->loads[u]->get_orders()) {
       sol->orders_view[order->ind] = order;
     }
   }

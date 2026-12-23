@@ -39,7 +39,7 @@ using Clock = std::chrono::steady_clock;
 
 /** @brief 一列车次在 MIP 中的列: 覆盖的订单行与固定目标值 */
 struct SppColumn {
-  /** @brief 池列: 用其订单列表与车辆复现 Load; 当前解列为 nullptr */
+  /** @brief 池列: 用其两侧订单活动顺序与车辆复现 Load; 当前解列为 nullptr */
   const LoadPoolEntry* entry = nullptr;
   /** @brief 当前解列: 借用; 池列为 nullptr */
   const Load* load = nullptr;
@@ -174,7 +174,7 @@ struct SppSolveOutcome {
   };
   for (const auto& entry : pool.entries()) {
     std::vector<HighsInt> rows;
-    if (!rows_of(entry.orders, rows)) {
+    if (!rows_of(entry.route_orders.drop_orders, rows)) {
       continue;
     }
     input.columns.push_back(
@@ -184,7 +184,7 @@ struct SppSolveOutcome {
   // 当前解车次排在池列之后: 模型至少能复现当前解, 池列也能与之互相替换
   for (const auto& load : current.loads) {
     std::vector<HighsInt> rows;
-    if (!rows_of(load->get_orders(OrderFillMode::kFast), rows)) {
+    if (!rows_of(load->get_orders(), rows)) {
       continue;
     }
     input.columns.push_back(SppColumn{
