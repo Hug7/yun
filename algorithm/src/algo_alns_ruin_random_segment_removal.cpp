@@ -5,7 +5,6 @@
 
 #include "algo_alns_ruin_random_segment_removal.h"
 
-#include <algorithm>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -19,26 +18,20 @@
 namespace {
 
 /**
- * @brief 收集车次某一侧的连续 node, 按车辆访问顺序
- * @details 提货侧从首个 node 起连续收集 `is_pick()` 的 node; 卸货侧从末尾 node 起连续收集
- * `is_drop()` 的 node 后翻转
+ * @brief 收集车次某一侧的全部 node, 按车辆访问顺序
+ * @details 沿整链过滤出 `is_pick()` 或 `is_drop()` 的 node, 不要求该类型 node 在链上连续
  * @param load 目标车次
  * @param use_pick_side true 取提货侧, false 取卸货侧
- * @return 该侧连续 node, 首尾哨兵不计入
+ * @return 该侧 node, 首尾哨兵不计入
  */
 std::vector<Node*> collect_side_nodes(const Load* load, const bool use_pick_side) {
   std::vector<Node*> side_nodes;
-  if (use_pick_side) {
-    for (Node* node = load->first_node->next.get(); node != nullptr && node->is_pick();
-         node = node->next.get()) {
+  for (Node* node = load->first_node->next.get(); node != load->last_node;
+       node = node->next.get()) {
+    if (use_pick_side ? node->is_pick() : node->is_drop()) {
       side_nodes.push_back(node);
     }
-    return side_nodes;
   }
-  for (Node* node = load->last_node->prev; node != nullptr && node->is_drop(); node = node->prev) {
-    side_nodes.push_back(node);
-  }
-  std::ranges::reverse(side_nodes);
   return side_nodes;
 }
 

@@ -15,6 +15,7 @@
 #include "algo_alns_repair_fixture.h"
 #include "algo_alns_ruin.h"
 #include "pdm_activity.h"
+#include "pdm_node.h"
 #include "pdm_resource.h"
 
 namespace algo_alns_ruin_test {
@@ -53,6 +54,50 @@ inline int total_order_count(const std::unordered_map<int, AlnsRuinLoadActivity:
     }
   }
   return order_count;
+}
+
+/**
+ * @brief 构造一条 PDP 交错链 `P0 P1 D0 P2 D2`, 其中 D0 同时包含 O0、O1
+ * @details O0/O1 共用一个 drop node, 三张订单的 pick node 各不相同; 用于验证
+ * RandomSegmentRemoval 不从链头连续前缀收集 pick node。
+ */
+inline std::unique_ptr<Solution> make_pdp_interleaved_solution(const AlnsRepairFixture& fixture) {
+  const std::vector<const Order*> orders = fixture.orders();
+  const std::vector<Location*>& locations = fixture.managed_locations();
+  auto set_sites = [](const Order* order, const Location* pick_loc, const Location* drop_loc) {
+    auto* mutable_order = const_cast<Order*>(order);
+    mutable_order->pick_loc = pick_loc;
+    mutable_order->drop_loc = drop_loc;
+  };
+  set_sites(orders[0], locations[0], locations[3]);
+  set_sites(orders[1], locations[1], locations[3]);
+  set_sites(orders[2], locations[2], locations[4]);
+
+  auto load = fixture.problem()->pd_pattern->create_load(fixture.load_context());
+  auto append_node = [&load](Node::UPtr node) {
+    NodeOps::attach_chain_after(load->last_node->prev, std::move(node));
+  };
+  auto [o0_pick, o0_drop] = ActivityFactory::create_pair_activity(orders[0]);
+  auto [o1_pick, o1_drop] = ActivityFactory::create_pair_activity(orders[1]);
+  auto [o2_pick, o2_drop] = ActivityFactory::create_pair_activity(orders[2]);
+  append_node(NodeFactory::create_pick_node(orders[0], std::move(o0_pick)));
+  append_node(NodeFactory::create_pick_node(orders[1], std::move(o1_pick)));
+  auto drop_node = NodeFactory::create_drop_node(orders[0], std::move(o0_drop));
+  drop_node->add_back_activity(std::move(o1_drop));
+  append_node(std::move(drop_node));
+  append_node(NodeFactory::create_pick_node(orders[2], std::move(o2_pick)));
+  append_node(NodeFactory::create_drop_node(orders[2], std::move(o2_drop)));
+
+  load->change_vehicle(fixture.vehicles()[0]);
+  fixture.problem()->eval_load(load.get());
+  auto solution = std::make_unique<Solution>();
+  solution->vehicle_resource =
+      ResourceFactory::create_vehicle_resource(fixture.scenario()->carrier_manager.get());
+  solution->orders_view.emplace(orders[0]->ind, orders[0]);
+  solution->orders_view.emplace(orders[1]->ind, orders[1]);
+  solution->orders_view.emplace(orders[2]->ind, orders[2]);
+  solution->add_load(std::move(load));
+  return solution;
 }
 
 /**

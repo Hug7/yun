@@ -7,9 +7,18 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
+
+#include "algo_alns_repair_fixture.h"
+#include "algo_alns_ruin_fixture.h"
+#include "pdm_activity.h"
+#include "pdm_node.h"
+#include "pdm_solution.h"
 
 namespace {
 
@@ -25,6 +34,58 @@ std::vector<int> sample_max_length_by_start(const int node_count, const int samp
     max_length[span.start] = std::max(max_length[span.start], span.length);
   }
   return max_length;
+}
+
+using RuinResult = std::unordered_map<int, AlnsRuinLoadActivity::UPtr>;
+
+void expect_complete_order_pairs(const Solution& sol, const RuinResult& result) {
+  std::vector<const Node*> valid_nodes;
+  std::vector<const Activity*> valid_activities;
+  for (const auto& load : sol.loads) {
+    for (const Node* node = load->first_node->next.get(); node != load->last_node;
+         node = node->next.get()) {
+      valid_nodes.push_back(node);
+      for (const Activity* activity = node->first.get(); activity != nullptr;
+           activity = activity->next.get()) {
+        valid_activities.push_back(activity);
+      }
+    }
+  }
+
+  for (const auto& [load_ind, ruin_activity] : result) {
+    ASSERT_NE(ruin_activity, nullptr);
+    ASSERT_GE(load_ind, 0);
+    ASSERT_LT(load_ind, static_cast<int>(sol.loads.size()));
+    const std::vector<Activity*>& activities = ruin_activity->activities;
+    ASSERT_EQ(activities.size() % 2, 0u);
+    std::unordered_map<int, std::pair<int, int>> order_counts;
+    for (const Activity* activity : activities) {
+      ASSERT_NE(activity, nullptr);
+      ASSERT_NE(activity->order, nullptr);
+      ASSERT_NE(activity->related, nullptr);
+      EXPECT_EQ(activity->related->order, activity->order);
+      EXPECT_EQ(activity->related->related, activity);
+      EXPECT_NE(activity->related->activity_type, activity->activity_type);
+      EXPECT_NE(std::find(valid_nodes.begin(), valid_nodes.end(), activity->owner_node),
+                valid_nodes.end());
+      EXPECT_NE(std::find(valid_activities.begin(), valid_activities.end(), activity),
+                valid_activities.end());
+      EXPECT_NE(std::find(valid_activities.begin(), valid_activities.end(), activity->related),
+                valid_activities.end());
+      auto& counts = order_counts[activity->order->ind];
+      if (activity->activity_type == ActivityType::kPick) {
+        ++counts.first;
+      } else if (activity->activity_type == ActivityType::kDrop) {
+        ++counts.second;
+      } else {
+        ADD_FAILURE() << "unexpected activity type " << static_cast<int>(activity->activity_type);
+      }
+    }
+    for (const auto& [order_ind, counts] : order_counts) {
+      EXPECT_EQ(counts.first, 1) << "order " << order_ind;
+      EXPECT_EQ(counts.second, 1) << "order " << order_ind;
+    }
+  }
 }
 
 }  // namespace
@@ -102,4 +163,44 @@ TEST(AlnsRuinRandomSegmentRemovalTest, FormatParametersContainsAllFields) {
             "shaw_max_rate=0, shaw_noise_exponent=3, "
             "shaw_spatial_weight=0.5, "
             "shaw_time_weight=0.5");
+}
+
+TEST(AlnsRuinRandomSegmentRemovalTest, PdpRandomSegmentRemovalCanSelectNonPrefixPickNode) {
+  AlnsRepairFixture fixture(PickDropPatternType::kPdp, LoadUnloadPolicyType::kNone);
+  std::unique_ptr<Solution> sol = algo_alns_ruin_test::make_pdp_interleaved_solution(fixture);
+  AlnsRuinRandomSegmentRemovalParam parameter;
+  parameter.min_rate = 1.0;
+  parameter.max_rate = 1.0;
+  parameter.max_ruin_load_count = 1;
+
+  bool selected_o2 = false;
+  for (int seed = 0; seed < 100; ++seed) {
+    SCOPED_TRACE(seed);
+    parameter.seed = seed;
+    AlnsRuinRandomSegmentRemoval op(nullptr, nullptr, parameter);
+    const auto result = op.execute(sol.get());
+    expect_complete_order_pairs(*sol, result);
+    EXPECT_GT(algo_alns_ruin_test::total_order_count(result), 0);
+    const std::vector<int> selected = algo_alns_ruin_test::selected_order_inds(result);
+    selected_o2 |= std::find(selected.begin(), selected.end(), 2) != selected.end();
+  }
+  EXPECT_TRUE(selected_o2);
+}
+
+TEST(AlnsRuinRandomSegmentRemovalTest, PdpRandomSegmentRemovalRemovesCompleteOrderPairs) {
+  AlnsRepairFixture fixture(PickDropPatternType::kPdp, LoadUnloadPolicyType::kNone);
+  std::unique_ptr<Solution> sol = algo_alns_ruin_test::make_pdp_interleaved_solution(fixture);
+  AlnsRuinRandomSegmentRemovalParam parameter;
+  parameter.min_rate = 0.5;
+  parameter.max_rate = 0.5;
+  parameter.max_ruin_load_count = 1;
+
+  for (int seed = 0; seed < 20; ++seed) {
+    SCOPED_TRACE(seed);
+    parameter.seed = seed;
+    AlnsRuinRandomSegmentRemoval op(nullptr, nullptr, parameter);
+    const auto result = op.execute(sol.get());
+    EXPECT_FALSE(result.empty());
+    expect_complete_order_pairs(*sol, result);
+  }
 }
