@@ -135,6 +135,10 @@ add_executable(hc_precheck_test problem/hc_precheck_test.cpp)
 target_link_libraries(hc_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_precheck_test COMMAND hc_precheck_test)
 
+add_executable(hc_pdp_capacity_test problem/hc_pdp_capacity_test.cpp)
+target_link_libraries(hc_pdp_capacity_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME hc_pdp_capacity_test COMMAND hc_pdp_capacity_test)
+
 add_executable(hc_time_window_slot_precheck_test problem/hc_time_window_slot_precheck_test.cpp)
 target_link_libraries(hc_time_window_slot_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_time_window_slot_precheck_test COMMAND hc_time_window_slot_precheck_test)
