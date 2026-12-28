@@ -137,6 +137,8 @@ bool PatternMPMD::append_order_to_load(Load* load, const Order* order) const {
 std::vector<InsertSlot> PatternMPMD::enumerate_insert_slots(Load* load,
                                                             const Segment* segment) const {
   const int pick_node_count = load->get_pick_node_count();
+  const int drop_node_count = load->get_drop_node_count();
+  const int node_count = pick_node_count + drop_node_count;
   const LoadUnloadPolicyType policy = this->parameter->load_unload_policy;
   // 根据插入前各卸货节点内订单的 pick 索引范围，排除必然违反 FIFO/FILO 的槽位。
   std::vector<DropNodePickRange> drop_ranges;
@@ -146,18 +148,17 @@ std::vector<InsertSlot> PatternMPMD::enumerate_insert_slots(Load* load,
 
   const Location* first_drop_loc = segment->orders.front()->drop_loc;
   std::vector<InsertSlot> slots;
-  const std::vector<InsertSlot> all_slots = enumerate_chain_gap_slots(load);
-  slots.reserve(all_slots.size());
-  for (const InsertSlot& slot : all_slots) {
-    if (slot.pick_gap > pick_node_count || slot.drop_gap < pick_node_count) {
-      continue;
+  slots.reserve(static_cast<std::size_t>(pick_node_count + 1) *
+                static_cast<std::size_t>(drop_node_count + 1));
+  for (int pick_gap = 0; pick_gap <= pick_node_count; ++pick_gap) {
+    for (int drop_gap = node_count; drop_gap >= pick_node_count; --drop_gap) {
+      const int drop_node_gap = drop_gap - pick_node_count;
+      if (drop_gap_certainly_violates_policy(drop_ranges, policy, drop_node_gap, pick_gap,
+                                             first_drop_loc)) {
+        continue;
+      }
+      slots.push_back(InsertSlot{.pick_gap = pick_gap, .drop_gap = drop_gap});
     }
-    const int drop_gap = slot.drop_gap - pick_node_count;
-    if (drop_gap_certainly_violates_policy(drop_ranges, policy, drop_gap, slot.pick_gap,
-                                           first_drop_loc)) {
-      continue;
-    }
-    slots.push_back(slot);
   }
   return slots;
 }
@@ -169,6 +170,5 @@ std::vector<Activity*> PatternMPMD::insert_segment_at(Load* load, const Segment*
 
 std::vector<std::int64_t> PatternMPMD::estimate_insert_delta_dists(
     Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const {
-  return estimate_chain_gap_delta_dists(load, segment, slots,
-                                         this->parameter->load_unload_policy);
+  return estimate_chain_gap_delta_dists(load, segment, slots, this->parameter->load_unload_policy);
 }

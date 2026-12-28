@@ -55,8 +55,7 @@ std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment*
   // 提货Node
   Node* pick_node = this->find_load_first_pick_node(load);
   // 解析锚点: 新片段插在 anchor 之后。首尾 depot 哨兵会被 change_vehicle 替换, 故每次重新解析
-  const std::vector<Node*> anchors = collect_chain_anchors(load);
-  Node* anchor = anchors[slot.drop_gap];
+  Node* anchor = find_chain_anchor(load, slot.drop_gap);
   Node* cursor = anchor;
   Node* successor = anchor->next.get();
 

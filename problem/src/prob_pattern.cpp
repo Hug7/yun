@@ -12,6 +12,33 @@
 #include "hc_load_unload_policy.h"
 #include "pdm_node.h"
 
+namespace {
+
+bool resolve_chain_gap_anchors(const Load* load, const InsertSlot& slot, Node*& pick_anchor,
+                               Node*& drop_anchor) {
+  if (slot.pick_gap < 0 || slot.drop_gap < 0 || slot.pick_gap > slot.drop_gap) {
+    return false;
+  }
+  Node* node = load->first_node.get();
+  pick_anchor = slot.pick_gap == 0 ? node : nullptr;
+  drop_anchor = slot.drop_gap == 0 ? node : nullptr;
+  for (int gap = 1; gap <= slot.drop_gap; ++gap) {
+    node = node->next.get();
+    if (node == nullptr || node == load->last_node) {
+      return false;
+    }
+    if (gap == slot.pick_gap) {
+      pick_anchor = node;
+    }
+    if (gap == slot.drop_gap) {
+      drop_anchor = node;
+    }
+  }
+  return pick_anchor != nullptr && drop_anchor != nullptr;
+}
+
+}  // namespace
+
 Node* PickDropPattern::find_first_pick_node(Node::UPtr& node) const {
   Node* head_node = node.get();
   while (head_node != nullptr) {
@@ -102,6 +129,14 @@ Node* PickDropPattern::find_load_last_drop_node(Load* load) const {
   return nullptr;
 }
 
+Node* PickDropPattern::find_chain_anchor(Load* load, const int gap) {
+  Node* anchor = load->first_node.get();
+  for (int current_gap = 0; current_gap < gap; ++current_gap) {
+    anchor = anchor->next.get();
+  }
+  return anchor;
+}
+
 std::vector<Node*> PickDropPattern::collect_chain_anchors(Load* load) {
   std::vector<Node*> anchors;
   anchors.push_back(load->first_node.get());
@@ -113,7 +148,11 @@ std::vector<Node*> PickDropPattern::collect_chain_anchors(Load* load) {
 }
 
 std::vector<InsertSlot> PickDropPattern::enumerate_chain_gap_slots(Load* load) {
-  const int node_count = static_cast<int>(collect_chain_anchors(load).size()) - 1;
+  int node_count = 0;
+  for (const Node* node = load->first_node->next.get(); node != load->last_node;
+       node = node->next.get()) {
+    ++node_count;
+  }
   std::vector<InsertSlot> slots;
   slots.reserve(static_cast<std::size_t>(node_count + 1) * (node_count + 2) / 2);
   for (int pick_gap = 0; pick_gap <= node_count; ++pick_gap) {
@@ -126,8 +165,12 @@ std::vector<InsertSlot> PickDropPattern::enumerate_chain_gap_slots(Load* load) {
 
 std::vector<Activity*> PickDropPattern::insert_segment_at_chain_gaps(
     Load* load, const Segment* segment, const InsertSlot& slot, const LoadUnloadPolicyType policy) {
-  const std::vector<Node*> anchors = collect_chain_anchors(load);
-  Node* pick_cursor = anchors[slot.pick_gap];
+  Node* pick_anchor = nullptr;
+  Node* drop_anchor = nullptr;
+  if (!resolve_chain_gap_anchors(load, slot, pick_anchor, drop_anchor)) {
+    return {};
+  }
+  Node* pick_cursor = pick_anchor;
   Node* pick_successor = pick_cursor->next.get();
 
   std::vector<Activity*> inserted;
@@ -141,7 +184,6 @@ std::vector<Activity*> PickDropPattern::insert_segment_at_chain_gaps(
     activities.emplace_back(std::move(pick_activity), std::move(drop_activity));
   }
 
-  Node* drop_anchor = anchors[slot.drop_gap];
   bool drop_cursor_follows_pick = slot.pick_gap == slot.drop_gap;
   const bool fifo = policy == LoadUnloadPolicyType::kFifo;
   for (int i = 0; i < segment->order_count; ++i) {

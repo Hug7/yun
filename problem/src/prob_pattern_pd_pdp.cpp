@@ -67,15 +67,6 @@ std::vector<Activity*> PatternPDP::insert_segment_at(Load* load, const Segment* 
   if (segment->order_count == 0) {
     throw std::runtime_error("insert_segment_at: segment must not be empty");
   }
-  int node_count = 0;
-  for (const Node* node = load->first_node->next.get(); node != load->last_node;
-       node = node->next.get()) {
-    ++node_count;
-  }
-  if (slot.pick_gap < 0 || slot.drop_gap < 0 || slot.pick_gap > node_count ||
-      slot.drop_gap > node_count || slot.pick_gap > slot.drop_gap) {
-    return {};
-  }
   return insert_segment_at_chain_gaps(load, segment, slot, this->parameter->load_unload_policy);
 }
 

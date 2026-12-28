@@ -91,8 +91,7 @@ std::vector<Activity*> PatternMPSD::insert_segment_at(Load* load, const Segment*
                                                       const InsertSlot& slot) const {
   // 卸货Node
   Node* drop_node = this->find_load_last_drop_node(load);
-  const std::vector<Node*> anchors = collect_chain_anchors(load);
-  Node* pick_cursor = anchors[slot.pick_gap];
+  Node* pick_cursor = find_chain_anchor(load, slot.pick_gap);
   Node* pick_successor = pick_cursor->next.get();
   std::vector<Activity*> inserted;
   inserted.reserve(static_cast<std::size_t>(segment->order_count) * 2);

@@ -95,6 +95,12 @@ class PickDropPattern {
       Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const = 0;
 
   /**
+   * @brief 取链间隙 gap 对应的插入锚点
+   * @details gap 为 0 时返回 START, 为 N 时返回最后一个真实 node; 调用方保证 gap 在 0..N.
+   */
+  static Node* find_chain_anchor(Load* load, int gap);
+
+  /**
    * @brief 收集链间隙与插入锚点的映射
    * @details anchors[0] 为 START, anchors[g] 为第 g 个真实 node; 长度为 N + 1.
    */
@@ -108,7 +114,8 @@ class PickDropPattern {
 
   /**
    * @brief 按链间隙坐标插入 segment
-   * @pre load 非空、segment 非空、slot 在 0..N 且 pick_gap <= drop_gap
+   * @pre load 非空、segment 非空
+   * @return slot 越界或 pick_gap > drop_gap 时返回空
    */
   static std::vector<Activity*> insert_segment_at_chain_gaps(Load* load, const Segment* segment,
                                                              const InsertSlot& slot,
