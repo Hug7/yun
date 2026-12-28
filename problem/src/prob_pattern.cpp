@@ -141,8 +141,13 @@ std::vector<Activity*> PickDropPattern::insert_segment_at_chain_gaps(
     activities.emplace_back(std::move(pick_activity), std::move(drop_activity));
   }
 
+  Node* drop_anchor = anchors[slot.drop_gap];
+  bool drop_cursor_follows_pick = slot.pick_gap == slot.drop_gap;
   const bool fifo = policy == LoadUnloadPolicyType::kFifo;
   for (int i = 0; i < segment->order_count; ++i) {
+    if (pick_cursor == drop_anchor) {
+      drop_cursor_follows_pick = true;
+    }
     const int pick_order_ind = fifo ? i : segment->order_count - 1 - i;
     const Order* pick_order = segment->orders[pick_order_ind];
     Activity::UPtr& pick_activity = activities[pick_order_ind].first;
@@ -160,11 +165,11 @@ std::vector<Activity*> PickDropPattern::insert_segment_at_chain_gaps(
       pick_successor = pick_cursor->next.get();
     }
   }
-
-  Node* drop_cursor = anchors[slot.drop_gap];
-  if (slot.pick_gap == slot.drop_gap) {
-    drop_cursor = pick_cursor;
+  if (pick_cursor == drop_anchor) {
+    drop_cursor_follows_pick = true;
   }
+
+  Node* drop_cursor = drop_cursor_follows_pick ? pick_cursor : drop_anchor;
   Node* drop_successor = drop_cursor->next.get();
   for (int i = 0; i < segment->order_count; ++i) {
     const Order* drop_order = segment->orders[i];

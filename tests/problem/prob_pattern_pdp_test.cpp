@@ -37,6 +37,15 @@ void append_pair_nodes(Load* load, const Order* order) {
   append_node(load, NodeFactory::create_drop_node(order, std::move(drop_activity)));
 }
 
+void append_grouped_nodes(Load* load, const Order* first, const Order* second) {
+  auto [first_pick, first_drop] = ActivityFactory::create_pair_activity(first);
+  auto [second_pick, second_drop] = ActivityFactory::create_pair_activity(second);
+  append_node(load, NodeFactory::create_pick_node(first, std::move(first_pick)));
+  append_node(load, NodeFactory::create_pick_node(second, std::move(second_pick)));
+  append_node(load, NodeFactory::create_drop_node(first, std::move(first_drop)));
+  append_node(load, NodeFactory::create_drop_node(second, std::move(second_drop)));
+}
+
 }  // namespace
 
 TEST(PatternPDPTest, FactoryCreatesPatternPdpAndLoadPdp) {
@@ -259,6 +268,34 @@ TEST(PatternPDPTest, InsertMultiOrderSegmentUsesPolicyPickOrder) {
     };
     scenario.expect_route(load.get(), expected, true);
   }
+}
+
+TEST(PatternPDPTest, InsertMultiOrderSegmentKeepsPicksBeforeDropsAtDistinctGap) {
+  AppendOrderScenario scenario;
+  scenario.set_policy(LoadUnloadPolicyType::kFifo);
+  PatternPDP pattern(scenario.parameter());
+  auto load = scenario.create_load(pattern);
+  scenario.set_sites(0, 0, 2);
+  scenario.set_sites(1, 1, 3);
+  scenario.set_sites(2, 0, 4);
+  scenario.set_sites(3, 1, 5);
+  append_grouped_nodes(load.get(), scenario.order(0), scenario.order(1));
+  const Segment segment({scenario.order(2), scenario.order(3)});
+
+  const std::vector<Activity*> inserted =
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{0, 1});
+
+  ASSERT_EQ(inserted.size(), 4u);
+  scenario.expect_route(load.get(),
+                        {
+                            {ActivityType::kPick, scenario.loc(0), {0, 2}},
+                            {ActivityType::kPick, scenario.loc(1), {1, 3}},
+                            {ActivityType::kDrop, scenario.loc(4), {2}},
+                            {ActivityType::kDrop, scenario.loc(5), {3}},
+                            {ActivityType::kDrop, scenario.loc(2), {0}},
+                            {ActivityType::kDrop, scenario.loc(3), {1}},
+                        },
+                        true);
 }
 
 TEST(PatternPDPTest, InsertInvalidSlotReturnsEmptyWithoutChangingRoute) {
