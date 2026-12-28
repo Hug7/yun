@@ -78,10 +78,11 @@ std::vector<InsertSlot> PatternMPSD::enumerate_insert_slots(Load* load,
     }
   }
   const int pick_node_count = load->get_pick_node_count();
+  const int node_count = pick_node_count + load->get_drop_node_count();
   std::vector<InsertSlot> slots;
   slots.reserve(pick_node_count + 1);
-  for (int pick_ind = 0; pick_ind <= pick_node_count; ++pick_ind) {
-    slots.push_back(InsertSlot{.pick_ind = pick_ind, .drop_ind = 0});
+  for (int pick_gap = 0; pick_gap <= pick_node_count; ++pick_gap) {
+    slots.push_back(InsertSlot{.pick_gap = pick_gap, .drop_gap = node_count});
   }
   return slots;
 }
@@ -90,11 +91,8 @@ std::vector<Activity*> PatternMPSD::insert_segment_at(Load* load, const Segment*
                                                       const InsertSlot& slot) const {
   // 卸货Node
   Node* drop_node = this->find_load_last_drop_node(load);
-  // pick node 连续排在路线开头，从头走 pick_ind 个 node 即为 pick 侧锚点。
-  Node* pick_cursor = load->first_node.get();
-  for (int ind = 0; ind < slot.pick_ind; ++ind) {
-    pick_cursor = pick_cursor->next.get();
-  }
+  const std::vector<Node*> anchors = collect_chain_anchors(load);
+  Node* pick_cursor = anchors[slot.pick_gap];
   Node* pick_successor = pick_cursor->next.get();
   std::vector<Activity*> inserted;
   inserted.reserve(static_cast<std::size_t>(segment->order_count) * 2);
@@ -132,11 +130,11 @@ std::vector<std::int64_t> PatternMPSD::estimate_insert_delta_dists(
   const Location* first_pick_loc = segment->orders.front()->pick_loc;
   const Location* last_pick_loc = segment->orders.back()->pick_loc;
 
-  const std::vector<const Node*> anchors = collect_pick_anchors(load);
+  const std::vector<Node*> anchors = collect_chain_anchors(load);
 
   const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
   for (int u = 0; u < slot_len; ++u) {
-    delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, anchors[slots[u].pick_ind],
+    delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, anchors[slots[u].pick_gap],
                                                             first_pick_loc, last_pick_loc);
   }
 

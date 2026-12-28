@@ -69,7 +69,7 @@ TEST(LoadPoolTest, GetOrdersReturnsAllOrdersAfterSegmentInsert) {
   ASSERT_NE(load, nullptr);
   const Segment segment({o[1]});
   ASSERT_FALSE(fixture.problem()
-                   ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot{1, 0})
+                   ->pd_pattern->insert_segment_at(load.get(), &segment, InsertSlot{1, 2})
                    .empty());
   const std::vector<const Order*> orders = load->get_orders();
   ASSERT_EQ(orders.size(), 2u);
@@ -126,11 +126,11 @@ TEST(LoadPoolTest, RebuildsMpmdRouteFromPickAndDropActivityOrder) {
   ASSERT_TRUE(load->is_feasible());
   const PickDropPattern* pattern = fixture.problem()->pd_pattern.get();
   const Segment seg_o2({orders[2]});
-  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o2, InsertSlot{1, 0}).empty());
+  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o2, InsertSlot{1, 2}).empty());
   const Segment seg_o1({orders[1]});
-  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o1, InsertSlot{1, 1}).empty());
+  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o1, InsertSlot{1, 2}).empty());
   const Segment seg_o3({orders[3]});
-  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o3, InsertSlot{2, 0}).empty());
+  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o3, InsertSlot{2, 4}).empty());
   load->reset_route_profile();
   fixture.problem()->eval_load(load.get());
   ASSERT_TRUE(load->is_feasible());

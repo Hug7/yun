@@ -40,10 +40,11 @@ std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
   }
   // 送货侧是唯一的自由度: k 个 drop node 对应 k+1 个插入位
   const int drop_node_count = load->get_drop_node_count();
+  const int node_count = load->get_pick_node_count() + drop_node_count;
   std::vector<InsertSlot> slots;
   slots.reserve(drop_node_count + 1);
-  for (int drop_ind = 0; drop_ind <= drop_node_count; ++drop_ind) {
-    slots.push_back(InsertSlot{.pick_ind = 1, .drop_ind = drop_ind});
+  for (int drop_gap = node_count; drop_gap >= 1; --drop_gap) {
+    slots.push_back(InsertSlot{.pick_gap = 1, .drop_gap = drop_gap});
   }
   return slots;
 }
@@ -54,10 +55,8 @@ std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment*
   // 提货Node
   Node* pick_node = this->find_load_first_pick_node(load);
   // 解析锚点: 新片段插在 anchor 之后。首尾 depot 哨兵会被 change_vehicle 替换, 故每次重新解析
-  Node* anchor = load->last_node->prev;
-  for (int drop_ind = 0; drop_ind < slot.drop_ind; ++drop_ind) {
-    anchor = anchor->prev;
-  }
+  const std::vector<Node*> anchors = collect_chain_anchors(load);
+  Node* anchor = anchors[slot.drop_gap];
   Node* cursor = anchor;
   Node* successor = anchor->next.get();
 
@@ -100,11 +99,11 @@ std::vector<std::int64_t> PatternSPMD::estimate_insert_delta_dists(
   const Location* first_drop_loc = segment->orders.front()->drop_loc;
   const Location* last_drop_loc = segment->orders.back()->drop_loc;
 
-  const std::vector<const Node*> anchors = collect_drop_anchors(load);
+  const std::vector<Node*> anchors = collect_chain_anchors(load);
 
   const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
   for (int u = 0; u < slot_len; ++u) {
-    delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, anchors[slots[u].drop_ind],
+    delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, anchors[slots[u].drop_gap],
                                                             first_drop_loc, last_drop_loc);
   }
 

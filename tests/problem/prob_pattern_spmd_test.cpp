@@ -249,7 +249,7 @@ TEST(PatternSPMDTest, EnumerateCountsDropBoundariesFromBack) {
   const Segment segment({scenario.order(3)});
 
   EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
-            (std::vector<InsertSlot>{{1, 0}, {1, 1}, {1, 2}, {1, 3}}));
+            (std::vector<InsertSlot>{{1, 4}, {1, 3}, {1, 2}, {1, 1}}));
 }
 
 TEST(PatternSPMDTest, EstimateUsesDropAnchorsAndSegmentDropEndpoints) {
@@ -267,7 +267,7 @@ TEST(PatternSPMDTest, EstimateUsesDropAnchorsAndSegmentDropEndpoints) {
   scenario.set_dist(scenario.loc(2), scenario.loc(3), 101);
   scenario.set_dist(scenario.loc(4), scenario.loc(3), 102);
   const Segment segment({scenario.order(2), scenario.order(3)});
-  const std::vector<InsertSlot> slots{InsertSlot{1, 0}, InsertSlot{1, 1}, InsertSlot{1, 2}};
+  const std::vector<InsertSlot> slots{InsertSlot{1, 3}, InsertSlot{1, 2}, InsertSlot{1, 1}};
 
   const std::vector<std::int64_t> delta_dists =
       pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
@@ -301,7 +301,7 @@ TEST(PatternSPMDTest, InsertsBetweenDropNodesUsingDropInd) {
   scenario.set_sites(2, 0, 3);
   const Segment segment({scenario.order(2)});
 
-  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 1});
+  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 2});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -323,7 +323,7 @@ TEST(PatternSPMDTest, InsertsAfterLastDropUsingZeroDropInd) {
   scenario.set_sites(2, 0, 3);
   const Segment segment({scenario.order(2)});
 
-  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 3});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -345,7 +345,7 @@ TEST(PatternSPMDTest, InsertsBeforeFirstDropUsingDropNodeCount) {
   scenario.set_sites(2, 0, 3);
   const Segment segment({scenario.order(2)});
 
-  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 2});
+  const auto inserted = pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 1});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {

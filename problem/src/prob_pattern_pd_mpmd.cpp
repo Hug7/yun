@@ -137,7 +137,6 @@ bool PatternMPMD::append_order_to_load(Load* load, const Order* order) const {
 std::vector<InsertSlot> PatternMPMD::enumerate_insert_slots(Load* load,
                                                             const Segment* segment) const {
   const int pick_node_count = load->get_pick_node_count();
-  const int drop_node_count = load->get_drop_node_count();
   const LoadUnloadPolicyType policy = this->parameter->load_unload_policy;
   // 根据插入前各卸货节点内订单的 pick 索引范围，排除必然违反 FIFO/FILO 的槽位。
   std::vector<DropNodePickRange> drop_ranges;
@@ -147,131 +146,29 @@ std::vector<InsertSlot> PatternMPMD::enumerate_insert_slots(Load* load,
 
   const Location* first_drop_loc = segment->orders.front()->drop_loc;
   std::vector<InsertSlot> slots;
-  slots.reserve(static_cast<std::size_t>(pick_node_count + 1) *
-                static_cast<std::size_t>(drop_node_count + 1));
-  for (int pick_ind = 0; pick_ind <= pick_node_count; ++pick_ind) {
-    for (int drop_ind = 0; drop_ind <= drop_node_count; ++drop_ind) {
-      // drop_ind 从尾部计数，换算成从头部数的卸货节点间隙。
-      const int drop_gap = drop_node_count - drop_ind;
-      if (drop_gap_certainly_violates_policy(drop_ranges, policy, drop_gap, pick_ind,
-                                             first_drop_loc)) {
-        continue;
-      }
-      slots.push_back(InsertSlot{.pick_ind = pick_ind, .drop_ind = drop_ind});
+  const std::vector<InsertSlot> all_slots = enumerate_chain_gap_slots(load);
+  slots.reserve(all_slots.size());
+  for (const InsertSlot& slot : all_slots) {
+    if (slot.pick_gap > pick_node_count || slot.drop_gap < pick_node_count) {
+      continue;
     }
+    const int drop_gap = slot.drop_gap - pick_node_count;
+    if (drop_gap_certainly_violates_policy(drop_ranges, policy, drop_gap, slot.pick_gap,
+                                           first_drop_loc)) {
+      continue;
+    }
+    slots.push_back(slot);
   }
   return slots;
 }
 
 std::vector<Activity*> PatternMPMD::insert_segment_at(Load* load, const Segment* segment,
                                                       const InsertSlot& slot) const {
-  // pick node 连续排在路线开头，从头走 pick_ind 个 node 即为 pick 侧锚点。
-  Node* pick_cursor = load->first_node.get();
-  for (int ind = 0; ind < slot.pick_ind; ++ind) {
-    pick_cursor = pick_cursor->next.get();
-  }
-  Node* drop_cursor = load->last_node->prev;
-  for (int ind = 0; ind < slot.drop_ind; ++ind) {
-    drop_cursor = drop_cursor->prev;
-  }
-  Node* pick_successor = pick_cursor->next.get();
-  Node* drop_successor = drop_cursor->next.get();
-
-  std::vector<Activity*> inserted;
-  inserted.reserve(static_cast<std::size_t>(segment->order_count) * 2);
-  std::vector<std::pair<Activity::UPtr, Activity::UPtr>> activities;
-  activities.reserve(static_cast<std::size_t>(segment->order_count));
-  for (const Order* order : segment->orders) {
-    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
-    inserted.push_back(pick_activity.get());
-    inserted.push_back(drop_activity.get());
-    activities.emplace_back(std::move(pick_activity), std::move(drop_activity));
-  }
-
-  const bool fifo = this->parameter->load_unload_policy == LoadUnloadPolicyType::kFifo;
-  for (int i = 0; i < segment->order_count; ++i) {
-    const int pick_order_ind = fifo ? i : segment->order_count - 1 - i;
-    const Order* pick_order = segment->orders[pick_order_ind];
-    Activity::UPtr& pick_activity = activities[pick_order_ind].first;
-    if (pick_cursor->is_pick() && pick_cursor->loc == pick_order->pick_loc) {
-      pick_cursor->add_back_activity(std::move(pick_activity));
-    } else if (pick_successor->is_pick() && pick_successor->loc == pick_order->pick_loc) {
-      pick_successor->add_back_activity(std::move(pick_activity));
-      pick_cursor = pick_successor;
-      pick_successor = pick_cursor->next.get();
-    } else {
-      auto pick_node = NodeFactory::create_pick_node(pick_order, std::move(pick_activity));
-      Node* new_pick_node = pick_node.get();
-      NodeOps::attach_chain_after(pick_cursor, std::move(pick_node));
-      // drop 插入锚点位于最后一个 pick node 之后时，锚点跟随新的 pick node。 e.g.
-      // P1 → P2 → D1 → D2
-      // pick_cursor == drop_cursor == P2
-      // insert P3 after P2
-      // P1 → P2 → P3 → D1 → D2
-      // pick_cursor == drop_cursor == P3
-      if (drop_cursor == pick_cursor) {
-        drop_cursor = new_pick_node;
-      }
-      pick_cursor = new_pick_node;
-      pick_successor = pick_cursor->next.get();
-    }
-
-    const Order* drop_order = segment->orders[i];
-    Activity::UPtr& drop_activity = activities[i].second;
-    if (drop_cursor->is_drop() && drop_cursor->loc == drop_order->drop_loc) {
-      drop_cursor->add_back_activity(std::move(drop_activity));
-    } else if (drop_successor->is_drop() && drop_successor->loc == drop_order->drop_loc) {
-      drop_successor->add_back_activity(std::move(drop_activity));
-      drop_cursor = drop_successor;
-      drop_successor = drop_cursor->next.get();
-    } else {
-      auto drop_node = NodeFactory::create_drop_node(drop_order, std::move(drop_activity));
-      Node* new_drop_node = drop_node.get();
-      NodeOps::attach_chain_after(drop_cursor, std::move(drop_node));
-      drop_cursor = new_drop_node;
-      drop_successor = drop_cursor->next.get();
-    }
-  }
-  return inserted;
+  return insert_segment_at_chain_gaps(load, segment, slot, this->parameter->load_unload_policy);
 }
 
 std::vector<std::int64_t> PatternMPMD::estimate_insert_delta_dists(
     Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const {
-  const int slot_len = static_cast<int>(slots.size());
-  std::vector<std::int64_t> delta_dists(slot_len, 0);
-  if (slot_len == 0) {
-    return delta_dists;
-  }
-  const Location* first_pick_loc;
-  const Location* last_pick_loc;
-  if (this->parameter->load_unload_policy == LoadUnloadPolicyType::kFifo) {
-    first_pick_loc = segment->orders.front()->pick_loc;
-    last_pick_loc = segment->orders.back()->pick_loc;
-  } else {
-    first_pick_loc = segment->orders.back()->pick_loc;
-    last_pick_loc = segment->orders.front()->pick_loc;
-  }
-  const std::vector<const Node*> pick_anchors = collect_pick_anchors(load);
-  const Location* first_drop_loc = segment->orders.front()->drop_loc;
-  const Location* last_drop_loc = segment->orders.back()->drop_loc;
-  const std::vector<const Node*> drop_anchors = collect_drop_anchors(load);
-
-  const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
-  for (int u = 0; u < slot_len; ++u) {
-    const Node* pick_anchor = pick_anchors[slots[u].pick_ind];
-    const Node* drop_anchor = drop_anchors[slots[u].drop_ind];
-    if (pick_anchor == drop_anchor) {
-      // 同一锚点后先接 pick 块再接 drop 块，只替换一次 anchor -> successor 的旧边。
-      delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, pick_anchor,
-                                                              first_pick_loc, last_drop_loc) +
-                       dist_matrix.get_dist(last_pick_loc->ind, first_drop_loc->ind);
-    } else {
-      delta_dists[u] += PickDropPattern::connection_delta_dist(dist_matrix, pick_anchor,
-                                                               first_pick_loc, last_pick_loc);
-      delta_dists[u] += PickDropPattern::connection_delta_dist(dist_matrix, drop_anchor,
-                                                               first_drop_loc, last_drop_loc);
-    }
-  }
-
-  return delta_dists;
+  return estimate_chain_gap_delta_dists(load, segment, slots,
+                                         this->parameter->load_unload_policy);
 }

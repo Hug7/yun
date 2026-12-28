@@ -16,12 +16,13 @@
 
 /**
  * @brief segment 在 load 中的插入位置
- * @details pick_ind 从头计数, 为插入点前的 pick node 数; drop_ind 从尾计数,
- * 为插入点后的 drop node 数。两者取值均为 0..对应类型 node 总数。
+ * @details pick_gap / drop_gap 均为链上位于插入点之前的真实 node 数, 取值范围 0..N,
+ * 且 pick_gap <= drop_gap。gap g 表示插在链上第 g 个真实 node 之后, 0 为 START 之后,
+ * N 为 END 之前。
  */
 struct InsertSlot {
-  int pick_ind = 0;
-  int drop_ind = 0;
+  int pick_gap = 0;
+  int drop_gap = 0;
 
   bool operator==(const InsertSlot&) const = default;
 };
@@ -94,16 +95,31 @@ class PickDropPattern {
       Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const = 0;
 
   /**
-   * @brief 收集 pick_ind 与插入锚点的映射
-   * @details anchors[i] 对应 pick_ind == i 时的插入锚点; 长度为 pick node 数 + 1.
+   * @brief 收集链间隙与插入锚点的映射
+   * @details anchors[0] 为 START, anchors[g] 为第 g 个真实 node; 长度为 N + 1.
    */
-  static std::vector<const Node*> collect_pick_anchors(Load* load);
+  static std::vector<Node*> collect_chain_anchors(Load* load);
 
   /**
-   * @brief 收集 drop_ind 与插入锚点的映射
-   * @details anchors[i] 对应 drop_ind == i 时的插入锚点; 长度为 drop node 数 + 1.
+   * @brief 枚举全部合法链间隙槽位
+   * @details 按 pick_gap 升序、drop_gap 降序返回 0 <= pick_gap <= drop_gap <= N 的组合.
    */
-  static std::vector<const Node*> collect_drop_anchors(Load* load);
+  static std::vector<InsertSlot> enumerate_chain_gap_slots(Load* load);
+
+  /**
+   * @brief 按链间隙坐标插入 segment
+   * @pre load 非空、segment 非空、slot 在 0..N 且 pick_gap <= drop_gap
+   */
+  static std::vector<Activity*> insert_segment_at_chain_gaps(
+      Load* load, const Segment* segment, const InsertSlot& slot, LoadUnloadPolicyType policy);
+
+  /**
+   * @brief 估算按链间隙插入 segment 的距离变化
+   * @details 不修改 load、不模拟合并; 共享间隙时先接 pick 块再接 drop 块, 旧边只扣一次.
+   */
+  static std::vector<std::int64_t> estimate_chain_gap_delta_dists(
+      Load* load, const Segment* segment, const std::vector<InsertSlot>& slots,
+      LoadUnloadPolicyType policy);
 
   /**
    * @brief 估算把片段插入 anchor 之后, 两端连接处的距离变化

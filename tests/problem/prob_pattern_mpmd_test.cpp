@@ -130,7 +130,7 @@ TEST(PatternMPMDTest, EnumerateFifoSkipsSlotsThatViolatePolicy) {
   const Segment segment({scenario.order(3)});
 
   EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
-            (std::vector<InsertSlot>{{0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 0}, {2, 1}}));
+            (std::vector<InsertSlot>{{0, 3}, {0, 2}, {1, 4}, {1, 3}, {1, 2}, {2, 4}, {2, 3}}));
 }
 
 TEST(PatternMPMDTest, EnumerateFiloSkipsSlotsThatViolatePolicy) {
@@ -149,7 +149,7 @@ TEST(PatternMPMDTest, EnumerateFiloSkipsSlotsThatViolatePolicy) {
 
   EXPECT_EQ(
       pattern.enumerate_insert_slots(load.get(), &segment),
-      (std::vector<InsertSlot>{{0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 1}, {2, 2}}));
+      (std::vector<InsertSlot>{{0, 4}, {0, 3}, {0, 2}, {1, 4}, {1, 3}, {1, 2}, {2, 3}, {2, 2}}));
 }
 
 TEST(PatternMPMDTest, EnumerateNoneReturnsAllPickAndDropBoundaries) {
@@ -168,7 +168,7 @@ TEST(PatternMPMDTest, EnumerateNoneReturnsAllPickAndDropBoundaries) {
 
   EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
             (std::vector<InsertSlot>{
-                {0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 0}, {2, 1}, {2, 2}}));
+                {0, 4}, {0, 3}, {0, 2}, {1, 4}, {1, 3}, {1, 2}, {2, 4}, {2, 3}, {2, 2}}));
 }
 
 TEST(PatternMPMDTest, EnumerateFifoKeepsSlotsWhoseFirstDropMergesWithNeighbor) {
@@ -189,7 +189,7 @@ TEST(PatternMPMDTest, EnumerateFifoKeepsSlotsWhoseFirstDropMergesWithNeighbor) {
   const Segment left_merge_segment({scenario.order(3)});
   const std::vector<InsertSlot> left_merge_slots =
       pattern.enumerate_insert_slots(load.get(), &left_merge_segment);
-  EXPECT_TRUE(ContainsSlot(left_merge_slots, InsertSlot{0, 0}));
+  EXPECT_TRUE(ContainsSlot(left_merge_slots, InsertSlot{0, 4}));
 
   scenario.set_sites(3, 4, 2);
   const Segment right_merge_segment({scenario.order(3)});
@@ -229,15 +229,16 @@ TEST(PatternMPMDTest, EnumerateOnlyPrunesSlotsThatViolatePolicy) {
       scenario.set_sites(4, sites[2], sites[3]);
       const Segment segment({scenario.order(3), scenario.order(4)});
       const std::vector<InsertSlot> slots = pattern.enumerate_insert_slots(load.get(), &segment);
-      for (int pick_ind = 0; pick_ind <= 2; ++pick_ind) {
-        for (int drop_ind = 0; drop_ind <= 2; ++drop_ind) {
-          const InsertSlot slot{.pick_ind = pick_ind, .drop_ind = drop_ind};
+      const int node_count = load->get_pick_node_count() + load->get_drop_node_count();
+      for (int pick_gap = 0; pick_gap <= load->get_pick_node_count(); ++pick_gap) {
+        for (int drop_gap = node_count; drop_gap >= load->get_pick_node_count(); --drop_gap) {
+          const InsertSlot slot{.pick_gap = pick_gap, .drop_gap = drop_gap};
           if (ContainsSlot(slots, slot)) {
             continue;
           }
           ++pruned_count;
-          SCOPED_TRACE(pick_ind);
-          SCOPED_TRACE(drop_ind);
+          SCOPED_TRACE(pick_gap);
+          SCOPED_TRACE(drop_gap);
           Load::UPtr copy = pattern.deep_copy_load(load.get());
           ASSERT_FALSE(pattern.insert_segment_at(copy.get(), &segment, slot).empty());
           EXPECT_FALSE(
@@ -285,7 +286,7 @@ TEST(PatternMPMDTest, InsertMergesPicksAndCreatesDropNodesAtBoundary) {
   const Segment segment({scenario.order(3), scenario.order(4)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 1});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 4});
 
   ASSERT_EQ(inserted.size(), 4u);
   EXPECT_EQ(inserted[0]->order, scenario.order(3));
@@ -326,7 +327,7 @@ TEST(PatternMPMDTest, InsertMergesIntoPreviousPickNodeAndNextDropNode) {
   const Segment segment({scenario.order(2)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 1});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 3});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -372,7 +373,7 @@ TEST(PatternMPMDTest, InsertAtEndBoundaryMergesIntoLastPickAndDropNodes) {
   const Segment segment({scenario.order(2)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{2, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{2, 4});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -469,7 +470,7 @@ TEST(PatternMPMDTest, InsertFiloSegmentReversesPickOrder) {
   const Segment segment({scenario.order(1), scenario.order(2)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{0, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{0, 2});
 
   ASSERT_EQ(inserted.size(), 4u);
   EXPECT_EQ(inserted[0]->order, scenario.order(1));
@@ -535,7 +536,7 @@ TEST(PatternMPMDTest, EstimateDistinctAnchorsChainsPickAndDropConnections) {
   scenario.set_dist(scenario.loc(0), scenario.loc(4), 100);
   scenario.set_dist(scenario.loc(3), scenario.loc(5), 200);
   const Segment segment({scenario.order(2), scenario.order(3)});
-  const std::vector<InsertSlot> slots{InsertSlot{1, 0}};
+  const std::vector<InsertSlot> slots{InsertSlot{1, 4}};
 
   const std::vector<std::int64_t> delta_dists =
       pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
@@ -559,7 +560,7 @@ TEST(PatternMPMDTest, EstimateNonFifoReversesPickEndpoints) {
     scenario.set_sites(2, 4, 1);
     scenario.set_sites(3, 5, 4);
     const Segment segment({scenario.order(2), scenario.order(3)});
-    const std::vector<InsertSlot> slots{InsertSlot{1, 0}};
+    const std::vector<InsertSlot> slots{InsertSlot{1, 4}};
 
     const std::vector<std::int64_t> delta_dists =
         pattern.estimate_insert_delta_dists(load.get(), &segment, slots);

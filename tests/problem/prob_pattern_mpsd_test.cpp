@@ -118,7 +118,7 @@ TEST(PatternMPSDTest, EnumerateCoversEveryPickBoundaryBeforeUniqueDrop) {
   const Segment segment({scenario.order(3), scenario.order(4)});
 
   EXPECT_EQ(pattern.enumerate_insert_slots(load.get(), &segment),
-            (std::vector<InsertSlot>{{0, 0}, {1, 0}, {2, 0}, {3, 0}}));
+            (std::vector<InsertSlot>{{0, 4}, {1, 4}, {2, 4}, {3, 4}}));
 }
 
 TEST(PatternMPSDTest, EnumerateRejectsSegmentWithOrderAtDifferentDropLocation) {
@@ -148,7 +148,7 @@ TEST(PatternMPSDTest, EstimateUsesPickAnchorsAndSegmentPickEndpoints) {
   scenario.set_dist(scenario.loc(0), scenario.loc(4), 100);
   scenario.set_dist(scenario.loc(1), scenario.loc(4), 300);
   const Segment segment({scenario.order(2), scenario.order(3)});
-  const std::vector<InsertSlot> slots{InsertSlot{0, 0}, InsertSlot{1, 0}, InsertSlot{2, 0}};
+  const std::vector<InsertSlot> slots{InsertSlot{0, 3}, InsertSlot{1, 3}, InsertSlot{2, 3}};
 
   const std::vector<std::int64_t> delta_dists =
       pattern.estimate_insert_delta_dists(load.get(), &segment, slots);
@@ -203,7 +203,7 @@ TEST(PatternMPSDTest, InsertAtPickBoundaryMergesAdjacentPicksAndAppendsToUniqueD
   const Segment segment({scenario.order(2), scenario.order(3)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 3});
 
   ASSERT_EQ(inserted.size(), 4u);
   EXPECT_EQ(inserted[0]->order, scenario.order(2));
@@ -237,7 +237,7 @@ TEST(PatternMPSDTest, InsertAtPickBoundaryMergesIntoPreviousPickNode) {
   const Segment segment({scenario.order(2)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 3});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -257,7 +257,7 @@ TEST(PatternMPSDTest, InsertAtFrontPickBoundaryCreatesPickNodeBeforeFirstPick) {
   const Segment segment({scenario.order(1)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{0, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{0, 2});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -279,7 +279,7 @@ TEST(PatternMPSDTest, InsertAtEndPickBoundaryCreatesPickNodeAfterLastPick) {
   const Segment segment({scenario.order(2)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{2, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{2, 3});
 
   ASSERT_EQ(inserted.size(), 2u);
   scenario.expect_route(load.get(), {
@@ -301,7 +301,7 @@ TEST(PatternMPSDTest, InsertMultipleOrdersAtEndPickBoundaryKeepsDropsInOrder) {
   const Segment segment({scenario.order(1), scenario.order(2)});
 
   const std::vector<Activity*> inserted =
-      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 0});
+      pattern.insert_segment_at(load.get(), &segment, InsertSlot{1, 2});
 
   ASSERT_EQ(inserted.size(), 4u);
   scenario.expect_route(load.get(), {
