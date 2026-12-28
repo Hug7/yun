@@ -110,8 +110,9 @@ class PickDropPattern {
    * @brief 按链间隙坐标插入 segment
    * @pre load 非空、segment 非空、slot 在 0..N 且 pick_gap <= drop_gap
    */
-  static std::vector<Activity*> insert_segment_at_chain_gaps(
-      Load* load, const Segment* segment, const InsertSlot& slot, LoadUnloadPolicyType policy);
+  static std::vector<Activity*> insert_segment_at_chain_gaps(Load* load, const Segment* segment,
+                                                             const InsertSlot& slot,
+                                                             LoadUnloadPolicyType policy);
 
   /**
    * @brief 估算按链间隙插入 segment 的距离变化

@@ -12,6 +12,7 @@
 #include "pdm_solution.h"
 #include "prob_pattern_pd_mpmd.h"
 #include "prob_pattern_pd_mpsd.h"
+#include "prob_pattern_pd_pdp.h"
 #include "prob_pattern_pd_spmd.h"
 #include "prob_policy.h"
 
@@ -43,6 +44,9 @@ Problem::Problem(const Scenario* scenario, Parameter* parameter)
       break;
     case PickDropPatternType::kMpmd:
       this->pd_pattern = std::make_unique<PatternMPMD>(this->parameter);
+      break;
+    case PickDropPatternType::kPdp:
+      this->pd_pattern = std::make_unique<PatternPDP>(this->parameter);
       break;
     default:
       throw std::invalid_argument("invalid pick drop pattern!");

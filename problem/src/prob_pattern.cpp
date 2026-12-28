@@ -70,19 +70,14 @@ Node* PickDropPattern::find_load_first_pick_node(Load* load) const {
 }
 
 Node* PickDropPattern::find_load_last_pick_node(Load* load) const {
-  Node* node = load->first_node->next.get();
-  Node* prev_node = nullptr;
-  if (node->is_pick()) {
-    prev_node = node;
-  }
-  while (node != nullptr) {
-    if (node->is_drop()) {
-      return prev_node;
+  Node* last_pick_node = nullptr;
+  for (Node* node = load->first_node->next.get(); node != nullptr && node != load->last_node;
+       node = node->next.get()) {
+    if (node->is_pick()) {
+      last_pick_node = node;
     }
-    prev_node = node;
-    node = node->next.get();
   }
-  return nullptr;
+  return last_pick_node;
 }
 
 Node* PickDropPattern::find_load_first_drop_node(Load* load) const {
@@ -110,7 +105,8 @@ Node* PickDropPattern::find_load_last_drop_node(Load* load) const {
 std::vector<Node*> PickDropPattern::collect_chain_anchors(Load* load) {
   std::vector<Node*> anchors;
   anchors.push_back(load->first_node.get());
-  for (Node* node = load->first_node->next.get(); node != load->last_node; node = node->next.get()) {
+  for (Node* node = load->first_node->next.get(); node != load->last_node;
+       node = node->next.get()) {
     anchors.push_back(node);
   }
   return anchors;

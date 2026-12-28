@@ -147,7 +147,7 @@ class AppendOrderScenario {
   /**
    * @brief 检查 node/activity 链的双向链接与 pickup/drop 配对关系
    */
-  void expect_invariants(const Load* load) const {
+  void expect_invariants(const Load* load, const bool allow_interleaving = false) const {
     ASSERT_NE(load, nullptr);
     ASSERT_NE(load->first_node, nullptr);
     ASSERT_NE(load->last_node, nullptr);
@@ -163,6 +163,7 @@ class AppendOrderScenario {
 
     const Node* previous_node = load->first_node.get();
     bool seen_drop = false;
+    std::unordered_map<const Order*, std::size_t> pick_node_indices;
     for (std::size_t i = 0; i < nodes.size(); ++i) {
       const Node* current_node = nodes[i];
       EXPECT_EQ(current_node->prev, previous_node);
@@ -177,7 +178,9 @@ class AppendOrderScenario {
                       << current_node->loc->code;
       }
       if (current_node->activity_type == ActivityType::kPick) {
-        EXPECT_FALSE(seen_drop) << "pick node 出现在 drop node 之后";
+        if (!allow_interleaving) {
+          EXPECT_FALSE(seen_drop) << "pick node 出现在 drop node 之后";
+        }
       } else {
         seen_drop = true;
       }
@@ -189,7 +192,8 @@ class AppendOrderScenario {
     }
 
     std::unordered_map<const Order*, std::pair<int, int>> order_activity_counts;
-    for (const Node* current_node : nodes) {
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+      const Node* current_node = nodes[i];
       EXPECT_NE(current_node->first, nullptr);
       EXPECT_NE(current_node->last, nullptr);
       const Activity* previous_activity = nullptr;
@@ -214,8 +218,15 @@ class AppendOrderScenario {
 
         auto& counts = order_activity_counts[activity->order];
         if (activity->activity_type == ActivityType::kPick) {
+          pick_node_indices[activity->order] = i;
           ++counts.first;
         } else {
+          const auto pick_it = pick_node_indices.find(activity->order);
+          EXPECT_NE(pick_it, pick_node_indices.end())
+              << "order " << activity->order->ind << " 的 drop node 出现在 pick node 之前";
+          if (pick_it != pick_node_indices.end()) {
+            EXPECT_LT(pick_it->second, i);
+          }
           ++counts.second;
         }
         previous_activity = activity;
@@ -232,9 +243,10 @@ class AppendOrderScenario {
   /**
    * @brief 同时比较整条 node 链快照并检查链上的通用不变量
    */
-  void expect_route(const Load* load, const std::vector<NodeExpectation>& expected) const {
+  void expect_route(const Load* load, const std::vector<NodeExpectation>& expected,
+                    const bool allow_interleaving = false) const {
     EXPECT_EQ(this->snapshot(load), expected);
-    this->expect_invariants(load);
+    this->expect_invariants(load, allow_interleaving);
   }
 
  private:

@@ -111,3 +111,11 @@ TEST(ParameterSolutionConstraintsTest, NonNumericUnassignedOrderPenaltyThrows) {
                    MakeYamlNode("solution_constraints:\n  unassigned_order_penalty: abc\n")),
                std::runtime_error);
 }
+
+TEST(ParameterPickDropPatternTest, ParsesPdpPattern) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_pick_drop_pattern(MakeYamlNode("pick_drop_pattern: PDP\n"));
+
+  EXPECT_EQ(parameter.pick_drop_pattern, PickDropPatternType::kPdp);
+}

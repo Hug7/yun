@@ -48,6 +48,8 @@ enum class PickDropPatternType {
   kMpmd,
   // multi pick locations and single drop locations
   kMpsd,
+  // interleaved pickup and delivery
+  kPdp,
 };
 
 enum class LoadUnloadPolicyType {
@@ -85,6 +87,8 @@ constexpr customize_t enum_name<PickDropPatternType>(PickDropPatternType value) 
       return "MPMD";
     case PickDropPatternType::kMpsd:
       return "MPSD";
+    case PickDropPatternType::kPdp:
+      return "PDP";
   }
   return invalid_tag;
 }
