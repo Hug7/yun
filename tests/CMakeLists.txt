@@ -214,6 +214,10 @@ add_executable(pdm_load_pool_test problem/pdm_load_pool_test.cpp)
 target_link_libraries(pdm_load_pool_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_load_pool_test COMMAND pdm_load_pool_test)
 
+add_executable(pdm_load_pd_pdp_test problem/pdm_load_pd_pdp_test.cpp)
+target_link_libraries(pdm_load_pd_pdp_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_load_pd_pdp_test COMMAND pdm_load_pd_pdp_test)
+
 add_executable(algo_spp_test algorithm/algo_spp_test.cpp)
 target_link_libraries(algo_spp_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_spp_test COMMAND algo_spp_test)
