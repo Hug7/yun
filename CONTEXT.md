@@ -60,8 +60,7 @@ Load 的 Node 链上的一个节点。含站点、计划时间窗（ptws）、�
 _Avoid_: 站点、访问点
 
 **Activity**（活动）:
-在某个 Node 上针对特定 Order 的动作：取货（pick）或送货（drop）。每个 Order 都有一对 Activity 并且 Pick Activity 始终在 Drop Activity 前访问。
-在 VRP\TSP 场景下所有 Pick Activity 都在 Drop Activity 前访问。
+在某个 Node 上针对特定 Order 的动作：取货（pick）或送货（drop）。每个 Order 都有一对 Activity，并且每个 Order 的 Pick Activity 始终在 Drop Activity 前访问；PDP 模式允许不同 Order 的 Pick / Drop Activity 交错。
 
 **Depot**（车场）:
 Load 的 Node 链的起点或终点。由 Vehicle 的 origin_loc / dest_loc 决定；车辆未指定车场时使用预留空站点，其到任意位置的距离和时间均为 0。

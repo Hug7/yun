@@ -230,8 +230,8 @@ ruin_operator_params = {
 **RuinRandomSegmentRemoval（ruin）** — 随机连续片段移除。
 
 按随机顺序逐条遍历车次，每条车次至多破坏一次：比较该车次的提货 node 数与卸货 node 数，取 node 数多的一侧，
-在该侧连续 node 中随机取起点 `[0, n-1]` 与长度 `[1, n-start]`，把片段内 node 上的订单整段移入待指派订单池。
-片段跨过目标移除量时仍整段移除，该车次处理完即停。
+在整链过滤出的该侧 pick / drop node 列表（按链序排列）中随机取连续区间，起点 `[0, n-1]` 与长度
+`[1, n-start]`，把片段内 node 上的订单整段移入待指派订单池。片段跨过目标移除量时仍整段移除，该车次处理完即停。
 
 SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提货侧与卸货侧 node 数相等时取卸货侧，
 该场景下片段即整条车次。
@@ -308,7 +308,7 @@ alns({
 
 内嵌搜索与独立策略步一样跑完整全量搜索（直到一整个 pass 都没有改进），并且会在 ALNS 每个子迭代触发一次，代价可能很高。调试时建议先用较小的问题规模，或只在 `operators` 中保留少量算子。内嵌搜索复用 ALNS 外层构建的订单 K 近邻图做候选剪枝（见 [local_search](#local_search) 的语义与保证）。
 
-运行期前置条件不满足（非 SPMD 装卸模式）或配置的参数非法时，首次执行会打印一次`warn`并禁用内嵌 local search，不中断`alns`。
+运行期前置条件不满足（非 SPMD 装卸模式；MPSD / MPMD / PDP 均不支持）或配置的参数非法时，首次执行会打印一次`warn`并禁用内嵌 local search，不中断`alns`。
 
 成功执行时，每次邻域搜索的报告以`debug`级别输出（需要日志级别允许`debug`才能看到）。
 
@@ -316,7 +316,7 @@ alns({
 
 邻域搜索（local search）在保持订单指派关系不变的前提下，对当前解做局部重排以降低目标值：只搬动、交换或反转已指派订单在车次内的顺序或所属车次，**不插入未指派订单、不改派车型、不增删车次**（v1 禁止把车次搬空）。搜索结束后用改进后的解**覆盖当前`workspace`**，方法无返回值。
 
-SPMD 装卸模式下「可移动单元」= 车次中的卸货（drop）节点：一个停靠点承载一个或多个同站点订单的卸货活动，同一订单的提货活动会随卸货单元一起搬迁。因此 relocate/or-opt 可理解为搬运一段连续订单，2-opt 为反转同一车次内一段连续订单，exchange 为交换两个订单（同车或跨车），2-opt* 为两条车次的尾部订单段互换（新 A = A 前缀 + B 尾部，新 B = B 前缀 + A 尾部）。v1 只支持 SPMD，MPSD/MPMD 暂不支持。
+SPMD 装卸模式下「可移动单元」= 车次中的卸货（drop）节点：一个停靠点承载一个或多个同站点订单的卸货活动，同一订单的提货活动会随卸货单元一起搬迁。因此 relocate/or-opt 可理解为搬运一段连续订单，2-opt 为反转同一车次内一段连续订单，exchange 为交换两个订单（同车或跨车），2-opt* 为两条车次的尾部订单段互换（新 A = A 前缀 + B 尾部，新 B = B 前缀 + A 尾部）。v1 只支持 SPMD，MPSD/MPMD/PDP 暂不支持。
 
 #### 调用方式
 
@@ -426,7 +426,7 @@ local_search: obj 3402554.00 -> 3396398.00 (delta -6156.00), passes=3, generated
 
 - 参数不是`table`、`operators`不是数组、`params`不是`table`、字段类型错误、或`code`不是已注册算子时，抛异常并中断脚本。
 - 算子参数取值非法（如`min_chain_len < 1`、`max_chain_len < min_chain_len`、`min_span_len < 2`、`min_tail_len < 1`、`max_tail_len` 非 0 且小于 `min_tail_len`）、`epsilon`为负/非有限数、或`improvement`不是`"first"`/`"best"`时抛异常。
-- `workspace`中存在空车次或不可行车次、或当前装卸模式不是 SPMD 时抛异常并中断脚本（应先跑`construct_knn`等构造/修复方法）。
+- `workspace`中存在空车次或不可行车次、或当前装卸模式不是 SPMD（MPSD/MPMD/PDP 均不支持）时抛异常并中断脚本（应先跑`construct_knn`等构造/修复方法）。
 
 ### route_elimination
 

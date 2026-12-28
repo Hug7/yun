@@ -47,12 +47,15 @@ global_seed: 20261129
 * `SPMD`: 单提多卸
 * `MPMD`: 多提多卸
 * `MPSD`: 多提单卸
+* `PDP`: 交错取送（经典 Pickup and Delivery Problem），每个订单的 pickup 在 drop 前，不同订单可交错
 
 其中，`SPMD`为默认值。demo如下所示:
 
 ```yaml
 pick_drop_pattern: SPMD
 ```
+
+当前 `PDP` 模式不支持 `load_pool` / `spp`（LoadPool / SPP）。
 
 ### load_unload_policy
 `load_unload_policy`装卸策略，该参数影响着订单在路由中的提卸顺序，有三个备选值:
