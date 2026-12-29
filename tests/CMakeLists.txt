@@ -171,6 +171,13 @@ add_executable(visual_manager_test problem/visual_manager_test.cpp)
 target_link_libraries(visual_manager_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME visual_manager_test COMMAND visual_manager_test)
 
+add_executable(visual_manager_activity_order_test
+    problem/visual_manager_activity_order_test.cpp)
+target_link_libraries(visual_manager_activity_order_test PRIVATE
+    yun_problem GTest::gtest_main)
+add_test(NAME visual_manager_activity_order_test
+    COMMAND visual_manager_activity_order_test)
+
 add_executable(charge_manager_test scenario/charge_manager_test.cpp)
 target_link_libraries(charge_manager_test PRIVATE yun_scenario GTest::gtest_main)
 target_compile_definitions(charge_manager_test PRIVATE

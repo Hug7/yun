@@ -11,6 +11,8 @@
 #include <magic_enum/magic_enum.hpp>
 #include <stdexcept>
 #include <string>
+#include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -22,6 +24,14 @@
 
 // ====== implement of Load VisualManager ======
 namespace {
+/**
+ * @brief 订单在车次节点链上的 pick/drop 节点下标
+ */
+struct OrderRoutePosition {
+  int pick{-1};
+  int drop{-1};
+};
+
 /**
  * @brief 解码标签集合值位图
  * @param labelset 标签集合
@@ -92,13 +102,13 @@ std::vector<VisualDimension> to_visual_dimensions(const DimensionManager* dim_ma
  * @brief 填充站点上的订单明细
  * @param scenario 场景
  * @param visual_load_location 车次站点可视化数据
- * @param node 车次的节点
+ * @param activities 节点内 activity 的导出顺序
  */
 void fill_cargo_orders(const Scenario* scenario, VisualLoadLocation& visual_load_location,
-                       const Node* node) {
+                       const std::vector<const Activity*>& activities) {
   const auto* dim_manager = scenario->dim_manager.get();
   const auto* order_labelset = scenario->label_manager->order_labelset.get();
-  for (auto activity = node->first.get(); activity != nullptr; activity = activity->next.get()) {
+  for (const Activity* activity : activities) {
     for (const auto cargo_order : activity->order->cargo_orders) {
       for (const auto& sub_order : cargo_order->sub_orders) {
         VisualCargoOrder visual_cargo_order;
@@ -178,12 +188,14 @@ void fill_plan_time(VisualLoadLocation& visual_load_location, const Node* node,
  * @param visual_load 可视化车次
  * @param time_window_plan 计划时间
  * @param node 车次的节点
+ * @param activities 节点内 activity 的导出顺序
  * @return 车次站点可视化数据
  */
 VisualLoadLocation build_visual_load_location(const Scenario* scenario,
                                               const VisualLoad& visual_load,
                                               const TimeWindowPlan& time_window_plan,
-                                              const Node* node) {
+                                              const Node* node,
+                                              const std::vector<const Activity*>& activities) {
   VisualLoadLocation visual_load_location;
   visual_load_location.load_code = visual_load.load_code;
   visual_load_location.carrier_code = visual_load.carrier_code;
@@ -191,7 +203,7 @@ VisualLoadLocation build_visual_load_location(const Scenario* scenario,
   visual_load_location.location_code = node->loc->code;
   visual_load_location.activity_type = std::string(magic_enum::enum_name(node->activity_type));
   // 站点上的订单明细
-  fill_cargo_orders(scenario, visual_load_location, node);
+  fill_cargo_orders(scenario, visual_load_location, activities);
   // 站点标签、订单标签
   fill_labels(scenario, visual_load_location, node);
   // 行驶信息、等待和作业时长、计划时间
@@ -199,6 +211,47 @@ VisualLoadLocation build_visual_load_location(const Scenario* scenario,
   return visual_load_location;
 }
 }  // namespace
+
+std::vector<std::vector<const Activity*>> order_activities_for_export(
+    const std::vector<Node*>& nodes, const LoadUnloadPolicyType policy) {
+  const int node_len = static_cast<int>(nodes.size());
+  std::vector<std::vector<const Activity*>> ordered(node_len);
+  std::unordered_map<int, OrderRoutePosition> route_positions;
+  for (int u = 0; u < node_len; ++u) {
+    const Node* node = nodes[u];
+    for (const Activity* activity = node->first.get(); activity != nullptr;
+         activity = activity->next.get()) {
+      ordered[u].push_back(activity);
+      OrderRoutePosition& position = route_positions[activity->order->ind];
+      if (node->is_pick()) {
+        position.pick = u;
+      } else {
+        position.drop = u;
+      }
+    }
+  }
+  if (policy == LoadUnloadPolicyType::kNone) {
+    return ordered;
+  }
+  // 排序键: pick 节点下标, drop 节点下标(FILO 取反), 订单序号
+  const bool fifo = policy == LoadUnloadPolicyType::kFifo;
+  const auto key_of = [&route_positions, fifo](const Activity* activity) {
+    const OrderRoutePosition& position = route_positions.at(activity->order->ind);
+    return std::make_tuple(position.pick, fifo ? position.drop : -position.drop,
+                           activity->order->ind);
+  };
+  for (int u = 0; u < node_len; ++u) {
+    if (ordered[u].empty()) {
+      continue;
+    }
+    // FIFO 两侧都升序, FILO 的 pick 节点升序、drop 节点降序
+    const bool ascending = fifo || nodes[u]->is_pick();
+    std::ranges::sort(ordered[u], [&key_of, ascending](const Activity* lhs, const Activity* rhs) {
+      return ascending ? key_of(lhs) < key_of(rhs) : key_of(lhs) > key_of(rhs);
+    });
+  }
+  return ordered;
+}
 
 std::vector<VisualLoadLocation> VisualManager::loads_to_visual_load_locations(
     const std::vector<VisualLoad>& visual_loads, const std::vector<Load*>& loads) const {
@@ -211,13 +264,16 @@ std::vector<VisualLoadLocation> VisualManager::loads_to_visual_load_locations(
     visual_load_locations.reserve(visual_load_locations.size() + nodes.size());
     // 计划时间列表
     std::vector<TimeWindowPlan> time_window_plans = load->infer_time_window_plans();
+    // 节点内 activity 的导出顺序
+    const auto ordered_activities =
+        order_activities_for_export(nodes, load->context->parameter->load_unload_policy);
     for (int u = 0; u < node_len; ++u) {
       const auto& node = nodes[u];
       if (node->loc->is_default()) {
         continue;
       }
-      visual_load_locations.emplace_back(
-          build_visual_load_location(this->scenario, visual_loads[l], time_window_plans[u], node));
+      visual_load_locations.emplace_back(build_visual_load_location(
+          this->scenario, visual_loads[l], time_window_plans[u], node, ordered_activities[u]));
     }
   }
 

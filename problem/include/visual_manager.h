@@ -117,3 +117,16 @@ class VisualManager {
                                 const std::vector<const Order*>& unassigned_orders,
                                 const FuncTiming::VecUPtr& func_timings) const;
 };
+
+/**
+ * @brief 按装卸策略计算车次各节点内 activity 的导出顺序
+ * @details 只重排节点内 activity, 不调整节点本身。同一 pick 节点内的 activity 按 drop 节点
+ *          先后排列, 同一 drop 节点内的 activity 按 pick 节点先后排列: FIFO 均为升序, FILO 均为
+ *          降序, 且 pick 与 drop 都相同的订单在两侧按订单序号反向排列。NONE 保持链上原顺序。
+ * @param nodes 车次节点链(首 -> 尾)
+ * @param policy 装卸策略
+ * @return 与 nodes 等长, 第 u 项是 nodes[u] 内 activity 的导出顺序
+ * @pre 车次已满足节点级装卸策略: 相邻非空卸货节点的 pick 节点范围 FIFO 不下降、FILO 不上升
+ */
+std::vector<std::vector<const Activity*>> order_activities_for_export(
+    const std::vector<Node*>& nodes, LoadUnloadPolicyType policy);
