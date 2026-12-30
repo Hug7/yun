@@ -218,14 +218,12 @@ TEST_F(StraAlnsConfigTest, MissingOperatorParamsUsesStructDefaults) {
 
   const AlnsRepairGreedyParam default_greedy_param{};
   const auto& greedy_param = std::get<AlnsRepairGreedyParam>(config.repair_operator_params[0]);
-  EXPECT_EQ(greedy_param.random_seed,
-            default_greedy_param.random_seed + config.parameter->seed);
+  EXPECT_EQ(greedy_param.random_seed, default_greedy_param.random_seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(greedy_param.top_rate, default_greedy_param.top_rate);
 
   const AlnsRepairNoiseGreedyParam default_noise_param{};
   const auto& noise_param = std::get<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[1]);
-  EXPECT_EQ(noise_param.random_seed,
-            default_noise_param.random_seed + config.parameter->seed);
+  EXPECT_EQ(noise_param.random_seed, default_noise_param.random_seed + config.parameter->seed);
   EXPECT_DOUBLE_EQ(noise_param.noise_strength, default_noise_param.noise_strength);
   EXPECT_DOUBLE_EQ(noise_param.min_noise_scale, default_noise_param.min_noise_scale);
 }

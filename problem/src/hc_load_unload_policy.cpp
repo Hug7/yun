@@ -87,8 +87,7 @@ bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
       for (const Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
         // 临时订单的 ind 为 -1, 整体 +1 后再作下标
         const size_t order_ind = activity->order->ind + 1;
-        if (order_ind >= scratch.stamps.size() ||
-            scratch.stamps[order_ind] != scratch.generation) {
+        if (order_ind >= scratch.stamps.size() || scratch.stamps[order_ind] != scratch.generation) {
           continue;
         }
         const int picked_index = scratch.pick_indices[order_ind];

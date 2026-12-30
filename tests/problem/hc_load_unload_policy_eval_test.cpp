@@ -330,9 +330,9 @@ TEST_F(HcLoadUnloadPolicyEvalTest, SharedPolicyHelperMatchesPoliciesAndHandlesNo
 
 TEST_F(HcLoadUnloadPolicyEvalTest, TempOrderWithNegativeIndPassesBothPolicies) {
   Order* a = this->MakeOrder(0);
-  auto tmp_order = OrderFactory::creat_tmp_order(
-      a->cargo_orders, this->parameter->plan_datetime_range.get(), this->scenario,
-      &this->tw_pattern_registry);
+  auto tmp_order =
+      OrderFactory::creat_tmp_order(a->cargo_orders, this->parameter->plan_datetime_range.get(),
+                                    this->scenario, &this->tw_pattern_registry);
   ASSERT_EQ(tmp_order->ind, -1);
 
   Load* load = this->MakeLoad();
