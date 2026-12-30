@@ -540,11 +540,13 @@
 | 2 | Name | string | 否 | 订单名称 | |
 | 3 | PickLocationCode | string | 是 | 提货站点编码 | 必须存在于 Location.Code |
 | 4 | DropLocationCode | string | 是 | 卸货站点编码 | 必须存在于 Location.Code |
-| 5 | EarliestPickDateTime | string | 是 | 最早提货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≤ LatestPickDateTime |
-| 6 | LatestPickDateTime | string | 是 | 最晚提货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≥ EarliestPickDateTime |
-| 7 | EarliestDropDateTime | string | 是 | 最早卸货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≤ LatestDropDateTime |
-| 8 | LatestDropDateTime | string | 是 | 最晚卸货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≥ EarliestDropDateTime |
+| 5 | EarliestPickDateTime | string | 是 | 最早提货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≤ LatestPickDateTime |
+| 6 | LatestPickDateTime | string | 是 | 最晚提货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≥ EarliestPickDateTime |
+| 7 | EarliestDropDateTime | string | 是 | 最早卸货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≤ LatestDropDateTime |
+| 8 | LatestDropDateTime | string | 是 | 最晚卸货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≥ EarliestDropDateTime |
 
+> 日期时间字段推荐使用标准格式 `%Y-%m-%d %H:%M`；加载时兼容 `/` 分隔符及非补零写法（如 `2026/1/1 0:00`）。
+>
 > 跨字段约束：`EarliestPickDateTime` 必须 ≤ `EarliestDropDateTime`。
 
 **外键依赖**:
