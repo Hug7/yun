@@ -25,7 +25,8 @@ AlnsModel::AlnsModel(Workspace* _workspace, const AlnsParameter* _parameter,
       load_pool(_load_pool) {
   if (ls_config.has_value()) {
     try {
-      this->ls_search.emplace(this->workspace->context, ls_config->parameter, ls_config->operators,
+      this->ls_search.emplace(this->workspace->context->problem.get(), ls_config->parameter,
+                              ls_config->operators,
                               this->workspace->order_relationship_graph.get());
     } catch (const std::invalid_argument& e) {
       this->workspace->context->logger->warn("local search disabled: {}", e.what());

@@ -166,3 +166,41 @@ TEST(LsKnnPruneTest, MultiOrderUnitMatchesAnyPair) {
   graph[7][2] = 0;
   EXPECT_TRUE(LsKnnPrune::passes(move, table, graph));
 }
+
+// 双侧单元表(MPMD/PDP): 每车单元序列前半是提货单元、后半是卸货单元，
+// 槽位是本侧序号，相邻对只在同一侧内产生
+TEST(LsKnnPruneTest, TwoSidedUnitsKeepSlotsWithinSide) {
+  // load0 / load1 各有 2 提货单元 + 2 卸货单元: 单元 0..3 (提货 0,1|卸货 0,1)
+  const LsKnnPrune::UnitOrderTable table({{{0}, {1}, {0}, {1}}, {{2}, {3}, {2}, {3}}}, {2, 2});
+  EXPECT_EQ(table.unit_count(0), 4);
+  EXPECT_EQ(table.pick_unit_count(0), 2);
+
+  // 同车搬卸货单元: 单元 2 搬到本侧槽 1 → 唯一新相邻对 (订单1 卸, 订单0 卸)
+  const LsMove inner = LsRelocateMove{.block = block(0, 2, 1), .to_load = 0, .to_slot = 1};
+  EXPECT_FALSE(LsKnnPrune::passes(inner, table, KnnGraph{}));
+  KnnGraph drop_edge;
+  drop_edge[1][0] = 0;
+  EXPECT_TRUE(LsKnnPrune::passes(inner, table, drop_edge));
+
+  // 跨车搬卸货单元到目标车本侧槽 1 → 相邻对 (目标单元 2 订单2, 订单0) 与 (订单0, 目标单元 3 订单3)
+  const LsMove cross = LsRelocateMove{.block = block(0, 2, 1), .to_load = 1, .to_slot = 1};
+  EXPECT_FALSE(LsKnnPrune::passes(cross, table, KnnGraph{}));
+  KnnGraph cross_edge;
+  cross_edge[2][0] = 0;
+  EXPECT_TRUE(LsKnnPrune::passes(cross, table, cross_edge));
+}
+
+// 双侧单元表上的交换与反转: 本侧边界外不算相邻
+TEST(LsKnnPruneTest, TwoSidedExchangeAndReverseStopAtSideEdge) {
+  const LsKnnPrune::UnitOrderTable table({{{0}, {1}, {0}, {1}}}, {2});
+  // 交换相邻的两个卸货单元 2、3 → 唯一新相邻对 (订单1, 订单0)
+  const LsMove exchange = LsExchangeMove{.first = block(0, 2, 1), .second = block(0, 3, 1)};
+  EXPECT_FALSE(LsKnnPrune::passes(exchange, table, KnnGraph{}));
+  KnnGraph edge;
+  edge[1][0] = 0;
+  EXPECT_TRUE(LsKnnPrune::passes(exchange, table, edge));
+
+  // 反转整段提货单元: 段前段后都落在本侧边界外，没有相邻对
+  const LsMove reverse = LsReverseMove{.block = block(0, 0, 2)};
+  EXPECT_TRUE(LsKnnPrune::passes(reverse, table, KnnGraph{}));
+}

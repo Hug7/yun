@@ -151,9 +151,9 @@ void StrategyManager::register_local_search_func(Workspace* workspace) {
     Solution::UPtr sol = workspace->generate_sol();
     // 搜索成功后才回写 workspace; 抛异常时 sol 由 unique_ptr 回收
     // KNN 剪枝图由搜索器按 config.parameter.knn_neighbor_count 自行构建
-    const LsReport report =
-        run_local_search(sol.get(), config.parameter, config.operators, workspace->context,
-                         workspace->order_relationship_graph.get());
+    const LsReport report = run_local_search(sol.get(), config.parameter, config.operators,
+                                             workspace->context->problem.get(),
+                                             workspace->order_relationship_graph.get());
     workspace->move_solution(std::move(sol));
     logger->info("{}", report.format());
     // 归档local_search函数计时

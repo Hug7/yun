@@ -11,7 +11,7 @@
 #include "algo_ls.h"
 
 class Solution;
-class SolverContext;
+class Problem;
 
 /**
  * @brief 一次邻域全量搜索会话
@@ -22,15 +22,16 @@ class LsSearch {
  public:
   /**
    * @brief 构造搜索器
-   * @param context 求解上下文，不允许为空
+   * @param problem 求解问题，不允许为空
    * @param parameter 搜索参数
    * @param operators 算子列表，构造时拷贝一份，不要求调用方延长其生命周期
    * @param order_relationship_graph 订单关系图，用于构建 KNN 剪枝图；传 nullptr 表示不剪枝
    * @details KNN 图由搜索器持有：首次 `run` 时按当时解构建一次，之后的 pass 与
    *          同一搜索器上的后续 `run` 都复用该图。
-   * @throws std::invalid_argument context 为空、pattern 不支持或参数非法
+   * @throws std::invalid_argument 无法创建 move 适配器（problem 或 pick_drop_pattern
+   * 为空）或参数非法
    */
-  LsSearch(const SolverContext* context, const LsParameter& parameter,
+  LsSearch(const Problem* problem, const LsParameter& parameter,
            const std::vector<LsOperatorParam>& operators,
            const OrderRelationshipGraph* order_relationship_graph = nullptr);
 

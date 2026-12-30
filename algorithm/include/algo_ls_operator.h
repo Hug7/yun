@@ -12,7 +12,7 @@
 #include "algo_ls_move.h"
 
 class Solution;
-class LsNeighborhood;
+class LsMoveAdapter;
 
 /**
  * @brief 邻域作用范围：同一车次内部 / 跨车次
@@ -61,7 +61,7 @@ constexpr customize_t enum_name<LsOperatorCode>(LsOperatorCode value) noexcept {
  */
 struct LsOperatorContext {
   const Solution* solution{nullptr};
-  const LsNeighborhood* neighborhood{nullptr};
+  const LsMoveAdapter* move_adapter{nullptr};
 };
 
 /**
@@ -69,6 +69,8 @@ struct LsOperatorContext {
  */
 class LsOperator {
  public:
+  using UPtr = std::unique_ptr<const LsOperator>;
+  using VecUPtr = std::vector<UPtr>;
   /**
    * @brief 算子编码字符串，magic_enum 名字即 Lua code
    */

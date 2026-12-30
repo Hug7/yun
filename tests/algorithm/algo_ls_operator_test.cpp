@@ -18,7 +18,7 @@
 
 #include "algo_ls.h"
 #include "algo_ls_exchange.h"
-#include "algo_ls_neighborhood.h"
+#include "algo_ls_move_adapter.h"
 #include "algo_ls_segment_relocate.h"
 #include "algo_ls_two_opt.h"
 #include "algo_ls_two_opt_star.h"
@@ -30,10 +30,9 @@ namespace {
  * @details 单元数由用例直接给出；PICK 站点共享关系退化为「其它所有车次」，
  *          用于验证算子自身的车次对与段长过滤
  */
-class StubLsNeighborhood final : public LsNeighborhood {
+class StubLsMoveAdapter final : public LsMoveAdapter {
  public:
-  explicit StubLsNeighborhood(std::vector<int> unit_counts)
-      : unit_counts_(std::move(unit_counts)) {}
+  explicit StubLsMoveAdapter(std::vector<int> unit_counts) : unit_counts_(std::move(unit_counts)) {}
 
   [[nodiscard]] int movable_unit_count(const Solution& /*sol*/, int load_ind) const override {
     return unit_counts_.at(static_cast<std::size_t>(load_ind));
@@ -55,12 +54,25 @@ class StubLsNeighborhood final : public LsNeighborhood {
     return targets;
   }
 
+  [[nodiscard]] int pick_unit_count(const Solution& /*sol*/, int /*load_ind*/) const override {
+    return 0;
+  }
+
   [[nodiscard]] std::vector<int> target_slots(const Solution& /*sol*/, const LsBlock& /*moved*/,
                                               int /*to_load*/) const override {
     return {};
   }
 
   [[nodiscard]] Load::UPtr copy_load(const Load& /*load*/) const override { return nullptr; }
+
+  [[nodiscard]] bool is_legal(const Solution& /*sol*/, const LsMove& /*move*/) const override {
+    return true;
+  }
+
+  [[nodiscard]] std::optional<LsMovePreview> preview(const Solution& /*sol*/,
+                                                     const LsMove& /*move*/) const override {
+    return std::nullopt;
+  }
 
   bool apply(Load* /*from*/, Load* /*to*/, const LsMove& /*move*/) const override { return false; }
 
@@ -87,7 +99,7 @@ void reset_loads(Solution& sol, const std::size_t load_count) {
 }  // namespace
 
 TEST(LsOperatorTest, DefaultSetSplitsIntraAndInterRoute) {
-  const std::vector<std::unique_ptr<LsOperator>> operators = create_ls_operators({});
+  const LsOperator::VecUPtr operators = create_ls_operators({});
 
   ASSERT_EQ(operators.size(), 7U);
   const std::vector<std::string> expected{
@@ -101,7 +113,7 @@ TEST(LsOperatorTest, DefaultSetSplitsIntraAndInterRoute) {
 }
 
 TEST(LsOperatorTest, DefaultSetFormatsParameters) {
-  const std::vector<std::unique_ptr<LsOperator>> operators = create_ls_operators({});
+  const LsOperator::VecUPtr operators = create_ls_operators({});
 
   ASSERT_EQ(operators.size(), 7U);
   EXPECT_EQ(operators[0]->format_parameters(), "min_chain_len=1, max_chain_len=1");
@@ -114,14 +126,13 @@ TEST(LsOperatorTest, DefaultSetFormatsParameters) {
 }
 
 TEST(LsOperatorTest, RouteScopeSelectsOperatorCode) {
-  const std::vector<std::unique_ptr<LsOperator>> inter_exchange =
+  const LsOperator::VecUPtr inter_exchange =
       create_ls_operators({LsExchangeParam{.route_scope = LsRouteScope::kInter}});
   ASSERT_EQ(inter_exchange.size(), 1U);
   EXPECT_EQ(inter_exchange[0]->code, "LsInterRouteExchange");
 
-  const std::vector<std::unique_ptr<LsOperator>> inter_relocate =
-      create_ls_operators({LsSegmentRelocateParam{
-          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kInter}});
+  const LsOperator::VecUPtr inter_relocate = create_ls_operators({LsSegmentRelocateParam{
+      .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kInter}});
   ASSERT_EQ(inter_relocate.size(), 1U);
   EXPECT_EQ(inter_relocate[0]->code, "LsInterRouteRelocate");
   EXPECT_EQ(inter_relocate[0]->format_parameters(), "min_chain_len=2, max_chain_len=3");
@@ -153,11 +164,11 @@ TEST(LsTwoOptStarOperatorTest, InvalidTailLengthThrows) {
 TEST(LsTwoOptStarOperatorTest, EnumeratesOnlyOrderedLoadPairsWithConfiguredTails) {
   Solution sol;
   reset_loads(sol, 2);
-  const StubLsNeighborhood neighborhood({5, 4});
+  const StubLsMoveAdapter move_adapter({5, 4});
   const LsTwoOptStarOperator ls_operator(LsTwoOptStarParam{.min_tail_len = 2, .max_tail_len = 3});
 
   std::vector<LsMove> moves;
-  ls_operator.enumerate(LsOperatorContext{.solution = &sol, .neighborhood = &neighborhood}, moves);
+  ls_operator.enumerate(LsOperatorContext{.solution = &sol, .move_adapter = &move_adapter}, moves);
 
   // 只保留 first_load < second_load 的无序车次对，尾长全组合：2 个 × 2 个
   ASSERT_EQ(moves.size(), 4U);
@@ -170,11 +181,11 @@ TEST(LsTwoOptStarOperatorTest, EnumeratesOnlyOrderedLoadPairsWithConfiguredTails
 TEST(LsTwoOptStarOperatorTest, UnboundedMaxTailCoversWholeRoute) {
   Solution sol;
   reset_loads(sol, 2);
-  const StubLsNeighborhood neighborhood({5, 4});
+  const StubLsMoveAdapter move_adapter({5, 4});
   const LsTwoOptStarOperator ls_operator(LsTwoOptStarParam{.min_tail_len = 2, .max_tail_len = 0});
 
   std::vector<LsMove> moves;
-  ls_operator.enumerate(LsOperatorContext{.solution = &sol, .neighborhood = &neighborhood}, moves);
+  ls_operator.enumerate(LsOperatorContext{.solution = &sol, .move_adapter = &move_adapter}, moves);
 
   // 车次 0 尾长 2..5，车次 1 尾长 2..4
   EXPECT_EQ(moves.size(), 12U);
@@ -185,11 +196,11 @@ TEST(LsTwoOptStarOperatorTest, UnboundedMaxTailCoversWholeRoute) {
 TEST(LsTwoOptStarOperatorTest, SkipsRoutesShorterThanMinTail) {
   Solution sol;
   reset_loads(sol, 2);
-  const StubLsNeighborhood neighborhood({4, 1});
+  const StubLsMoveAdapter move_adapter({4, 1});
   const LsTwoOptStarOperator ls_operator(LsTwoOptStarParam{.min_tail_len = 2, .max_tail_len = 0});
 
   std::vector<LsMove> moves;
-  ls_operator.enumerate(LsOperatorContext{.solution = &sol, .neighborhood = &neighborhood}, moves);
+  ls_operator.enumerate(LsOperatorContext{.solution = &sol, .move_adapter = &move_adapter}, moves);
 
   EXPECT_TRUE(moves.empty());
 }

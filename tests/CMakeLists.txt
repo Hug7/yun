@@ -47,9 +47,13 @@ add_executable(algo_ls_operator_test algorithm/algo_ls_operator_test.cpp)
 target_link_libraries(algo_ls_operator_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_operator_test COMMAND algo_ls_operator_test)
 
-add_executable(algo_ls_dist_prune_test algorithm/algo_ls_dist_prune_test.cpp)
-target_link_libraries(algo_ls_dist_prune_test PRIVATE yun_algorithm GTest::gtest_main)
-add_test(NAME algo_ls_dist_prune_test COMMAND algo_ls_dist_prune_test)
+add_executable(algo_ls_move_adapter_test algorithm/algo_ls_move_adapter_test.cpp)
+target_link_libraries(algo_ls_move_adapter_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_ls_move_adapter_test COMMAND algo_ls_move_adapter_test)
+
+add_executable(algo_ls_search_test algorithm/algo_ls_search_test.cpp)
+target_link_libraries(algo_ls_search_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_ls_search_test COMMAND algo_ls_search_test)
 
 add_executable(lapjv_smoke_test algorithm/lapjv_smoke_test.cpp)
 target_link_libraries(lapjv_smoke_test PRIVATE yun_common GTest::gtest_main)

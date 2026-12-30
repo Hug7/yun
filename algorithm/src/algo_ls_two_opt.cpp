@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "algo_ls_neighborhood.h"
+#include "algo_ls_move_adapter.h"
 #include "pdm_solution.h"
 
 // ====== implement of LsTwoOptOperator ======
@@ -31,13 +31,13 @@ LsTwoOptOperator::LsTwoOptOperator(const LsTwoOptParam& _parameter)
 
 void LsTwoOptOperator::enumerate(const LsOperatorContext& context, std::vector<LsMove>& out) const {
   const Solution* sol = context.solution;
-  const LsNeighborhood* neighborhood = context.neighborhood;
-  if (sol == nullptr || neighborhood == nullptr) {
+  const LsMoveAdapter* move_adapter = context.move_adapter;
+  if (sol == nullptr || move_adapter == nullptr) {
     return;
   }
   const int load_count = static_cast<int>(sol->loads.size());
   for (int load_ind = 0; load_ind < load_count; ++load_ind) {
-    const int unit_count = neighborhood->movable_unit_count(*sol, load_ind);
+    const int unit_count = move_adapter->movable_unit_count(*sol, load_ind);
     if (unit_count <= 0) {
       continue;
     }
