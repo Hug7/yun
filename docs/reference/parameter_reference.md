@@ -55,8 +55,6 @@ global_seed: 20261129
 pick_drop_pattern: SPMD
 ```
 
-当前 `PDP` 模式不支持 `load_pool` / `spp`（LoadPool / SPP）。
-
 ### load_unload_policy
 `load_unload_policy`装卸策略，该参数影响着订单在路由中的提卸顺序，有三个备选值:
 * `FILO`: 先进后出(first input last output);

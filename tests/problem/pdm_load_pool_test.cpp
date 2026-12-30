@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "../algorithm/algo_alns_repair_fixture.h"
@@ -26,6 +27,13 @@ struct RouteNodeSnapshot {
   bool operator==(const RouteNodeSnapshot&) const = default;
 };
 
+struct RouteNodeOrderSnapshot {
+  ActivityType type;
+  std::vector<int> order_inds;
+
+  bool operator==(const RouteNodeOrderSnapshot&) const = default;
+};
+
 std::vector<RouteNodeSnapshot> snapshot_route(const Load* load) {
   std::vector<RouteNodeSnapshot> nodes;
   for (const Node* node = load->first_node->next.get(); node != nullptr && node != load->last_node;
@@ -34,6 +42,20 @@ std::vector<RouteNodeSnapshot> snapshot_route(const Load* load) {
     for (const Activity* activity = node->first.get(); activity != nullptr;
          activity = activity->next.get()) {
       snapshot.order_inds.push_back(activity->order->ind);
+    }
+    nodes.push_back(std::move(snapshot));
+  }
+  return nodes;
+}
+
+std::vector<RouteNodeOrderSnapshot> snapshot_route_orders(const LoadRouteOrders& route_orders) {
+  std::vector<RouteNodeOrderSnapshot> nodes;
+  nodes.reserve(route_orders.nodes.size());
+  for (const LoadRouteNodeOrders& node : route_orders.nodes) {
+    RouteNodeOrderSnapshot snapshot{.type = node.activity_type, .order_inds = {}};
+    snapshot.order_inds.reserve(node.orders.size());
+    for (const Order* order : node.orders) {
+      snapshot.order_inds.push_back(order->ind);
     }
     nodes.push_back(std::move(snapshot));
   }
@@ -85,10 +107,9 @@ TEST(LoadPoolTest, AddBatchStoresOrdersVehicleAndObjective) {
   EXPECT_EQ(pool.add_batch(sol.get()), 2u);
   ASSERT_EQ(pool.size(), 2u);
   EXPECT_EQ(pool.order_index().size(), 5u);
-  EXPECT_EQ(pool.entries()[0].route_orders.pick_orders.size(), 1u);
-  EXPECT_EQ(pool.entries()[0].route_orders.pick_orders[0]->ind, 0);
-  EXPECT_EQ(pool.entries()[0].route_orders.drop_orders.size(), 1u);
-  EXPECT_EQ(pool.entries()[0].route_orders.drop_orders[0]->ind, 0);
+  EXPECT_EQ(snapshot_route_orders(pool.entries()[0].route_orders),
+            (std::vector<RouteNodeOrderSnapshot>{{ActivityType::kPick, {0}},
+                                                 {ActivityType::kDrop, {0}}}));
   EXPECT_DOUBLE_EQ(pool.entries()[0].obj_val, 67.0);
   EXPECT_EQ(pool.entries()[0].vehicle, sol->loads[0]->vehicle);
   Load::UPtr rebuilt(pool.build_load(pool.entries()[0]));
@@ -143,10 +164,56 @@ TEST(LoadPoolTest, RebuildsMpmdRouteFromPickAndDropActivityOrder) {
   ASSERT_EQ(pool.add_batch(sol.get()), 1u);
   ASSERT_EQ(pool.size(), 1u);
   const LoadPoolEntry& entry = pool.entries()[0];
-  EXPECT_EQ(entry.route_orders.pick_orders,
-            (std::vector<const Order*>{orders[0], orders[2], orders[1], orders[3]}));
-  EXPECT_EQ(entry.route_orders.drop_orders,
-            (std::vector<const Order*>{orders[0], orders[1], orders[2], orders[3]}));
+  EXPECT_EQ(snapshot_route_orders(entry.route_orders),
+            (std::vector<RouteNodeOrderSnapshot>{{ActivityType::kPick, {0, 2}},
+                                                 {ActivityType::kPick, {1, 3}},
+                                                 {ActivityType::kDrop, {0, 1}},
+                                                 {ActivityType::kDrop, {2, 3}}}));
+
+  Load::UPtr rebuilt = pool.build_load(entry);
+  ASSERT_NE(rebuilt, nullptr);
+  ASSERT_TRUE(rebuilt->is_feasible());
+  EXPECT_EQ(snapshot_route(rebuilt.get()), expected);
+  EXPECT_EQ(rebuilt->vehicle, sol->loads[0]->vehicle);
+  EXPECT_DOUBLE_EQ(rebuilt->get_obj_val(), entry.obj_val);
+}
+
+TEST(LoadPoolTest, RebuildsPdpRouteWithInterleavedNodes) {
+  AlnsRepairFixture fixture(PickDropPatternType::kPdp, LoadUnloadPolicyType::kNone);
+  const auto orders = fixture.orders();
+  auto sol = std::make_unique<Solution>();
+  sol->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  Load::UPtr load = fixture.load_editor()->build({orders[0]}, *sol->vehicle_resource);
+  ASSERT_NE(load, nullptr);
+  ASSERT_TRUE(load->is_feasible());
+  // 把 O1 插到 O0 的 drop 之后, 交错链为 P0 -> D0 -> P1 -> D1
+  const PickDropPattern* pattern = fixture.problem()->pd_pattern.get();
+  const Segment seg_o1({orders[1]});
+  ASSERT_FALSE(pattern->insert_segment_at(load.get(), &seg_o1, InsertSlot{2, 2}).empty());
+  load->reset_route_profile();
+  fixture.problem()->eval_load(load.get());
+  ASSERT_TRUE(load->is_feasible());
+  const std::vector<RouteNodeSnapshot> expected = snapshot_route(load.get());
+  ASSERT_EQ(expected.size(), 4u);
+  ASSERT_EQ(expected[0].type, ActivityType::kPick);
+  ASSERT_EQ(expected[1].type, ActivityType::kDrop);
+  ASSERT_EQ(expected[2].type, ActivityType::kPick);
+  ASSERT_EQ(expected[3].type, ActivityType::kDrop);
+  sol->add_load(std::move(load));
+
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  ASSERT_EQ(pool.add_batch(sol.get()), 1u);
+  ASSERT_EQ(pool.size(), 1u);
+  const LoadPoolEntry& entry = pool.entries()[0];
+  EXPECT_EQ(snapshot_route_orders(entry.route_orders),
+            (std::vector<RouteNodeOrderSnapshot>{{ActivityType::kPick, {0}},
+                                                 {ActivityType::kDrop, {0}},
+                                                 {ActivityType::kPick, {1}},
+                                                 {ActivityType::kDrop, {1}}}));
+  std::vector<const Order*> coverage = entry.route_orders.coverage_orders();
+  std::ranges::sort(coverage,
+                    [](const Order* lhs, const Order* rhs) { return lhs->ind < rhs->ind; });
+  EXPECT_EQ(coverage, (std::vector<const Order*>{orders[0], orders[1]}));
 
   Load::UPtr rebuilt = pool.build_load(entry);
   ASSERT_NE(rebuilt, nullptr);
@@ -202,9 +269,9 @@ TEST(LoadPoolTest, PruneKeepsCoverageAndDropsRedundantEntry) {
 
   // A 只是 O0/O1 的第二条候选, 被淘汰; B/C/D 分别是 O2/O3/O4 的唯一覆盖, 必须留下
   ASSERT_EQ(pool.size(), 3u);
-  EXPECT_EQ(pool.entries()[0].route_orders.drop_orders.size(), 3u);
-  EXPECT_EQ(pool.entries()[1].route_orders.drop_orders[0]->ind, 3);
-  EXPECT_EQ(pool.entries()[2].route_orders.drop_orders[0]->ind, 4);
+  EXPECT_EQ(pool.entries()[0].route_orders.coverage_orders().size(), 3u);
+  EXPECT_EQ(pool.entries()[1].route_orders.coverage_orders()[0]->ind, 3);
+  EXPECT_EQ(pool.entries()[2].route_orders.coverage_orders()[0]->ind, 4);
 }
 
 TEST(LoadPoolTest, PruneCapsSizeAtMaxSize) {
@@ -222,7 +289,7 @@ TEST(LoadPoolTest, PruneCapsSizeAtMaxSize) {
   std::unique_ptr<Solution> batch = make_solution_with(fixture, {{o[0], o[1]}, {o[0], o[1], o[2]}});
   EXPECT_EQ(pool.add_batch(batch.get()), 2u);
   ASSERT_EQ(pool.size(), 1u);
-  EXPECT_EQ(pool.entries()[0].route_orders.drop_orders.size(), 3u);
+  EXPECT_EQ(pool.entries()[0].route_orders.coverage_orders().size(), 3u);
 }
 
 TEST(LoadPoolTest, PruneKeepsOneLoadForEveryCoveredOrder) {
@@ -243,7 +310,7 @@ TEST(LoadPoolTest, PruneKeepsOneLoadForEveryCoveredOrder) {
   ASSERT_EQ(pool.size(), 2u);
   std::vector<int> covered;
   for (const LoadPoolEntry& entry : pool.entries()) {
-    for (const Order* order : entry.route_orders.drop_orders) {
+    for (const Order* order : entry.route_orders.coverage_orders()) {
       covered.push_back(order->ind);
     }
   }

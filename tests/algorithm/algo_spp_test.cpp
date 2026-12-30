@@ -21,6 +21,27 @@
 
 namespace {
 
+struct RouteNodeSnapshot {
+  ActivityType type;
+  std::vector<int> order_inds;
+
+  bool operator==(const RouteNodeSnapshot&) const = default;
+};
+
+std::vector<RouteNodeSnapshot> snapshot_route(const Load* load) {
+  std::vector<RouteNodeSnapshot> nodes;
+  for (const Node* node = load->first_node->next.get(); node != nullptr && node != load->last_node;
+       node = node->next.get()) {
+    RouteNodeSnapshot snapshot{node->activity_type, {}};
+    for (const Activity* activity = node->first.get(); activity != nullptr;
+         activity = activity->next.get()) {
+      snapshot.order_inds.push_back(activity->order->ind);
+    }
+    nodes.push_back(std::move(snapshot));
+  }
+  return nodes;
+}
+
 std::vector<const Order*> make_order_index(const AlnsRepairFixture& fixture) {
   return fixture.orders();
 }
@@ -274,4 +295,58 @@ TEST(SppTest, IgnoresPoolColumnsOutsideOrderView) {
   EXPECT_TRUE(report.solved);
   EXPECT_EQ(report.rows, 1u);
   EXPECT_EQ(report.columns, 0u);
+}
+
+TEST(SppTest, RebuildsPdpPoolColumnWithInterleavedChain) {
+  AlnsRepairFixture fixture(PickDropPatternType::kPdp, LoadUnloadPolicyType::kNone);
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+
+  // 池列: 覆盖 O0、O1 的交错车次 P0 -> D0 -> P1 -> D1, 占用 V2
+  auto pool_sol = std::make_unique<Solution>();
+  pool_sol->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  Load::UPtr interleaved = build_load_on(fixture, v[2], {o[0]});
+  const Segment seg_o1({o[1]});
+  ASSERT_FALSE(fixture.problem()
+                   ->pd_pattern->insert_segment_at(interleaved.get(), &seg_o1, InsertSlot{2, 2})
+                   .empty());
+  interleaved->reset_route_profile();
+  fixture.problem()->eval_load(interleaved.get());
+  ASSERT_TRUE(interleaved->is_feasible());
+  const std::vector<RouteNodeSnapshot> expected = snapshot_route(interleaved.get());
+  ASSERT_EQ(expected, (std::vector<RouteNodeSnapshot>{{ActivityType::kPick, {0}},
+                                                      {ActivityType::kDrop, {0}},
+                                                      {ActivityType::kPick, {1}},
+                                                      {ActivityType::kDrop, {1}}}));
+  pool_sol->add_load(std::move(interleaved), {o[0], o[1]});
+  ASSERT_EQ(pool.add_batch(pool_sol.get()), 1u);
+
+  // 当前解: O2、O3 各一条车次, O0、O1、O4 未指派
+  std::unique_ptr<Solution> current = std::make_unique<Solution>();
+  current->vehicle_resource = ResourceFactory::create_vehicle_resource(fixture.carrier_manager());
+  current->add_load(build_load_on(fixture, v[0], {o[2]}), {o[2]});
+  current->add_load(build_load_on(fixture, v[1], {o[3]}), {o[3]});
+  current->add_unassigned_orders({o[0], o[1], o[4]});
+  fill_order_view(*current);
+
+  SppReport report;
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(result->loads.size(), 3u);
+  EXPECT_EQ(result->unassigned_orders.size(), 1u);
+  const Load* rebuilt = nullptr;
+  for (const auto& load : result->loads) {
+    for (const Order* order : load->get_orders()) {
+      if (order->ind == 0) {
+        rebuilt = load.get();
+      }
+    }
+  }
+  ASSERT_NE(rebuilt, nullptr);
+  EXPECT_EQ(snapshot_route(rebuilt), expected);
+  EXPECT_DOUBLE_EQ(rebuilt->get_obj_val(), pool.entries()[0].obj_val);
 }

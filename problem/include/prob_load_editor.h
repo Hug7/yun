@@ -93,10 +93,10 @@ class LoadEditor {
                    CacheStoreBuffer* store_buffer = nullptr) const;
 
   /**
-   * @brief 按两侧订单活动顺序构造 Load
-   * @pre route_orders 的 pick_orders 与 drop_orders 包含同一批订单各一次, 顺序均为
-   *      规范化节点链展开顺序(相邻同站点订单属于同一 node)
-   * @param route_orders 车次两侧的订单活动顺序
+   * @brief 按节点链的订单活动顺序构造 Load
+   * @pre route_orders.nodes 按节点链顺序给出各 pick / drop 节点, 节点内 orders 按 activity
+   *      链顺序; 链上每个订单在 pick 与 drop 各出现一次, 同一节点的订单站点一致
+   * @param route_orders 车次节点链的订单活动顺序
    * @param vehicle 车辆
    * @param store_buffer 非 nullptr 时, 本 Load 的重算只落该丢弃式写缓冲、不污染共享冻结表
    */

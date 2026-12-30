@@ -324,22 +324,29 @@ void Load::fill_locations(std::vector<const Location*>& locations) const {
   }
 }
 
-void Load::fill_route_orders(LoadRouteOrders& route_orders) const {
-  route_orders.pick_orders.clear();
-  route_orders.drop_orders.clear();
-  for (const Node* node = this->first_node->next.get(); node != nullptr && node != this->last_node;
-       node = node->next.get()) {
-    std::vector<const Order*>* orders = nullptr;
-    if (node->is_pick()) {
-      orders = &route_orders.pick_orders;
-    } else if (node->is_drop()) {
-      orders = &route_orders.drop_orders;
-    } else {
+std::vector<const Order*> LoadRouteOrders::coverage_orders() const {
+  std::vector<const Order*> orders;
+  for (const LoadRouteNodeOrders& node : this->nodes) {
+    if (node.activity_type != ActivityType::kDrop) {
       continue;
     }
+    orders.insert(orders.end(), node.orders.begin(), node.orders.end());
+  }
+  return orders;
+}
+
+void Load::fill_route_orders(LoadRouteOrders& route_orders) const {
+  route_orders.nodes.clear();
+  for (const Node* node = this->first_node->next.get(); node != nullptr && node != this->last_node;
+       node = node->next.get()) {
+    if (!node->is_pick() && !node->is_drop()) {
+      continue;
+    }
+    LoadRouteNodeOrders snapshot{.activity_type = node->activity_type, .orders = {}};
     for (const Activity* activity = node->first.get(); activity != nullptr;
          activity = activity->next.get()) {
-      orders->push_back(activity->order);
+      snapshot.orders.push_back(activity->order);
     }
+    route_orders.nodes.push_back(std::move(snapshot));
   }
 }

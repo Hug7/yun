@@ -48,13 +48,23 @@ class LoadContext {
 };
 
 /**
- * @brief 车次两侧的订单活动顺序
- * @details pick_orders 按 pick node 链顺序展开每个节点内的 activity 链(首到尾);
- *          drop_orders 按 drop node 链顺序展开。每个订单在两侧各出现一次。
+ * @brief 车次节点链上一个节点的订单活动顺序
+ */
+struct LoadRouteNodeOrders {
+  ActivityType activity_type{ActivityType::kNone};
+  std::vector<const Order*> orders;
+};
+
+/**
+ * @brief 车次节点链上的订单活动顺序
+ * @details nodes 按节点链顺序记录每个 pick / drop 节点, 节点内订单按 activity 链首到尾展开;
+ *          链上每个订单在 pick 与 drop 各出现一次, 节点的先后关系即车次的实际行驶顺序。
  */
 struct LoadRouteOrders {
-  std::vector<const Order*> pick_orders;
-  std::vector<const Order*> drop_orders;
+  std::vector<LoadRouteNodeOrders> nodes;
+
+  /** @brief 车次覆盖的订单, 按节点链上 drop 侧顺序, 每个订单出现一次 */
+  [[nodiscard]] std::vector<const Order*> coverage_orders() const;
 };
 
 /**
@@ -165,8 +175,8 @@ class Load {
   void fill_locations(std::vector<const Location*>& locations) const;
 
   /**
-   * @brief 收集车次两侧的订单活动顺序
-   * @details 节点按链顺序, 节点内按 activity 链首到尾展开; 空车次两侧均为空。
+   * @brief 收集车次节点链上的订单活动顺序
+   * @details 节点按链顺序, 节点内按 activity 链首到尾展开; 空车次 nodes 为空。
    */
   void fill_route_orders(LoadRouteOrders& route_orders) const;
 

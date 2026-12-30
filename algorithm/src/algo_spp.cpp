@@ -174,7 +174,7 @@ struct SppSolveOutcome {
   };
   for (const auto& entry : pool.entries()) {
     std::vector<HighsInt> rows;
-    if (!rows_of(entry.route_orders.drop_orders, rows)) {
+    if (!rows_of(entry.route_orders.coverage_orders(), rows)) {
       continue;
     }
     input.columns.push_back(

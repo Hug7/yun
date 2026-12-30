@@ -176,8 +176,11 @@ TEST(VisualActivityOrderTest, LocalizationWritesOrderedCargoOrders) {
   const std::vector<const Order*>& orders = fixture.orders();
   // 两个订单同 pick 站点: 链上 pick 顺序为 [1, 0], drop 顺序为 [0, 1]
   LoadRouteOrders route_orders;
-  route_orders.pick_orders = {orders[1], orders[0]};
-  route_orders.drop_orders = {orders[0], orders[1]};
+  route_orders.nodes = {
+      {.activity_type = ActivityType::kPick, .orders = {orders[1], orders[0]}},
+      {.activity_type = ActivityType::kDrop, .orders = {orders[0]}},
+      {.activity_type = ActivityType::kDrop, .orders = {orders[1]}},
+  };
   auto load = fixture.load_editor()->build(route_orders, fixture.vehicles()[0], nullptr);
   ASSERT_TRUE(load->is_feasible());
   // 导出前 pick 节点内 activity 顺序为 [1, 0], 与 FIFO 相反

@@ -96,7 +96,7 @@ std::size_t LoadPool::add_batch(const Solution* sol) {
 bool LoadPool::add_entry(Load* load) {
   LoadRouteOrders route_orders;
   load->fill_route_orders(route_orders);
-  const std::vector<const Order*>& orders = route_orders.drop_orders;
+  const std::vector<const Order*> orders = route_orders.coverage_orders();
   if (orders.empty()) {
     return false;
   }
@@ -108,7 +108,7 @@ bool LoadPool::add_entry(Load* load) {
   const std::size_t hash = hash_indices(coverage_indices(orders));
   auto& bucket = this->hash_index_[hash];
   for (const std::size_t index : bucket) {
-    if (!same_indices(this->entries_[index].route_orders.drop_orders, orders)) {
+    if (!same_indices(this->entries_[index].route_orders.coverage_orders(), orders)) {
       continue;
     }
     // 同覆盖: 只保留 obj_val 更低的一条
@@ -160,7 +160,7 @@ void LoadPool::prune() {
   std::vector<std::uint64_t> coverage_bits(this->entries_.size(), 0);
   for (std::size_t index = 0; index < this->entries_.size(); ++index) {
     coverage[index] =
-        order_positions(this->entries_[index].route_orders.drop_orders, this->order_pos_);
+        order_positions(this->entries_[index].route_orders.coverage_orders(), this->order_pos_);
     score[index] = this->value_score(this->entries_[index]);
     for (const int order_pos : coverage[index]) {
       coverage_bits[index] |= std::uint64_t{1} << (order_pos % 64);
@@ -263,7 +263,7 @@ void LoadPool::prune() {
   std::unordered_map<std::size_t, std::vector<std::size_t>> next_hash;
   for (const std::size_t index : kept) {
     next.push_back(std::move(this->entries_[index]));
-    next_hash[hash_indices(coverage_indices(next.back().route_orders.drop_orders))].push_back(
+    next_hash[hash_indices(coverage_indices(next.back().route_orders.coverage_orders()))].push_back(
         next.size() - 1);
   }
   this->entries_ = std::move(next);
