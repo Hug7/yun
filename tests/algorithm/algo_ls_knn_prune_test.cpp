@@ -13,9 +13,11 @@
 
 namespace {
 
+using UnitTable = std::vector<std::vector<std::vector<int>>>;
+
 // load0: 单元 0..3 分别承载订单 0..3；load1: 单元 0..1 分别承载订单 4、5
 LsKnnPrune::UnitOrderTable make_table() {
-  return LsKnnPrune::UnitOrderTable({{{0}, {1}, {2}, {3}}, {{4}, {5}}});
+  return LsKnnPrune::UnitOrderTable(UnitTable{{{0}, {1}, {2}, {3}}, {{4}, {5}}});
 }
 
 // 0-1、2-3、4-5 三条双向边
@@ -150,14 +152,15 @@ TEST(LsKnnPruneTest, AdjacentExchangeChecksBlockPair) {
 
 // 只有单个单元的车次取不到相邻对，不能误剪
 TEST(LsKnnPruneTest, SingleUnitLoadIsNeverPruned) {
-  const LsKnnPrune::UnitOrderTable table = LsKnnPrune::UnitOrderTable({{{0}}, {{1}}});
+  const LsKnnPrune::UnitOrderTable table = LsKnnPrune::UnitOrderTable(UnitTable{{{0}}, {{1}}});
   const LsMove reverse = LsReverseMove{.block = block(0, 0, 1)};
   EXPECT_TRUE(LsKnnPrune::passes(reverse, table, KnnGraph{}));
 }
 
 // 单元承载多个订单：任意一对构成 KNN 边即通过
 TEST(LsKnnPruneTest, MultiOrderUnitMatchesAnyPair) {
-  const LsKnnPrune::UnitOrderTable table = LsKnnPrune::UnitOrderTable({{{0, 7}, {1}, {2}}, {{4}}});
+  const LsKnnPrune::UnitOrderTable table =
+      LsKnnPrune::UnitOrderTable(UnitTable{{{0, 7}, {1}, {2}}, {{4}}});
   const LsMove move = LsReverseMove{.block = block(0, 0, 2)};
   // 反转整段后段尾接到单元 2，候选相邻对是 ({0, 7}, {2})
   KnnGraph graph;
