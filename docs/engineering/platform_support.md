@@ -108,5 +108,5 @@ docker run --rm --platform linux/arm64 \
 - 不支持 Cygwin/MSYS 与 32 位 Windows。
 - macOS 与 Windows 暂不支持 ASan；CI 的 ASan 只覆盖 Linux x86_64/arm64。
 - Windows job 在 CI 首跑验证前保持 `continue-on-error`。
-- 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 产物改用 MinGW-w64 GCC 构建，需配合 MinGW-w64 工具链消费。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](../guides/sdk_guide.md)。
+- 预编译 SDK 覆盖 macOS arm64、Linux x86_64/arm64、Windows x86_64 四个平台：macOS 产物由 `macos-26` runner（Xcode 26，macOS 26 SDK）构建，最低 Xcode 26，旧 SDK 的 libc++ 在 `std::atomic::wait` 的 backoff 区间调用 `sched_yield`，会让 SDK 消费方变慢约 15%；Linux 以 manylinux_2_28（glibc ≥ 2.28，GCC 14）为基线；Windows 产物改用 MinGW-w64 GCC 构建，需配合 MinGW-w64 工具链消费。SDK 的端到端消费验证由 `yunpyopt` 负责，详见 [sdk_guide.md](../guides/sdk_guide.md)。
 - Python 扩展（`YUN_BUILD_PYTHON=ON`）在 Windows 上需用 MinGW-w64 工具链构建；CPython 官方 Windows 发行版用 MSVC 编译，签名的 ABI 不保证兼容，发布扩展前需在目标 Python 上验证导入。

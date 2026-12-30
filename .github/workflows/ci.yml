@@ -68,7 +68,7 @@ jobs:
         include:
           - name: macOS arm64 AppleClang
             slug: macos-arm64
-            os: macos-15
+            os: macos-26
             cc: clang
             cxx: clang++
             generator: ""

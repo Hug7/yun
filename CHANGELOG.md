@@ -7,6 +7,9 @@
 
 ### Changed
 
+- macOS 的 CI 与预编译 SDK 构建改用 `macos-26` runner（Xcode 26，macOS 26 SDK），
+  最低 Xcode 26：旧 SDK 15.5 的 libc++ 在 `std::atomic::wait` 的 backoff 区间调用 `sched_yield`，
+  ALNS 的并行等待因此频繁让出 CPU，基于旧 SDK 构建的 yunpyopt 比本地源码构建慢约 15%。 (#116)
 - 优化`satisfies_load_unload_policy`：以按需扩容的线程私有数组与世代戳替换每次 eval 重建的
   `unordered_map<int, int>`，消除哈希探测与逐节点堆分配；下标整体 +1 兼容 `ind = -1` 的临时订单。 (#123)
 - 随机种子改为分层相加：`Parameter.yaml` 的 `global_seed` 累加到 ALNS 的 `seed`（缺省 `37`），
