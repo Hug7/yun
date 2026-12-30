@@ -15,6 +15,7 @@
 
 ### Changed
 
+- CI 不再于合并到 `main` 时自动触发，仅保留 PR 与手动 `workflow_dispatch` 触发；SDK 打包仍仅在 `v*` tag 或手动触发时运行。
 - `LoadPool` / `LoadRouteOrders` 改为按节点链保存车次快照，`LoadEditor::build` 按节点链复现 Load，
   `spp` 支持 PDP 模式并改用 `coverage_orders()` 生成列；`LoadPool` 去重与裁剪同步调整。 (#119)
 - SPMD / MPSD 模式跳过 `load_unload_policy` 硬约束校验（提货或卸货站点唯一，规划阶段无需校验装卸顺序）。 (#123)
