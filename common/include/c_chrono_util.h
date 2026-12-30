@@ -250,6 +250,20 @@ inline int parse_int4(const char*& p) {
   return v;
 }
 
+// 读取 1~max_digits 位数字，至少读取 min_digits 位；失败返回 false。
+inline bool parse_digits(const char*& p, int min_digits, int max_digits, int& out) {
+  int v = 0;
+  int n = 0;
+  while (n < max_digits && p[n] >= '0' && p[n] <= '9') {
+    v = v * 10 + (p[n] - '0');
+    ++n;
+  }
+  if (n < min_digits) return false;
+  p += n;
+  out = v;
+  return true;
+}
+
 inline void skip_char(const char*& p, char c) {
   if (*p == c) ++p;
 }
@@ -306,33 +320,26 @@ inline bool parse_format(const char* s, const char* fmt, DateTime& out) {
       ++f;
       switch (*f) {
         case 'Y':
-          if (p[0] < '0' || p[0] > '9') return false;
-          Y = parse_int4(p);
+          if (!parse_digits(p, 4, 4, Y)) return false;
           break;
         case 'm':
-          if (p[0] < '0' || p[0] > '9') return false;
-          M = parse_int2(p);
+          if (!parse_digits(p, 1, 2, M)) return false;
           break;
         case 'd':
-          if (p[0] < '0' || p[0] > '9') return false;
-          D = parse_int2(p);
+          if (!parse_digits(p, 1, 2, D)) return false;
           break;
         case 'H':
-          if (p[0] < '0' || p[0] > '9') return false;
-          h = parse_int2(p);
+          if (!parse_digits(p, 1, 2, h)) return false;
           break;
         case 'I':
-          if (p[0] < '0' || p[0] > '9') return false;
-          h = parse_int2(p);
+          if (!parse_digits(p, 1, 2, h)) return false;
           have_12h = true;
           break;
         case 'M':
-          if (p[0] < '0' || p[0] > '9') return false;
-          mi = parse_int2(p);
+          if (!parse_digits(p, 1, 2, mi)) return false;
           break;
         case 'S':
-          if (p[0] < '0' || p[0] > '9') return false;
-          sec = parse_int2(p);
+          if (!parse_digits(p, 1, 2, sec)) return false;
           break;
         case 'p':
           if (ascii_strncasecmp(p, "AM", 2) == 0) {
@@ -416,6 +423,9 @@ inline bool parse_format(const char* s, const char* fmt, DateTime& out) {
       ++f;
     } else if (*f == ' ') {
       skip_ws(p);
+      ++f;
+    } else if ((*f == '-' || *f == '/') && (*p == '-' || *p == '/')) {
+      ++p;
       ++f;
     } else {
       if (*p != *f) return false;

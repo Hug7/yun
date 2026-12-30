@@ -19,6 +19,22 @@ TEST(TimeParseTest, FormatSecToTm) {
   EXPECT_EQ("202609200830", TimeParse::format_sec_to_tm(sec, TimeParse::fmt_yyyymmddhhmm_2));
 }
 
+TEST(TimeParseTest, AcceptExcelDateFormats) {
+  const std::int64_t expected =
+      TimeParse::parse_tm_to_sec("2026-01-01 00:00", TimeParse::fmt_yyyymmddhhmm_1);
+  EXPECT_EQ(expected,
+            TimeParse::parse_tm_to_sec("2026/1/1 0:00", TimeParse::fmt_yyyymmddhhmm_1));
+  EXPECT_EQ(expected,
+            TimeParse::parse_tm_to_sec("2026/01/01 00:00", TimeParse::fmt_yyyymmddhhmm_1));
+  EXPECT_EQ(expected,
+            TimeParse::parse_tm_to_sec("2026/1/1 0:00:00", TimeParse::fmt_yyyymmddhhmm_1));
+
+  const std::int64_t expected2 =
+      TimeParse::parse_tm_to_sec("2026-09-20 08:30", TimeParse::fmt_yyyymmddhhmm_1);
+  EXPECT_EQ(expected2,
+            TimeParse::parse_tm_to_sec("2026/9/20 8:30", TimeParse::fmt_yyyymmddhhmm_1));
+}
+
 TEST(TimeParseTest, FormatSecToTmRoundTrip) {
   const std::string time_str = "2025-12-31 23:59";
   const std::int64_t sec = TimeParse::parse_tm_to_sec(time_str, TimeParse::fmt_yyyymmddhhmm_1);
