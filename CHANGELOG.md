@@ -7,6 +7,8 @@
 
 ### Changed
 
+- 优化`satisfies_load_unload_policy`：以按需扩容的线程私有数组与世代戳替换每次 eval 重建的
+  `unordered_map<int, int>`，消除哈希探测与逐节点堆分配；下标整体 +1 兼容 `ind = -1` 的临时订单。 (#123)
 - 随机种子改为分层相加：`Parameter.yaml` 的 `global_seed` 累加到 ALNS 的 `seed`（缺省 `37`），
   算子的 `seed` / `random_seed`（缺省 `37`）累加到 ALNS 的 `seed`，不再互相覆盖。
   设计见 [docs/adr/06_random_seed_design.md](docs/adr/06_random_seed_design.md)。 (#98)

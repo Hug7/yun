@@ -6,7 +6,42 @@
 #include "hc_load_unload_policy.h"
 
 #include <algorithm>
-#include <unordered_map>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <vector>
+
+namespace {
+
+/**
+ * @brief 按 order->ind 直接索引的提货节点序号表, 按需扩容并跨调用复用
+ */
+struct PickIndexScratch {
+  std::vector<std::uint32_t> stamps;
+  std::vector<int> pick_indices;
+  std::uint32_t generation = 0;
+
+  void ensure(const std::size_t ind) {
+    if (ind < stamps.size()) {
+      return;
+    }
+    const std::size_t new_size = std::max(ind + 1, stamps.size() * 2);
+    stamps.resize(new_size, 0);
+    pick_indices.resize(new_size, 0);
+  }
+
+  void begin_eval() {
+    if (generation == std::numeric_limits<std::uint32_t>::max()) {
+      std::ranges::fill(stamps, 0);
+      generation = 0;
+    }
+    ++generation;
+  }
+};
+
+thread_local PickIndexScratch tl_pick_index_scratch;
+
+}  // namespace
 
 // ====== implement of HcLoadUnloadPolicyFILO ======
 HardConstrScore HcLoadUnloadPolicyFILO::eval(Load* load) {
@@ -27,7 +62,8 @@ HardConstrScore HcLoadUnloadPolicyFIFO::eval(Load* load) {
 }
 
 bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
-  std::unordered_map<int, int> order_pick_indices;
+  PickIndexScratch& scratch = tl_pick_index_scratch;
+  scratch.begin_eval();
   int pick_index = -1;
   bool has_prev_drop = false;
   int prev_min = 0;
@@ -37,7 +73,11 @@ bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
     if (node->activity_type == ActivityType::kPick) {
       ++pick_index;
       for (const Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
-        order_pick_indices.emplace(activity->order->ind, pick_index);
+        // 临时订单的 ind 为 -1, 整体 +1 后再作下标
+        const size_t order_ind = activity->order->ind + 1;
+        scratch.ensure(order_ind);
+        scratch.stamps[order_ind] = scratch.generation;
+        scratch.pick_indices[order_ind] = pick_index;
       }
     }
     if (node->activity_type == ActivityType::kDrop) {
@@ -45,17 +85,20 @@ bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
       int cur_min = 0;
       int cur_max = 0;
       for (const Activity* activity = node->last; activity != nullptr; activity = activity->prev) {
-        const auto it = order_pick_indices.find(activity->order->ind);
-        if (it == order_pick_indices.end()) {
+        // 临时订单的 ind 为 -1, 整体 +1 后再作下标
+        const size_t order_ind = activity->order->ind + 1;
+        if (order_ind >= scratch.stamps.size() ||
+            scratch.stamps[order_ind] != scratch.generation) {
           continue;
         }
+        const int picked_index = scratch.pick_indices[order_ind];
         if (!has_order) {
-          cur_min = it->second;
-          cur_max = it->second;
+          cur_min = picked_index;
+          cur_max = picked_index;
           has_order = true;
         } else {
-          cur_min = std::min(cur_min, it->second);
-          cur_max = std::max(cur_max, it->second);
+          cur_min = std::min(cur_min, picked_index);
+          cur_max = std::max(cur_max, picked_index);
         }
       }
       if (!has_order) {
@@ -68,6 +111,6 @@ bool satisfies_load_unload_policy(const Load* load, const bool fifo) {
       prev_max = cur_max;
       has_prev_drop = true;
     }
-       }
+  }
   return true;
 }

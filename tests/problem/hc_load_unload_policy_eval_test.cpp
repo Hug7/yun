@@ -328,4 +328,18 @@ TEST_F(HcLoadUnloadPolicyEvalTest, SharedPolicyHelperMatchesPoliciesAndHandlesNo
   EXPECT_FALSE(satisfies_load_unload_policy(load, false));
 }
 
+TEST_F(HcLoadUnloadPolicyEvalTest, TempOrderWithNegativeIndPassesBothPolicies) {
+  Order* a = this->MakeOrder(0);
+  auto tmp_order = OrderFactory::creat_tmp_order(
+      a->cargo_orders, this->parameter->plan_datetime_range.get(), this->scenario,
+      &this->tw_pattern_registry);
+  ASSERT_EQ(tmp_order->ind, -1);
+
+  Load* load = this->MakeLoad();
+  Node* tail = load->first_node.get();
+  tail = this->AppendPick(tail, {tmp_order.get()});
+  tail = this->AppendDrop(tail, {tmp_order.get()});
+  ExpectPolicies(load, true, true);
+}
+
 }  // namespace
