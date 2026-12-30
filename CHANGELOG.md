@@ -5,8 +5,19 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
+### Added
+
+- 支持 PDP / MPSD / MPMD 装卸模式：新增 PDP pick-drop pattern 与链式载荷统计，local search 通过统一的
+  `NodeMoveAdapter` 覆盖四种模式（含跨车搬块、结构预检、preview 剪枝与双侧 KNN 剪枝），站点明细导出按
+  `load_unload_policy` 重排节点内 activity。 (#119)
+
 ### Changed
 
+- `LoadPool` / `LoadRouteOrders` 改为按节点链保存车次快照，`LoadEditor::build` 按节点链复现 Load，
+  `spp` 支持 PDP 模式并改用 `coverage_orders()` 生成列；`LoadPool` 去重与裁剪同步调整。 (#119)
+- SPMD / MPSD 模式跳过 `load_unload_policy` 硬约束校验（提货或卸货站点唯一，规划阶段无需校验装卸顺序）。 (#123)
 - macOS 的 CI 与预编译 SDK 构建改用 `macos-26` runner（Xcode 26，macOS 26 SDK），
   最低 Xcode 26：旧 SDK 15.5 的 libc++ 在 `std::atomic::wait` 的 backoff 区间调用 `sched_yield`，
   ALNS 的并行等待因此频繁让出 CPU，基于旧 SDK 构建的 yunpyopt 比本地源码构建慢约 15%。 (#116)
