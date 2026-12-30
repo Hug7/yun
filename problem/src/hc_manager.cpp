@@ -57,10 +57,14 @@ HardConstraintManager::HardConstraintManager(const Scenario* scenario, const Par
   this->add_constr(std::make_unique<HcTimeWindow>(collect_dist_matrices(scenario)));
 
   // 参数配置硬约束
-  if (parameter->load_unload_policy == LoadUnloadPolicyType::kFilo) {
-    this->add_constr(std::make_unique<HcLoadUnloadPolicyFILO>());
-  } else if (parameter->load_unload_policy == LoadUnloadPolicyType::kFifo) {
-    this->add_constr(std::make_unique<HcLoadUnloadPolicyFIFO>());
+  // SPMD/MPSD 的提货或卸货站点唯一，规划阶段不校验装卸顺序约束
+  if (parameter->pick_drop_pattern != PickDropPatternType::kSpmd &&
+      parameter->pick_drop_pattern != PickDropPatternType::kMpsd) {
+    if (parameter->load_unload_policy == LoadUnloadPolicyType::kFilo) {
+      this->add_constr(std::make_unique<HcLoadUnloadPolicyFILO>());
+    } else if (parameter->load_unload_policy == LoadUnloadPolicyType::kFifo) {
+      this->add_constr(std::make_unique<HcLoadUnloadPolicyFIFO>());
+    }
   }
 
   // 可配置硬约束
