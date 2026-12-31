@@ -14,6 +14,7 @@
 
 #include "bdm_time_window.h"
 #include "bdm_time_window_utils.h"
+#include "pdm_load.h"
 #include "pdm_time_window_key.h"
 
 // ====== implement of Node ======
@@ -96,7 +97,7 @@ std::vector<TimeWindow> Node::intersection_time_windows() const {
   }
   int pre_tw_pattern_id = -1;
   std::vector<const std::vector<TimeWindow>*> ori_tws_arr;
-  if (this->activity_type == ActivityType::PICK) {
+  if (this->activity_type == ActivityType::kPick) {
     auto tail_activity = this->last;
     while (tail_activity) {
       if (tail_activity->order->pick_tw_pattern_id != pre_tw_pattern_id) {
@@ -105,7 +106,7 @@ std::vector<TimeWindow> Node::intersection_time_windows() const {
       }
       tail_activity = tail_activity->prev;
     }
-  } else if (this->activity_type == ActivityType::DROP) {
+  } else if (this->activity_type == ActivityType::kDrop) {
     auto tail_activity = this->last;
     while (tail_activity) {
       if (tail_activity->order->drop_tw_pattern_id != pre_tw_pattern_id) {
@@ -174,14 +175,14 @@ std::int64_t Node::get_work_time() const {
     return cache.work_time;
   }
   std::int64_t work_time = 0;
-  if (this->activity_type == ActivityType::DROP) {
+  if (this->activity_type == ActivityType::kDrop) {
     work_time += this->loc->work_plan->fixed_drop_time;
     auto tail_activity = this->last;
     while (tail_activity) {
       work_time += tail_activity->order->drop_work_time;
       tail_activity = tail_activity->prev;
     }
-  } else if (this->activity_type == ActivityType::PICK) {
+  } else if (this->activity_type == ActivityType::kPick) {
     work_time += this->loc->work_plan->fixed_pick_time;
     auto tail_activity = this->last;
     while (tail_activity) {
@@ -206,21 +207,20 @@ int Node::get_activity_count() const {
 
 // ====== implement of NodeFactory ======
 Node::UPtr NodeFactory::create_pick_node(const Order* order, Activity::UPtr activity) {
-  return std::make_unique<Node>(ActivityType::PICK, order->pick_loc, std::move(activity));
+  return std::make_unique<Node>(ActivityType::kPick, order->pick_loc, std::move(activity));
 }
 
 Node::UPtr NodeFactory::create_drop_node(const Order* order, Activity::UPtr activity) {
-  return std::make_unique<Node>(ActivityType::DROP, order->drop_loc, std::move(activity));
+  return std::make_unique<Node>(ActivityType::kDrop, order->drop_loc, std::move(activity));
 }
 
-std::pair<Node::UPtr, Node::UPtr> NodeFactory::create_pair_node(const Order* order) {
-  auto activities_it = ActivityFactory::create_pair_activity(order);
-  auto pick_node = std::make_unique<Node>(ActivityType::PICK, order->pick_loc);
-  auto drop_node = std::make_unique<Node>(ActivityType::DROP, order->drop_loc);
-  pick_node->add_front_activity(std::move(activities_it.first));
-  drop_node->add_back_activity(std::move(activities_it.second));
+void NodeFactory::init_empty_load(Load* load, const Order* order) {
+  auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+  auto pick_node = create_pick_node(order, std::move(pick_activity));
+  auto drop_node = create_drop_node(order, std::move(drop_activity));
 
-  return std::make_pair(std::move(pick_node), std::move(drop_node));
+  NodeOps::attach_chain_after(pick_node.get(), std::move(drop_node));
+  NodeOps::attach_chain_after(load->first_node.get(), std::move(pick_node));
 }
 
 // ====== implement of NodeFactory ======
@@ -237,21 +237,21 @@ Node* NodeOps::tail(const Node::UPtr& head) {
   return cur;
 }
 
-Node::UPtr NodeOps::splice_out(Node::UPtr& from_ptr, Node* to) {
-  auto subchain = std::move(from_ptr);
-  Node* pred = subchain->prev;  // 记住前驱
+Node::UPtr NodeOps::detach_range(Node::UPtr& head_slot, Node* last_included) {
+  auto subchain = std::move(head_slot);
+  Node* pred = subchain->prev;
+  // head_slot 保存的是前驱节点的 next 这个所有权槽的引用，当前驱节点存在时，它本身就是 pred->next
+  head_slot = std::move(last_included->next);
 
-  from_ptr = std::move(to->next);  // 后半段接回前驱
-
-  if (from_ptr) {
-    from_ptr->prev = pred;  // 后半段头节点的 prev
+  if (head_slot) {
+    head_slot->prev = pred;
   }
-
-  subchain->prev = nullptr;  // 独立链无前驱
+  // 独立链无前驱
+  subchain->prev = nullptr;
   return subchain;
 }
 
-void NodeOps::splice_in_after(Node* after, Node::UPtr chain) {
+void NodeOps::attach_chain_after(Node* after, Node::UPtr chain) {
   if (!chain) {
     return;
   }
@@ -294,7 +294,7 @@ namespace {
 /**
  * @brief 单个车次的 activity 数常见量级; 超出时按 vector 的增长策略扩容
  */
-constexpr std::size_t RemapInitialCapacity = 64;
+constexpr std::size_t kRemapInitialCapacity = 64;
 
 /**
  * @brief 深拷贝时旧 activity 指针到克隆 activity 指针的映射
@@ -344,7 +344,7 @@ Node::UPtr NodeOps::deep_copy_chain(const Node* head) {
     return nullptr;
   }
   ActivityRemap remap;
-  remap.reserve(RemapInitialCapacity);
+  remap.reserve(kRemapInitialCapacity);
 
   // 第一遍: 逐个克隆 node 及其 activity 子链, 并记录新旧 activity 的映射
   Node::UPtr copy_head;

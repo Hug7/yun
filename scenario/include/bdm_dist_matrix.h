@@ -30,8 +30,8 @@ class DistMatrixCode : public Item {
 };
 
 struct DistTime {
-  std::int64_t dist = DistMatrixParameter::MAX_DISTANCE;
-  std::int64_t time = DistMatrixParameter::MAX_TIME;
+  std::int64_t dist = DistMatrixParameter::kMaxDistance;
+  std::int64_t time = DistMatrixParameter::kMaxTime;
 };
 
 /**

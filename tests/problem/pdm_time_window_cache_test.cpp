@@ -97,8 +97,8 @@ TEST(NodeTimeWindowCache, RecyclesPartiallyWhenFull) {
   NodeTimeWindowCache cache(nullptr);
   NodeTimeWindowStoreBuffer buffer;
 
-  const int max_entries = CacheParameter::PICK_DROP_MAX_ENTRY_COUNT;
-  const int target_entries = CacheParameter::PICK_DROP_RECYCLE_TARGET_COUNT;
+  const int max_entries = CacheParameter::kPickDropMaxEntryCount;
+  const int target_entries = CacheParameter::kPickDropRecycleTargetCount;
   for (int i = 0; i < max_entries; ++i) {
     buffer.pick.emplace(NodeTimeWindowKey({i}), std::vector<TimeWindow>{TimeWindow(0, 1)});
   }

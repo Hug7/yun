@@ -172,7 +172,7 @@ std::vector<TimeWindow> TimeWindowUntils::intersection_tws_arr(
 void TimeWindowUntils::append_merged(std::vector<TimeWindow>& res, const std::int64_t early,
                                      const std::int64_t late) {
   if (!res.empty() &&
-      (early - res.back().late) <= TimeWindowParameter::INTERVAL_SECS_CONTINUOUS_TIME_BUCKET) {
+      (early - res.back().late) <= TimeWindowParameter::kIntervalSecsContinuousTimeBucket) {
     res.back().late = std::max(res.back().late, late);
     return;
   }

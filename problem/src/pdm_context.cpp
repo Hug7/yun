@@ -37,8 +37,8 @@ std::string generate_uuid() {
  * @brief 进程标识，取 uuid 的前 4 位，避免多个进程在同一秒内撞车
  */
 const std::string& process_nonce() {
-  static const std::string nonce = generate_uuid().substr(0, 4);
-  return nonce;
+  static const std::string kProcessNonce = generate_uuid().substr(0, 4);
+  return kProcessNonce;
 }
 
 /**

@@ -9,8 +9,8 @@
 #include <stdexcept>
 
 namespace {
-constexpr char KEY_CODE[] = "code";
-constexpr char KEY_PARAMS[] = "params";
+constexpr char kKeyCode[] = "code";
+constexpr char kKeyParams[] = "params";
 }  // namespace
 
 std::vector<HardConstrItem> parse_hard_constr_items(const YamlNode& yaml_nodes) {
@@ -22,17 +22,17 @@ std::vector<HardConstrItem> parse_hard_constr_items(const YamlNode& yaml_nodes) 
       yaml_nodes.fail(item_path, "数据类型不符合预期`map`");
     }
     auto item_yaml_node = YamlNode(entry, item_path);
-    auto item_code = item_yaml_node.parse_string(KEY_CODE);
+    auto item_code = item_yaml_node.parse_string(kKeyCode);
 
     const auto constr_code = magic_enum::enum_cast<HardConstrCode>(item_code);
     if (!constr_code.has_value()) {
       throw std::runtime_error(std::format("{}: 未知硬约束编码={}", item_path, item_code));
     }
 
-    if (!item_yaml_node.contains_key(KEY_PARAMS)) {
+    if (!item_yaml_node.contains_key(kKeyParams)) {
       items.emplace_back(*constr_code);
     } else {
-      items.emplace_back(*constr_code, item_yaml_node.get_yaml_node(KEY_PARAMS));
+      items.emplace_back(*constr_code, item_yaml_node.get_yaml_node(kKeyParams));
     }
   }
   return items;
@@ -47,17 +47,17 @@ std::vector<SoftConstrItem> parse_soft_constr_items(const YamlNode& yaml_nodes) 
       yaml_nodes.fail(item_path, "数据类型不符合预期`map`");
     }
     auto item_yaml_node = YamlNode(entry, item_path);
-    auto item_code = item_yaml_node.parse_string(KEY_CODE);
+    auto item_code = item_yaml_node.parse_string(kKeyCode);
 
     const auto constr_code = magic_enum::enum_cast<SoftConstrCode>(item_code);
     if (!constr_code.has_value()) {
       throw std::runtime_error(std::format("{}: 未知软约束编码={}", item_path, item_code));
     }
 
-    if (!item_yaml_node.contains_key(KEY_PARAMS)) {
+    if (!item_yaml_node.contains_key(kKeyParams)) {
       items.emplace_back(*constr_code);
     } else {
-      items.emplace_back(*constr_code, item_yaml_node.get_yaml_node(KEY_PARAMS));
+      items.emplace_back(*constr_code, item_yaml_node.get_yaml_node(kKeyParams));
     }
   }
   return items;

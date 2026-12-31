@@ -30,12 +30,12 @@ class PlanDatetimeRange {
    * @brief 开始时间
    * @details 格式为 "yyyy-mm-dd hh:mm" 的时间戳(s)
    */
-  std::int64_t start_time{TimeWindowParameter::DEFAULT_PLAN_DATETIME_RANGE_START};
+  std::int64_t start_time{TimeWindowParameter::kDefaultPlanDatetimeRangeStart};
   /**
    * @brief 结束时间
    * @details 格式为 "yyyy-mm-dd hh:mm" 的时间戳(s)
    */
-  std::int64_t end_time{TimeWindowParameter::DEFAULT_PLAN_DATETIME_RANGE_END};
+  std::int64_t end_time{TimeWindowParameter::kDefaultPlanDatetimeRangeEnd};
 
   PlanDatetimeRange() = default;
 
@@ -98,12 +98,12 @@ class SolutionConstraints {
   /**
    * @brief 未指派订单惩罚系数的默认值
    */
-  static constexpr double DEFAULT_UNASSIGNED_ORDER_PENALTY = 10000.0;
+  static constexpr double kDefaultUnassignedOrderPenalty = 10000.0;
   /**
    * @brief 未指派订单的惩罚系数
    * @details 每个cargo order计一次
    */
-  double unassigned_order_penalty{DEFAULT_UNASSIGNED_ORDER_PENALTY};
+  double unassigned_order_penalty{kDefaultUnassignedOrderPenalty};
 };
 
 /**
@@ -131,11 +131,11 @@ class Parameter {
   /**
    * @brief 提货和卸货站点的模式
    */
-  PickDropPatternType pick_drop_pattern{PickDropPatternType::SPMD};
+  PickDropPatternType pick_drop_pattern{PickDropPatternType::kSpmd};
   /**
    * @brief 装货和卸货顺序的规则
    */
-  LoadUnloadPolicyType load_unload_policy{LoadUnloadPolicyType::FILO};
+  LoadUnloadPolicyType load_unload_policy{LoadUnloadPolicyType::kFilo};
 
   // order
   /**

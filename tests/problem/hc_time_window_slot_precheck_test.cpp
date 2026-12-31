@@ -27,11 +27,13 @@
 #include "hc_manager.h"
 #include "pdm_context.h"
 #include "pdm_load.h"
+#include "pdm_load_pd_spmd.h"
 #include "pdm_node.h"
 #include "pdm_order.h"
 #include "pdm_parameter.h"
 #include "pdm_time_window_pattern.h"
 #include "prob_pattern.h"
+#include "prob_pattern_pd_spmd.h"
 #include "se_scenario.h"
 
 namespace {
@@ -69,10 +71,11 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
     this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
     this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
+    this->pattern = std::make_unique<PatternSPMD>(this->parameter);
   }
 
   // 距离矩阵的边长需覆盖链上全部站点索引
-  static constexpr int DIST_MATRIX_LEN = 64;
+  static constexpr int kDistMatrixLen = 64;
 
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, DistMatrix* dist_matrix) {
     std::vector<std::int64_t> dim_vals = this->dim_manager->empty_dim_values();
@@ -91,9 +94,9 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
 
   // 全部站点对之间取同一耗时, 便于构造"行驶时间吃掉窗口"的用例
   DistMatrix* MakeDistMatrix(std::int64_t travel_time) {
-    auto dist_matrix = std::make_unique<DistMatrix>(0, DIST_MATRIX_LEN);
-    for (int orig_ind = 0; orig_ind < DIST_MATRIX_LEN; ++orig_ind) {
-      for (int dest_ind = 0; dest_ind < DIST_MATRIX_LEN; ++dest_ind) {
+    auto dist_matrix = std::make_unique<DistMatrix>(0, kDistMatrixLen);
+    for (int orig_ind = 0; orig_ind < kDistMatrixLen; ++orig_ind) {
+      for (int dest_ind = 0; dest_ind < kDistMatrixLen; ++dest_ind) {
         dist_matrix->set_dist_time(orig_ind, dest_ind, 0, travel_time);
       }
     }
@@ -131,9 +134,9 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
 
   // 订单全部提货于同一站点: SPMD 下提货侧合并为一个 node
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders) {
-    auto load = this->pattern.create_load(this->context);
+    auto load = this->pattern->create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load.get(), order);
+      this->pattern->append_order_to_load(load.get(), order);
     }
     this->loads_.push_back(std::move(load));
     return static_cast<LoadSPMD*>(this->loads_.back().get());
@@ -152,7 +155,7 @@ class HcTimeWindowSlotPrecheckTest : public ::testing::Test {
   Parameter* parameter{nullptr};
   LoadContext* context{nullptr};
   Carrier* carrier{nullptr};
-  PatternSPMD pattern;
+  std::unique_ptr<PatternSPMD> pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
   Load::VecUPtr loads_;

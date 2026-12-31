@@ -40,10 +40,10 @@ int ActivityChainLen(const Activity* first) {
 // 构造 START -> PICK(2 activity) -> DROP(2 activity) -> END
 // pick activity 的 related 指向配对的 drop activity; owner_node 由 add_back_activity 维护
 Node::UPtr BuildChain() {
-  auto start = std::make_unique<Node>(ActivityType::START, nullptr);
-  auto pick_node = std::make_unique<Node>(ActivityType::PICK, nullptr);
-  auto drop_node = std::make_unique<Node>(ActivityType::DROP, nullptr);
-  auto end = std::make_unique<Node>(ActivityType::END, nullptr);
+  auto start = std::make_unique<Node>(ActivityType::kStart, nullptr);
+  auto pick_node = std::make_unique<Node>(ActivityType::kPick, nullptr);
+  auto drop_node = std::make_unique<Node>(ActivityType::kDrop, nullptr);
+  auto end = std::make_unique<Node>(ActivityType::kEnd, nullptr);
 
   auto pair_a = ActivityFactory::create_pair_activity(nullptr);
   auto pair_b = ActivityFactory::create_pair_activity(nullptr);
@@ -124,7 +124,7 @@ TEST(NodeRemoveActivity, ReturnsTrueWhenNodeBecomesEmpty) {
 TEST(NodeOwnerNode, SetByNodeCtorAndAddActivity) {
   auto pair = ActivityFactory::create_pair_activity(nullptr);
   auto extra = ActivityFactory::create_pair_activity(nullptr);
-  Node::UPtr node = std::make_unique<Node>(ActivityType::PICK, nullptr, std::move(pair.first));
+  Node::UPtr node = std::make_unique<Node>(ActivityType::kPick, nullptr, std::move(pair.first));
   EXPECT_EQ(node->first->owner_node, node.get());
 
   node->add_front_activity(std::move(pair.second));
@@ -144,6 +144,56 @@ TEST(NodeOwnerNode, SurvivingActivityKeepsOwnerAfterRemove) {
   EXPECT_EQ(survivor->owner_node, pick_node);
 }
 
+TEST(NodeOpsDetachRange, DetachesSingleNodeAndReconnectsNeighbors) {
+  Node::UPtr head = BuildChain();
+  Node* start = head.get();
+  Node* pick_node = start->next.get();
+  Node* drop_node = pick_node->next.get();
+
+  Node::UPtr detached = NodeOps::detach_range(start->next, pick_node);
+
+  EXPECT_EQ(detached.get(), pick_node);
+  EXPECT_EQ(detached->prev, nullptr);
+  EXPECT_EQ(detached->next, nullptr);
+  EXPECT_EQ(start->next.get(), drop_node);
+  EXPECT_EQ(drop_node->prev, start);
+  EXPECT_EQ(ChainLen(head.get()), 3);
+}
+
+TEST(NodeOpsDetachRange, DetachesRangeKeepingInternalLinks) {
+  Node::UPtr head = BuildChain();
+  Node* start = head.get();
+  Node* pick_node = start->next.get();
+  Node* drop_node = pick_node->next.get();
+  Node* end = drop_node->next.get();
+
+  Node::UPtr detached = NodeOps::detach_range(start->next, drop_node);
+
+  EXPECT_EQ(detached.get(), pick_node);
+  EXPECT_EQ(detached->prev, nullptr);
+  EXPECT_EQ(detached->next.get(), drop_node);
+  EXPECT_EQ(drop_node->prev, pick_node);
+  EXPECT_EQ(drop_node->next, nullptr);
+  EXPECT_EQ(start->next.get(), end);
+  EXPECT_EQ(end->prev, start);
+  EXPECT_EQ(ChainLen(head.get()), 2);
+  EXPECT_EQ(ChainLen(detached.get()), 2);
+}
+
+TEST(NodeOpsDetachRange, DetachesWholeChainThroughTail) {
+  Node::UPtr head = BuildChain();
+  Node* old_head = head.get();
+  Node* old_tail = NodeOps::tail(head);
+
+  Node::UPtr detached = NodeOps::detach_range(head, old_tail);
+
+  EXPECT_EQ(head, nullptr);
+  EXPECT_EQ(detached.get(), old_head);
+  EXPECT_EQ(detached->prev, nullptr);
+  EXPECT_EQ(NodeOps::tail(detached), old_tail);
+  EXPECT_EQ(ChainLen(detached.get()), 4);
+}
+
 TEST(NodeOpsDeepCopyChain, NullHeadReturnsNull) {
   EXPECT_EQ(NodeOps::deep_copy_chain(nullptr), nullptr);
 }
@@ -157,8 +207,8 @@ TEST(NodeOpsDeepCopyChain, ClonesNodesAndActivityChains) {
   EXPECT_EQ(ChainLen(copy_head.get()), 4);
   EXPECT_EQ(copy_head->prev, nullptr);
 
-  const ActivityType expect_types[4] = {ActivityType::START, ActivityType::PICK, ActivityType::DROP,
-                                        ActivityType::END};
+  const ActivityType expect_types[4] = {ActivityType::kStart, ActivityType::kPick,
+                                        ActivityType::kDrop, ActivityType::kEnd};
   const std::int64_t expect_dist[4] = {0, 100, 200, 300};
   const std::int64_t expect_time[4] = {0, 60, 120, 180};
 

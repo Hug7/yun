@@ -14,11 +14,11 @@ namespace {
 
 class SppLuaField {
  public:
-  static constexpr const char* TIME_LIMIT = "time_limit";
-  static constexpr const char* PRESOLVE = "presolve";
-  static constexpr const char* LOG = "log";
-  static constexpr const char* MIP_REL_GAP = "mip_rel_gap";
-  static constexpr const char* LOAD_POOL = "load_pool";
+  static constexpr const char* kTimeLimit = "time_limit";
+  static constexpr const char* kPresolve = "presolve";
+  static constexpr const char* kLog = "log";
+  static constexpr const char* kMipRelGap = "mip_rel_gap";
+  static constexpr const char* kLoadPool = "load_pool";
 };
 
 [[nodiscard]] std::string field_path(const std::string& owner, const std::string& field) {
@@ -60,9 +60,9 @@ void reject_unknown_fields(const sol::table& cfg, const std::string& owner) {
       throw std::invalid_argument(owner + ": unknown parameter (non-string key)");
     }
     const std::string name = key.as<std::string>();
-    if (name == SppLuaField::TIME_LIMIT || name == SppLuaField::PRESOLVE ||
-        name == SppLuaField::LOG || name == SppLuaField::MIP_REL_GAP ||
-        name == SppLuaField::LOAD_POOL) {
+    if (name == SppLuaField::kTimeLimit || name == SppLuaField::kPresolve ||
+        name == SppLuaField::kLog || name == SppLuaField::kMipRelGap ||
+        name == SppLuaField::kLoadPool) {
       continue;
     }
     throw std::invalid_argument(owner + ": unknown parameter `" + name + "`");
@@ -87,21 +87,21 @@ SppParam parse_spp_strategy_config(const sol::object& cfg,
   const sol::table table = cfg.as<sol::table>();
   reject_unknown_fields(table, owner);
 
-  if (const auto value = get_optional_double(table, SppLuaField::TIME_LIMIT, owner)) {
+  if (const auto value = get_optional_double(table, SppLuaField::kTimeLimit, owner)) {
     if (*value <= 0.0) {
-      throw std::invalid_argument(field_path(owner, SppLuaField::TIME_LIMIT) + " must be positive");
+      throw std::invalid_argument(field_path(owner, SppLuaField::kTimeLimit) + " must be positive");
     }
     param.time_limit = *value;
   }
-  if (const auto value = get_optional_bool(table, SppLuaField::PRESOLVE, owner)) {
+  if (const auto value = get_optional_bool(table, SppLuaField::kPresolve, owner)) {
     param.presolve = *value;
   }
-  if (const auto value = get_optional_bool(table, SppLuaField::LOG, owner)) {
+  if (const auto value = get_optional_bool(table, SppLuaField::kLog, owner)) {
     param.log = *value;
   }
-  if (const auto value = get_optional_double(table, SppLuaField::MIP_REL_GAP, owner)) {
+  if (const auto value = get_optional_double(table, SppLuaField::kMipRelGap, owner)) {
     if (*value < 0.0) {
-      throw std::invalid_argument(field_path(owner, SppLuaField::MIP_REL_GAP) +
+      throw std::invalid_argument(field_path(owner, SppLuaField::kMipRelGap) +
                                   " must be non-negative");
     }
     param.mip_rel_gap = *value;

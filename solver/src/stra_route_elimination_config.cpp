@@ -18,14 +18,14 @@ namespace {
  */
 class RouteEliminationLuaField {
  public:
-  static constexpr const char* MAX_EJECT_PER_INSERT = "max_eject_per_insert";
-  static constexpr const char* BEAM_WIDTH = "beam_width";
-  static constexpr const char* GLS_ALPHA = "gls_alpha";
-  static constexpr const char* GLS_BETA = "gls_beta";
-  static constexpr const char* MAX_DELETE_ROUTES = "max_delete_routes";
-  static constexpr const char* STARTS = "starts";
-  static constexpr const char* MAX_POOL_RETRIES = "max_pool_retries";
-  static constexpr const char* EPS = "eps";
+  static constexpr const char* kMaxEjectPerInsert = "max_eject_per_insert";
+  static constexpr const char* kBeamWidth = "beam_width";
+  static constexpr const char* kGlsAlpha = "gls_alpha";
+  static constexpr const char* kGlsBeta = "gls_beta";
+  static constexpr const char* kMaxDeleteRoutes = "max_delete_routes";
+  static constexpr const char* kStarts = "starts";
+  static constexpr const char* kMaxPoolRetries = "max_pool_retries";
+  static constexpr const char* kEps = "eps";
 };
 
 [[nodiscard]] std::string field_path(const std::string& owner, const char* field) {
@@ -77,13 +77,13 @@ void reject_unknown_fields(const sol::table& cfg, const std::string& owner) {
       throw std::invalid_argument(owner + ": unknown parameter (non-string key)");
     }
     const std::string name = key.as<std::string>();
-    if (name != RouteEliminationLuaField::MAX_EJECT_PER_INSERT &&
-        name != RouteEliminationLuaField::BEAM_WIDTH &&
-        name != RouteEliminationLuaField::GLS_ALPHA && name != RouteEliminationLuaField::GLS_BETA &&
-        name != RouteEliminationLuaField::MAX_DELETE_ROUTES &&
-        name != RouteEliminationLuaField::STARTS &&
-        name != RouteEliminationLuaField::MAX_POOL_RETRIES &&
-        name != RouteEliminationLuaField::EPS) {
+    if (name != RouteEliminationLuaField::kMaxEjectPerInsert &&
+        name != RouteEliminationLuaField::kBeamWidth &&
+        name != RouteEliminationLuaField::kGlsAlpha && name != RouteEliminationLuaField::kGlsBeta &&
+        name != RouteEliminationLuaField::kMaxDeleteRoutes &&
+        name != RouteEliminationLuaField::kStarts &&
+        name != RouteEliminationLuaField::kMaxPoolRetries &&
+        name != RouteEliminationLuaField::kEps) {
       throw std::invalid_argument(owner + ": unknown parameter `" + name + "`");
     }
   }
@@ -105,61 +105,60 @@ RouteEliminationParam parse_route_elimination_strategy_config(
   reject_unknown_fields(table, owner);
 
   if (const auto value =
-          get_optional_int(table, RouteEliminationLuaField::MAX_EJECT_PER_INSERT, owner)) {
+          get_optional_int(table, RouteEliminationLuaField::kMaxEjectPerInsert, owner)) {
     if (*value < 1 || *value > 3) {
-      throw std::invalid_argument(
-          field_path(owner, RouteEliminationLuaField::MAX_EJECT_PER_INSERT) +
-          " must be within [1, 3]");
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kMaxEjectPerInsert) +
+                                  " must be within [1, 3]");
     }
     param.max_eject_per_insert = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_int(table, RouteEliminationLuaField::BEAM_WIDTH, owner)) {
+  if (const auto value = get_optional_int(table, RouteEliminationLuaField::kBeamWidth, owner)) {
     if (*value < 1 || *value > static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::BEAM_WIDTH) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kBeamWidth) +
                                   " must be within [1, INT_MAX]");
     }
     param.beam_width = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_double(table, RouteEliminationLuaField::GLS_ALPHA, owner)) {
+  if (const auto value = get_optional_double(table, RouteEliminationLuaField::kGlsAlpha, owner)) {
     if (*value < 0.0) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::GLS_ALPHA) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kGlsAlpha) +
                                   " must be non-negative");
     }
     param.gls_alpha = *value;
   }
-  if (const auto value = get_optional_double(table, RouteEliminationLuaField::GLS_BETA, owner)) {
+  if (const auto value = get_optional_double(table, RouteEliminationLuaField::kGlsBeta, owner)) {
     if (*value < 0.0) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::GLS_BETA) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kGlsBeta) +
                                   " must be non-negative");
     }
     param.gls_beta = *value;
   }
   if (const auto value =
-          get_optional_int(table, RouteEliminationLuaField::MAX_DELETE_ROUTES, owner)) {
+          get_optional_int(table, RouteEliminationLuaField::kMaxDeleteRoutes, owner)) {
     if (*value < 0 || *value > static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::MAX_DELETE_ROUTES) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kMaxDeleteRoutes) +
                                   " must be within [0, INT_MAX]");
     }
     param.max_delete_routes = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_int(table, RouteEliminationLuaField::STARTS, owner)) {
+  if (const auto value = get_optional_int(table, RouteEliminationLuaField::kStarts, owner)) {
     if (*value < 1 || *value > static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::STARTS) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kStarts) +
                                   " must be within [1, INT_MAX]");
     }
     param.starts = static_cast<int>(*value);
   }
   if (const auto value =
-          get_optional_int(table, RouteEliminationLuaField::MAX_POOL_RETRIES, owner)) {
+          get_optional_int(table, RouteEliminationLuaField::kMaxPoolRetries, owner)) {
     if (*value < 0 || *value > static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::MAX_POOL_RETRIES) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kMaxPoolRetries) +
                                   " must be within [0, INT_MAX]");
     }
     param.max_pool_retries = static_cast<int>(*value);
   }
-  if (const auto value = get_optional_double(table, RouteEliminationLuaField::EPS, owner)) {
+  if (const auto value = get_optional_double(table, RouteEliminationLuaField::kEps, owner)) {
     if (*value <= 0.0) {
-      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::EPS) +
+      throw std::invalid_argument(field_path(owner, RouteEliminationLuaField::kEps) +
                                   " must be positive");
     }
     param.eps = *value;

@@ -50,7 +50,7 @@
  * - 距离矩阵: DistMatrixCode "DM", matrix_len 7,
  *   dist(i,j) = (i==j) ? 0 : i*10+j, time(i,j) = (i==j) ? 0 : i+2*j
  *   (非零、非对称, 时间量级 <= 12s, 远小于计划时间窗)。
- * - 车型: 1 个 "VM", 其能力 weight=100, dist_matrix_code/matrix 指向上面的 "DM"。
+ * - 车型: 3 个 "VM0"、"VM1"、"VM2", 其能力 weight=100, dist_matrix_code/matrix 指向上面的 "DM"。
  * - 承运商: "C0"; 车辆 3 辆(count=1):
  *     V0: orig L1 -> dest L2
  *     V1: orig L3 -> dest L4
@@ -89,7 +89,8 @@ class AlnsRepairFixture {
   /** @brief 距离软约束因子 */
   static constexpr double kDistFactor = 1.0;
 
-  AlnsRepairFixture();
+  explicit AlnsRepairFixture(PickDropPatternType pick_drop_pattern = PickDropPatternType::kSpmd,
+                             LoadUnloadPolicyType load_unload_policy = LoadUnloadPolicyType::kFilo);
 
   AlnsRepairFixture(const AlnsRepairFixture&) = delete;
 
@@ -174,7 +175,8 @@ class AlnsRepairFixture {
   std::vector<Order::UPtr> orders_;
 };
 
-inline AlnsRepairFixture::AlnsRepairFixture() {
+inline AlnsRepairFixture::AlnsRepairFixture(const PickDropPatternType pick_drop_pattern,
+                                            const LoadUnloadPolicyType load_unload_policy) {
   // 矩阵长度 = default(ind 0) + L1..L6(ind 1..6)
   constexpr int kMatrixLen = kManagedLocationCount + 1;
   constexpr int kLocationPoolSize = kManagedLocationCount;
@@ -222,15 +224,14 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   DistMatrixCode* dist_matrix_code = this->dist_matrix_manager_->get_dist_matrix_code("DM");
   DistMatrix* dist_matrix = this->dist_matrix_manager_->get_dist_matrix(dist_matrix_code);
 
-  // 车型: 能力 weight=100
-  VehicleModel* vehicle_model =
-      this->vehicle_model_manager_->create_vehicle_model("VM", "VM", dist_matrix_code, dist_matrix);
-  vehicle_model->dim_vals[0] = kVehicleCapacity;
-
   // 承运商 + 3 辆车(每辆 count=1), orig/dest 都必须是真实站点:
   // V0: L1->L2, V1: L3->L4, V2: L5->L6
   this->carrier_ = this->carrier_manager_->create_carrier("C0", "carrier");
   for (int i = 0; i < kVehicleCount; ++i) {
+    // 车型: 能力 weight=100
+    VehicleModel* vehicle_model = this->vehicle_model_manager_->create_vehicle_model(
+        "VM" + std::to_string(i), "VM", dist_matrix_code, dist_matrix);
+    vehicle_model->dim_vals[0] = kVehicleCapacity;
     this->vehicles_.push_back(this->carrier_manager_->create_vehicle(
         this->carrier_->code, vehicle_model, 1, this->managed_locations_[2 * i],
         this->managed_locations_[2 * i + 1]));
@@ -249,9 +250,9 @@ inline AlnsRepairFixture::AlnsRepairFixture() {
   this->parameter_owner_ = std::make_unique<Parameter>(logger);
   this->parameter_ = this->parameter_owner_.get();
   this->parameter_->plan_datetime_range = std::make_unique<PlanDatetimeRange>();
-  this->parameter_->pick_drop_pattern = PickDropPatternType::SPMD;
-  this->parameter_->load_unload_policy = LoadUnloadPolicyType::FILO;
-  this->parameter_->soft_constr_items.emplace_back(SoftConstrCode::Distance,
+  this->parameter_->pick_drop_pattern = pick_drop_pattern;
+  this->parameter_->load_unload_policy = load_unload_policy;
+  this->parameter_->soft_constr_items.emplace_back(SoftConstrCode::kDistance,
                                                    YamlNode(YAML::Load("dist_factor: 1.0")));
 
   this->problem_owner_ = std::make_unique<Problem>(this->scenario_, this->parameter_);

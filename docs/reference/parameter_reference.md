@@ -11,7 +11,7 @@
 
 ### 规划时间范围
 `start_time`和`end_time`分别代表着本次规划的时间范围，用于控制决策时空属性。
-日期格式遵循 `"%Y-%m-%d %H:%M"`。
+日期格式推荐使用 `"%Y-%m-%d %H:%M"`；加载时兼容 `/` 分隔符及非补零写法（如 `2026/1/1 0:00`）。
 
 `start_time`的默认值为`1970-01-01 00:00`。
 
@@ -32,10 +32,10 @@ strategy_file: Strategy
 ```
 
 ### global_seed
-`global_seed`全局随机种子。缺省时 ALNS 的 `seed` 使用自身默认值，保持原有行为；
-配置后，策略中未显式设置 `seed` 时使用该值。
+`global_seed`全局随机种子。对 ALNS，它累加到 `seed` 上：实际 ALNS 种子 = `seed` + `global_seed`；
+未配置 `global_seed` 时按 `0` 计（`seed` 未显式配置时为默认值 `37`）。
 
-ALNS 各 ruin / repair 算子未单独配置种子时统一使用 `seed`。
+ALNS 各 ruin / repair 算子实际的随机种子 = 算子自身的 `seed`（repair 为 `random_seed`，未配置时为 `37`）+ 实际 ALNS 种子。
 demo如下所示:
 
 ```yaml
@@ -45,9 +45,9 @@ global_seed: 20261129
 ### pick_drop_pattern
 `pick_drop_pattern`提卸规则，该参数控制一辆车单趟的提货站点数和卸货站点数。有四个备选值:
 * `SPMD`: 单提多卸
-* `SPSD`: 单提单卸 (暂不支持)
-* `MPMD`: 多提多卸 (暂不支持)
-* `MPSD`: 多提单卸 (暂不支持)
+* `MPMD`: 多提多卸
+* `MPSD`: 多提单卸
+* `PDP`: 交错取送（经典 Pickup and Delivery Problem），每个订单的 pickup 在 drop 前，不同订单可交错
 
 其中，`SPMD`为默认值。demo如下所示:
 

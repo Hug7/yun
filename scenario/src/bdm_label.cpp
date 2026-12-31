@@ -43,6 +43,10 @@ LabelsetValue::~LabelsetValue() {
 }
 
 void LabelsetValue::add_label_value(const int label_ind4labelset, LabelValue* label_value) {
+  if (this->label_values[label_ind4labelset].contains(label_value->ind)) {
+    throw std::runtime_error("Label value " + label_value->value +
+                             " already exists in LabelsetValue");
+  }
   this->label_values[label_ind4labelset][label_value->ind] = label_value;
 }
 
@@ -207,18 +211,18 @@ void LabelManager::labelset_add_label(const std::string& code, const std::string
     throw std::runtime_error("Label " + code +
                              " is not exist in LabelManager.labelset_add_label(...)");
   }
-  auto it = LabelSetSupportItem::item_map.find(labelset_item);
-  if (it == LabelSetSupportItem::item_map.end()) {
+  auto it = LabelSetSupportItem::kItemMap.find(labelset_item);
+  if (it == LabelSetSupportItem::kItemMap.end()) {
     throw std::runtime_error("item " + labelset_item + " is not supported in LabelSetSupportItem");
   }
 
-  if (it->second == LabelSetSupportItem::Location) {
+  if (it->second == LabelSetSupportItem::kLocation) {
     this->location_labelset->add_label(label);
-  } else if (it->second == LabelSetSupportItem::VehicleModel) {
+  } else if (it->second == LabelSetSupportItem::kVehicleModel) {
     this->vehicle_model_labelset->add_label(label);
-  } else if (it->second == LabelSetSupportItem::Order) {
+  } else if (it->second == LabelSetSupportItem::kOrder) {
     this->order_labelset->add_label(label);
-  } else if (it->second == LabelSetSupportItem::Carrier) {
+  } else if (it->second == LabelSetSupportItem::kCarrier) {
     this->carrier_labelset->add_label(label);
   }
 }

@@ -14,19 +14,19 @@
 #include "c_chrono_util.h"
 
 namespace TimeFromatted {
-static const std::regex pattern_hhmm("^(?:[01][0-9]|2[0-3])[0-5][0-9]$");
+static const std::regex kPatternHhmm("^(?:[01][0-9]|2[0-3])[0-5][0-9]$");
 
-static const std::regex pattern_hhmmhhmm(
+static const std::regex kPatternHhmmhhmm(
     "^(?:[01][0-9]|2[0-3])[0-5][0-9](?:[01][0-9]|2[0-3])[0-5][0-9]$");
 
 inline void check_hhmm(const std::string& str) {
-  if (!std::regex_match(str, pattern_hhmm)) {
+  if (!std::regex_match(str, kPatternHhmm)) {
     throw std::invalid_argument(std::format("{} is invalid time format, should be hhmm", str));
   }
 }
 
 inline void check_hhmmhhmm(const std::string& str) {
-  if (!std::regex_match(str, pattern_hhmmhhmm)) {
+  if (!std::regex_match(str, kPatternHhmmhhmm)) {
     throw std::invalid_argument(std::format("{} is invalid time format, should be hhmmhhmm", str));
   }
 }

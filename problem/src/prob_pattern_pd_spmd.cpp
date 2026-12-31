@@ -1,0 +1,147 @@
+/**
+ * Copyright (c) 2026 Qi Li
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include "prob_pattern_pd_spmd.h"
+
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include "pdm_load_pd_spmd.h"
+
+// ====== implement of PatternSPMD ======
+Node* PatternSPMD::find_load_last_pick_node(Load* load) const {
+  auto& node = load->first_node->next;
+  if (node->is_pick()) {
+    return node.get();
+  }
+  return nullptr;
+}
+
+Node* PatternSPMD::find_load_first_drop_node(Load* load) const {
+  auto& node = load->first_node->next;
+  if (node->is_pick()) {
+    return node->next.get();
+  }
+  return nullptr;
+}
+
+std::vector<InsertSlot> PatternSPMD::enumerate_insert_slots(Load* load,
+                                                            const Segment* segment) const {
+  // SPMD 下 segment 内所有订单必须共享同一提货点, 且与 load 唯一的 pick node 一致
+  const Location* pick_node_location = this->find_load_first_pick_node(load)->loc;
+  for (const Order* order : segment->orders) {
+    if (order->pick_loc != pick_node_location) {
+      return {};
+    }
+  }
+  // 送货侧是唯一的自由度: k 个 drop node 对应 k+1 个插入位
+  const int drop_node_count = load->get_drop_node_count();
+  const int node_count = load->get_pick_node_count() + drop_node_count;
+  std::vector<InsertSlot> slots;
+  slots.reserve(drop_node_count + 1);
+  for (int drop_gap = node_count; drop_gap >= 1; --drop_gap) {
+    slots.push_back(InsertSlot{.pick_gap = 1, .drop_gap = drop_gap});
+  }
+  return slots;
+}
+
+std::vector<Activity*> PatternSPMD::insert_segment_at(Load* load, const Segment* segment,
+                                                      const InsertSlot& slot) const {
+  const std::vector<const Order*>& orders = segment->orders;
+  // 提货Node
+  Node* pick_node = this->find_load_first_pick_node(load);
+  // 解析锚点: 新片段插在 anchor 之后。首尾 depot 哨兵会被 change_vehicle 替换, 故每次重新解析
+  Node* anchor = find_chain_anchor(load, slot.drop_gap);
+  Node* cursor = anchor;
+  Node* successor = anchor->next.get();
+
+  std::vector<Activity*> inserted;
+  inserted.reserve(segment->order_count * 2);
+
+  for (int u = 0; u < segment->order_count; ++u) {
+    const Order* order = orders[u];
+    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+    inserted.push_back(pick_activity.get());
+    inserted.push_back(drop_activity.get());
+    // insert pick activity
+    pick_node->add_back_activity(std::move(pick_activity));
+    // insert drop activity
+    if (cursor->is_drop() && cursor->loc == order->drop_loc) {
+      cursor->add_back_activity(std::move(drop_activity));
+    } else if (successor->is_drop() && successor->loc == order->drop_loc) {
+      successor->add_back_activity(std::move(drop_activity));
+      cursor = successor;
+      successor = successor->next.get();
+    } else {
+      auto drop_node = NodeFactory::create_drop_node(order, std::move(drop_activity));
+      Node* new_drop_node = drop_node.get();
+      NodeOps::attach_chain_after(cursor, std::move(drop_node));
+      cursor = new_drop_node;
+    }
+  }
+
+  return inserted;
+}
+
+std::vector<std::int64_t> PatternSPMD::estimate_insert_delta_dists(
+    Load* load, const Segment* segment, const std::vector<InsertSlot>& slots) const {
+  const int slot_len = static_cast<int>(slots.size());
+  std::vector<std::int64_t> delta_dists(slot_len, 0);
+  if (slot_len == 0) {
+    return delta_dists;
+  }
+
+  const Location* first_drop_loc = segment->orders.front()->drop_loc;
+  const Location* last_drop_loc = segment->orders.back()->drop_loc;
+
+  const std::vector<Node*> anchors = collect_chain_anchors(load);
+
+  const DistMatrix& dist_matrix = *load->vehicle->get_dist_matrix();
+  for (int u = 0; u < slot_len; ++u) {
+    delta_dists[u] = PickDropPattern::connection_delta_dist(dist_matrix, anchors[slots[u].drop_gap],
+                                                            first_drop_loc, last_drop_loc);
+  }
+
+  return delta_dists;
+}
+
+Load::UPtr PatternSPMD::create_load(LoadContext* context) const {
+  return std::make_unique<LoadSPMD>(context);
+}
+
+Load::UPtr PatternSPMD::deep_copy_load(const Load* other) const {
+  return std::make_unique<LoadSPMD>(other);
+}
+
+bool PatternSPMD::append_order_to_load(Load* load, const Order* order) const {
+  // 重置route profile
+  load->reset_route_profile();
+  // 找到第一个pick node
+  Node* first_pick_node = this->find_load_first_pick_node(load);
+  if (first_pick_node == nullptr) {
+    NodeFactory::init_empty_load(load, order);
+  } else {
+    // 校验第一个pick node和order的pick loc是否一致
+    if (first_pick_node->loc != order->pick_loc) {
+      return false;
+    }
+    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+    // insert pick activity
+    first_pick_node->add_back_activity(std::move(pick_activity));
+    // insert drop activity
+    // A->B, insert C to A->C->B
+    // A=last drop node, B=last node, C=current drop node
+    auto last_drop_node = this->find_load_last_drop_node(load);
+    if (last_drop_node->loc != order->drop_loc) {
+      auto cur_drop_node = NodeFactory::create_drop_node(order, std::move(drop_activity));
+      NodeOps::attach_chain_after(last_drop_node, std::move(cur_drop_node));
+    } else {
+      last_drop_node->add_back_activity(std::move(drop_activity));
+    }
+  }
+  return true;
+}

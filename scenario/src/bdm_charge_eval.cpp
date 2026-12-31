@@ -57,7 +57,7 @@ uint64_t make_od_key(const int pick_value, const int drop_value) {
 /**
  * @brief 单个车次允许枚举的 OD 对上限，避免多值标签组合爆炸
  */
-constexpr size_t MAX_OD_PAIRS = 4096;
+constexpr size_t kMaxOdPairs = 4096;
 
 /**
  * @brief 线程本地 scratch
@@ -212,7 +212,7 @@ void ChargeEvaluator::build_od_pairs() {
           for (int drop_ind = drop_begin; drop_ind < drop_end; drop_ind++) {
             pairs.push_back(make_od_key(this->manager.loc_label_values[pick_ind],
                                         this->manager.loc_label_values[drop_ind]));
-            if (pairs.size() > MAX_OD_PAIRS) {
+            if (pairs.size() > kMaxOdPairs) {
               valid = false;
               break;
             }
@@ -346,7 +346,7 @@ void ChargeEvaluator::eval_rule(const int rule_ind) {
 }
 
 bool ChargeEvaluator::match_path(const ChargeRule& rule, int& od_pair_ind) {
-  if (rule.path_type == ChargePathType::OD_PAIR) {
+  if (rule.path_type == ChargePathType::kOdPair) {
     if (rule.path_label_slot < 0 || rule.path_values.size() != 2) {
       return false;
     }
@@ -364,7 +364,7 @@ bool ChargeEvaluator::match_path(const ChargeRule& rule, int& od_pair_ind) {
     return true;
   }
 
-  if (rule.path_type == ChargePathType::ORDERED_ROUTE) {
+  if (rule.path_type == ChargePathType::kOrderedRoute) {
     if (rule.path_label_slot < 0) {
       return false;
     }
@@ -385,18 +385,18 @@ bool ChargeEvaluator::match_path(const ChargeRule& rule, int& od_pair_ind) {
 bool ChargeEvaluator::match_tier(const ChargeRule& rule, const ChargeTier*& tier) {
   std::int64_t metric = 0;
   switch (rule.condition_type) {
-    case ChargeConditionType::NONE:
+    case ChargeConditionType::kNone:
       break;
-    case ChargeConditionType::DISTANCE:
+    case ChargeConditionType::kDistance:
       metric = this->get_distance();
       break;
-    case ChargeConditionType::PICK_NODE_COUNT:
+    case ChargeConditionType::kPickNodeCount:
       metric = this->get_pick_count();
       break;
-    case ChargeConditionType::DROP_NODE_COUNT:
+    case ChargeConditionType::kDropNodeCount:
       metric = this->get_drop_count();
       break;
-    case ChargeConditionType::DIMENSION: {
+    case ChargeConditionType::kDimension: {
       const std::int64_t* dims = this->get_dim_vals();
       if (dims == nullptr || rule.condition_dim_ind < 0 ||
           rule.condition_dim_ind >= this->manager.dim_len) {
@@ -422,25 +422,25 @@ std::int64_t ChargeEvaluator::calc_items(const ChargeTier& tier) {
   for (int u = 0; u < tier.item_len; u++) {
     const ChargeItem& item = this->manager.items[tier.item_begin + u];
     switch (item.type) {
-      case ChargeItemType::FLAT:
+      case ChargeItemType::kFlat:
         amount += item.price;
         break;
-      case ChargeItemType::DISTANCE:
-        amount += div_round(item.price * this->get_distance(), ChargeParameter::METER_PER_KM);
+      case ChargeItemType::kDistance:
+        amount += div_round(item.price * this->get_distance(), ChargeParameter::kMeterPerKm);
         break;
-      case ChargeItemType::PICK_STOP: {
+      case ChargeItemType::kPickStop: {
         const int pick_count = this->get_pick_count();
         const int extra = pick_count > 1 ? pick_count - 1 : 0;
         amount += item.price * static_cast<std::int64_t>(extra);
         break;
       }
-      case ChargeItemType::DROP_STOP: {
+      case ChargeItemType::kDropStop: {
         const int drop_count = this->get_drop_count();
         const int extra = drop_count > 1 ? drop_count - 1 : 0;
         amount += item.price * static_cast<std::int64_t>(extra);
         break;
       }
-      case ChargeItemType::DIMENSION: {
+      case ChargeItemType::kDimension: {
         const std::int64_t* dims = this->get_dim_vals();
         if (dims == nullptr || item.dim_ind < 0 || item.dim_ind >= this->manager.dim_len) {
           break;
@@ -449,13 +449,13 @@ std::int64_t ChargeEvaluator::calc_items(const ChargeTier& tier) {
             div_round(item.price * dims[item.dim_ind], this->manager.dim_scales[item.dim_ind]);
         break;
       }
-      case ChargeItemType::DIMENSION_DISTANCE: {
+      case ChargeItemType::kDimensionDistance: {
         const std::int64_t* dims = this->get_dim_vals();
         if (dims == nullptr || item.dim_ind < 0 || item.dim_ind >= this->manager.dim_len) {
           break;
         }
         const std::int64_t denominator =
-            this->manager.dim_scales[item.dim_ind] * ChargeParameter::METER_PER_KM;
+            this->manager.dim_scales[item.dim_ind] * ChargeParameter::kMeterPerKm;
         amount += div_round(item.price * dims[item.dim_ind] * this->get_distance(), denominator);
         break;
       }

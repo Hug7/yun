@@ -9,14 +9,14 @@
 
 class ParameterSchema {
  public:
-  static constexpr char file_name[] = "Parameter.csv";
+  static constexpr char kFileName[] = "Parameter.csv";
 
   enum Col {
-    CODE,
-    VALUE,
+    kCode,
+    kValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Value",
   };
@@ -24,14 +24,14 @@ class ParameterSchema {
 
 class ChargeCodeSchema {
  public:
-  static constexpr char file_name[] = "ChargeCode.csv";
+  static constexpr char kFileName[] = "ChargeCode.csv";
 
   enum Col {
-    CODE,
-    NAME,
+    kCode,
+    kName,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
   };
@@ -39,22 +39,22 @@ class ChargeCodeSchema {
 
 class ChargeRuleSchema {
  public:
-  static constexpr char file_name[] = "ChargeRule.csv";
+  static constexpr char kFileName[] = "ChargeRule.csv";
 
   enum Col {
-    RULE_CODE,
-    CHARGE_CODE,
-    CHARGE_SECONDARY_CODE,
-    CARRIER_CODE,
-    VEHICLE_MODEL_CODE,
-    CHARGE_PATH_TYPE,
-    LOCATION_LABEL_CODE,
-    CHARGE_PATH_LABEL_VALUES,
-    TIER_CONDITION_TYPE,
-    TIER_DIMENSION_CODE,
+    kRuleCode,
+    kChargeCode,
+    kChargeSecondaryCode,
+    kCarrierCode,
+    kVehicleModelCode,
+    kChargePathType,
+    kLocationLabelCode,
+    kChargePathLabelValues,
+    kTierConditionType,
+    kTierDimensionCode,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "RuleCode",          "ChargeCode",        "ChargeSecondaryCode", "CarrierCode",
       "VehicleModelCode",  "ChargePathType",    "LocationLabelCode",   "ChargePathLabelValues",
       "TierConditionType", "TierDimensionCode",
@@ -63,16 +63,16 @@ class ChargeRuleSchema {
 
 class ChargeTierSchema {
  public:
-  static constexpr char file_name[] = "ChargeTier.csv";
+  static constexpr char kFileName[] = "ChargeTier.csv";
 
   enum Col {
-    RULE_CODE,
-    TIER_SEQ,
-    LOWER_BOUND,
-    UPPER_BOUND,
+    kRuleCode,
+    kTierSeq,
+    kLowerBound,
+    kUpperBound,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "RuleCode",
       "TierSeq",
       "LowerBound",
@@ -82,37 +82,37 @@ class ChargeTierSchema {
 
 class ChargeItemSchema {
  public:
-  static constexpr char file_name[] = "ChargeItem.csv";
+  static constexpr char kFileName[] = "ChargeItem.csv";
 
   enum Col {
-    RULE_CODE,
-    TIER_SEQ,
-    ITEM_TYPE,
-    PRICE,
-    DIMENSION_CODE,
+    kRuleCode,
+    kTierSeq,
+    kItemType,
+    kPrice,
+    kDimensionCode,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "RuleCode", "TierSeq", "ItemType", "Price", "DimensionCode",
   };
 };
 
 class CargoOrderSchema {
  public:
-  static constexpr char file_name[] = "CargoOrder.csv";
+  static constexpr char kFileName[] = "CargoOrder.csv";
 
   enum Col {
-    CODE,
-    NAME,
-    PICK_LOCATION_CODE,
-    DROP_LOCATION_CODE,
-    EARLIEST_PICK_DATE_TIME,
-    LATEST_PICK_DATE_TIME,
-    EARLIEST_DROP_DATE_TIME,
-    LATEST_DROP_DATE_TIME,
+    kCode,
+    kName,
+    kPickLocationCode,
+    kDropLocationCode,
+    kEarliestPickDateTime,
+    kLatestPickDateTime,
+    kEarliestDropDateTime,
+    kLatestDropDateTime,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
       "PickLocationCode",
@@ -126,16 +126,16 @@ class CargoOrderSchema {
 
 class CargoSubOrderSchema {
  public:
-  static constexpr char file_name[] = "CargoSubOrder.csv";
+  static constexpr char kFileName[] = "CargoSubOrder.csv";
 
   enum Col {
-    CARGO_ORDER_CODE,
-    CARGO_SUB_ORDER_CODE,
-    CARGO_SUB_ORDER_NAME,
-    QUANTITY,
+    kCargoOrderCode,
+    kCargoSubOrderCode,
+    kCargoSubOrderName,
+    kQuantity,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "CargoOrderCode",
       "CargoSubOrderCode",
       "CargoSubOrderName",
@@ -145,16 +145,16 @@ class CargoSubOrderSchema {
 
 class CargoSubOrderDimensionValueSchema {
  public:
-  static constexpr char file_name[] = "CargoSubOrderDimensionValue.csv";
+  static constexpr char kFileName[] = "CargoSubOrderDimensionValue.csv";
 
   enum Col {
-    CARGO_ORDER_CODE,
-    CARGO_SUB_ORDER_CODE,
-    DIMENSION_CODE,
-    DIMENSION_VALUE,
+    kCargoOrderCode,
+    kCargoSubOrderCode,
+    kDimensionCode,
+    kDimensionValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "CargoOrderCode",
       "CargoSubOrderCode",
       "DimensionCode",
@@ -164,16 +164,16 @@ class CargoSubOrderDimensionValueSchema {
 
 class CargoSubOrderLabelValueSchema {
  public:
-  static constexpr char file_name[] = "CargoSubOrderLabelValue.csv";
+  static constexpr char kFileName[] = "CargoSubOrderLabelValue.csv";
 
   enum Col {
-    CARGO_ORDER_CODE,
-    CARGO_SUB_ORDER_CODE,
-    LABEL_CODE,
-    LABEL_VALUE,
+    kCargoOrderCode,
+    kCargoSubOrderCode,
+    kLabelCode,
+    kLabelValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "CargoOrderCode",
       "CargoSubOrderCode",
       "LabelCode",
@@ -183,14 +183,14 @@ class CargoSubOrderLabelValueSchema {
 
 class CarrierSchema {
  public:
-  static constexpr char file_name[] = "Carrier.csv";
+  static constexpr char kFileName[] = "Carrier.csv";
 
   enum Col {
-    CODE,
-    NAME,
+    kCode,
+    kName,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
   };
@@ -198,15 +198,15 @@ class CarrierSchema {
 
 class CarrierLabelValueSchema {
  public:
-  static constexpr char file_name[] = "CarrierLabelValue.csv";
+  static constexpr char kFileName[] = "CarrierLabelValue.csv";
 
   enum Col {
-    CARRIER_CODE,
-    LABEL_CODE,
-    LABEL_VALUE,
+    kCarrierCode,
+    kLabelCode,
+    kLabelValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "CarrierCode",
       "LabelCode",
       "LabelValue",
@@ -215,15 +215,15 @@ class CarrierLabelValueSchema {
 
 class DimensionSchema {
  public:
-  static constexpr char file_name[] = "Dimension.csv";
+  static constexpr char kFileName[] = "Dimension.csv";
 
   enum Col {
-    CODE,
-    NAME,
-    PRECISION,
+    kCode,
+    kName,
+    kPrecision,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
       "Precision",
@@ -232,14 +232,14 @@ class DimensionSchema {
 
 class DistMatrixCodeSchema {
  public:
-  static constexpr char file_name[] = "DistMatrixCode.csv";
+  static constexpr char kFileName[] = "DistMatrixCode.csv";
 
   enum Col {
-    CODE,
-    NAME,
+    kCode,
+    kName,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
   };
@@ -247,31 +247,31 @@ class DistMatrixCodeSchema {
 
 class DistMatrixSchema {
  public:
-  static constexpr char file_name[] = "DistMatrix.csv";
+  static constexpr char kFileName[] = "DistMatrix.csv";
 
   enum Col {
-    FROM_LOCATION_CODE,
-    TO_LOCATION_CODE,
-    DIST_MATRIX_CODE,
-    DISTANCE,
-    TIME,
+    kFromLocationCode,
+    kToLocationCode,
+    kDistMatrixCode,
+    kDistance,
+    kTime,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "FromLocationCode", "ToLocationCode", "DistMatrixCode", "Distance", "Time",
   };
 };
 
 class LabelSchema {
  public:
-  static constexpr char file_name[] = "Label.csv";
+  static constexpr char kFileName[] = "Label.csv";
 
   enum Col {
-    CODE,
-    NAME,
+    kCode,
+    kName,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
   };
@@ -279,14 +279,14 @@ class LabelSchema {
 
 class LabelApplySchema {
  public:
-  static constexpr char file_name[] = "LabelApply.csv";
+  static constexpr char kFileName[] = "LabelApply.csv";
 
   enum Col {
-    LABEL_CODE,
-    APPLY_ITEM,
+    kLabelCode,
+    kApplyItem,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LabelCode",
       "ApplyItem",
   };
@@ -294,14 +294,14 @@ class LabelApplySchema {
 
 class LabelValueSchema {
  public:
-  static constexpr char file_name[] = "LabelValue.csv";
+  static constexpr char kFileName[] = "LabelValue.csv";
 
   enum Col {
-    LABEL_CODE,
-    LABEL_VALUE,
+    kLabelCode,
+    kLabelValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LabelCode",
       "LabelValue",
   };
@@ -309,16 +309,16 @@ class LabelValueSchema {
 
 class LocationSchema {
  public:
-  static constexpr char file_name[] = "Location.csv";
+  static constexpr char kFileName[] = "Location.csv";
 
   enum Col {
-    CODE,
-    NAME,
-    LNG,
-    LAT,
+    kCode,
+    kName,
+    kLng,
+    kLat,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
       "Lng",
@@ -328,15 +328,15 @@ class LocationSchema {
 
 class LocationAvailableVehicleSchema {
  public:
-  static constexpr char file_name[] = "LocationAvailableVehicle.csv";
+  static constexpr char kFileName[] = "LocationAvailableVehicle.csv";
 
   enum Col {
-    LOCATION_CODE,
-    CARRIER_CODE,
-    VEHICLE_MODEL_CODE,
+    kLocationCode,
+    kCarrierCode,
+    kVehicleModelCode,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LocationCode",
       "CarrierCode",
       "VehicleModelCode",
@@ -345,15 +345,15 @@ class LocationAvailableVehicleSchema {
 
 class LocationLabelValueSchema {
  public:
-  static constexpr char file_name[] = "LocationLabelValue.csv";
+  static constexpr char kFileName[] = "LocationLabelValue.csv";
 
   enum Col {
-    LOCATION_CODE,
-    LABEL_CODE,
-    LABEL_VALUE,
+    kLocationCode,
+    kLabelCode,
+    kLabelValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LocationCode",
       "LabelCode",
       "LabelValue",
@@ -362,32 +362,32 @@ class LocationLabelValueSchema {
 
 class VehicleSchema {
  public:
-  static constexpr char file_name[] = "Vehicle.csv";
+  static constexpr char kFileName[] = "Vehicle.csv";
 
   enum Col {
-    CARRIER_CODE,
-    VEHICLE_MODEL_CODE,
-    COUNT,
-    ORIGIN_LOCATION_CODE,
-    DESTINATION_LOCATION_CODE,
+    kCarrierCode,
+    kVehicleModelCode,
+    kCount,
+    kOriginLocationCode,
+    kDestinationLocationCode,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "CarrierCode", "VehicleModelCode", "Count", "OriginLocationCode", "DestinationLocationCode",
   };
 };
 
 class VehicleModelSchema {
  public:
-  static constexpr char file_name[] = "VehicleModel.csv";
+  static constexpr char kFileName[] = "VehicleModel.csv";
 
   enum Col {
-    CODE,
-    NAME,
-    DIST_MATRIX_CODE,
+    kCode,
+    kName,
+    kDistMatrixCode,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "Code",
       "Name",
       "DistMatrixCode",
@@ -396,15 +396,15 @@ class VehicleModelSchema {
 
 class VehicleModelDimensionValueSchema {
  public:
-  static constexpr char file_name[] = "VehicleModelDimensionValue.csv";
+  static constexpr char kFileName[] = "VehicleModelDimensionValue.csv";
 
   enum Col {
-    VEHICLE_MODEL_CODE,
-    DIMENSION_CODE,
-    DIMENSION_VALUE,
+    kVehicleModelCode,
+    kDimensionCode,
+    kDimensionValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "VehicleModelCode",
       "DimensionCode",
       "DimensionValue",
@@ -413,15 +413,15 @@ class VehicleModelDimensionValueSchema {
 
 class VehicleModelLabelValueSchema {
  public:
-  static constexpr char file_name[] = "VehicleModelLabelValue.csv";
+  static constexpr char kFileName[] = "VehicleModelLabelValue.csv";
 
   enum Col {
-    VEHICLE_MODEL_CODE,
-    LABEL_CODE,
-    LABEL_VALUE,
+    kVehicleModelCode,
+    kLabelCode,
+    kLabelValue,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "VehicleModelCode",
       "LabelCode",
       "LabelValue",
@@ -430,15 +430,15 @@ class VehicleModelLabelValueSchema {
 
 class WorkCalendarDailySchema {
  public:
-  static constexpr char file_name[] = "WorkCalendarDaily.csv";
+  static constexpr char kFileName[] = "WorkCalendarDaily.csv";
 
   enum Col {
-    LOCATION_CODE,
-    CALENDAR_TYPE,
-    DAILY,
+    kLocationCode,
+    kCalendarType,
+    kDaily,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LocationCode",
       "CalendarType",
       "Daily",
@@ -447,21 +447,21 @@ class WorkCalendarDailySchema {
 
 class WorkCalendarWeeklySchema {
  public:
-  static constexpr char file_name[] = "WorkCalendarWeekly.csv";
+  static constexpr char kFileName[] = "WorkCalendarWeekly.csv";
 
   enum Col {
-    LOCATION_CODE,
-    CALENDAR_TYPE,
-    MONDAY,
-    TUESDAY,
-    WEDNESDAY,
-    THURSDAY,
-    FRIDAY,
-    SATURDAY,
-    SUNDAY,
+    kLocationCode,
+    kCalendarType,
+    kMonday,
+    kTuesday,
+    kWednesday,
+    kThursday,
+    kFriday,
+    kSaturday,
+    kSunday,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LocationCode", "CalendarType", "Monday",   "Tuesday", "Wednesday",
       "Thursday",     "Friday",       "Saturday", "Sunday",
   };
@@ -469,16 +469,16 @@ class WorkCalendarWeeklySchema {
 
 class WorkEffectSchema {
  public:
-  static constexpr char file_name[] = "WorkEffect.csv";
+  static constexpr char kFileName[] = "WorkEffect.csv";
 
   enum Col {
-    LOCATION_CODE,
-    ACTIVITY_TYPE,
-    DIMENSION_CODE,
-    PER_HOUR_PROCESS_QUANTITY,
+    kLocationCode,
+    kActivityType,
+    kDimensionCode,
+    kPerHourProcessQuantity,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LocationCode",
       "ActivityType",
       "DimensionCode",
@@ -488,15 +488,15 @@ class WorkEffectSchema {
 
 class WorkFixedSchema {
  public:
-  static constexpr char file_name[] = "WorkFixed.csv";
+  static constexpr char kFileName[] = "WorkFixed.csv";
 
   enum Col {
-    LOCATION_CODE,
-    FIXED_PICK_TIME,
-    FIXED_DROP_TIME,
+    kLocationCode,
+    kFixedPickTime,
+    kFixedDropTime,
   };
 
-  static constexpr std::array headers{
+  static constexpr std::array kHeaders{
       "LocationCode",
       "FixedPickTime",
       "FixedDropTime",

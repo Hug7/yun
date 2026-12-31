@@ -9,5 +9,5 @@
  * @brief 成本约束编码
  */
 enum class CostConstrCode {
-  Charge,
+  kCharge,
 };

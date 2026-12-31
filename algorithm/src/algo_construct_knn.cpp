@@ -126,7 +126,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
       bool cur_load_can_insert = false;
       for (const int& unassigned_order_ind : unassigned_order_indices) {
         const auto& cur_order = sol->unassigned_orders[unassigned_order_ind];
-        if (cur_load->last_node->prev->activity_type == ActivityType::DROP) {
+        if (cur_load->last_node->prev->activity_type == ActivityType::kDrop) {
           auto cur_load_last_delivery_order = cur_load->last_node->prev->last->order;
           if (knn_graph[cur_order->ind].contains(cur_load_last_delivery_order->ind)) {
             const int cur_rank = knn_graph[cur_order->ind][cur_load_last_delivery_order->ind];
@@ -136,7 +136,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
             // 尝试能否将 cur_order 插入到 cur_load 的最后
             const auto tmp_load = problem->pd_pattern->deep_copy_load(cur_load);
             // 插入到最后-并且快速判断能否插入
-            if (problem->pd_pattern->insert_last_delivery(tmp_load.get(), cur_order)) {
+            if (problem->pd_pattern->append_order_to_load(tmp_load.get(), cur_order)) {
               problem->eval_load(tmp_load.get());
               // 找到合适的车
               context->load_editor->select_current_best_vehicle(tmp_load.get(),
@@ -170,7 +170,7 @@ void ConstructHeuristic::k_nearest_neighbor(Workspace* workspace, const KnnParam
       sol->remove_unassigned_order_by_key(best_order_ind);
       // 选择最优车辆
       Load* cur_load = sol->loads[candidate_picker.best().load_ind].get();
-      problem->pd_pattern->insert_last_delivery(cur_load, cur_order);
+      problem->pd_pattern->append_order_to_load(cur_load, cur_order);
       problem->eval_load(cur_load);
       sol->release_vehicle_resource(cur_load);
       context->load_editor->select_current_best_vehicle(cur_load, *sol->vehicle_resource);

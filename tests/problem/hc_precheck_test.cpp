@@ -27,14 +27,15 @@
 #include "hc_location.h"
 #include "hc_manager.h"
 #include "hc_vehicle.h"
-#include "pdm_context.h"
 #include "pdm_load.h"
+#include "pdm_load_pd_spmd.h"
 #include "pdm_order.h"
 #include "pdm_parameter.h"
 #include "pdm_resource.h"
 #include "pdm_segment.h"
 #include "pdm_time_window_pattern.h"
 #include "prob_pattern.h"
+#include "prob_pattern_pd_spmd.h"
 #include "se_scenario.h"
 
 namespace {
@@ -79,6 +80,7 @@ class HcPrecheckTest : public ::testing::Test {
     this->context_owner = std::make_unique<LoadContext>(this->scenario, this->parameter);
     this->context = this->context_owner.get();
     this->carrier = this->carrier_manager->create_carrier("C0", "carrier");
+    this->pattern = std::make_unique<PatternSPMD>(this->parameter);
   }
 
   VehicleModel* MakeVehicleModel(const std::string& code, int ind, std::int64_t capacity) {
@@ -140,9 +142,9 @@ class HcPrecheckTest : public ::testing::Test {
   }
 
   LoadSPMD* MakeLoad(const std::vector<Order*>& orders, const Vehicle* vehicle) {
-    auto load = this->pattern.create_load(this->context);
+    auto load = this->pattern->create_load(this->context);
     for (const Order* order : orders) {
-      this->pattern.insert_last_delivery(load.get(), order);
+      this->pattern->append_order_to_load(load.get(), order);
     }
     load->vehicle = vehicle;
     this->loads_.push_back(std::move(load));
@@ -169,7 +171,7 @@ class HcPrecheckTest : public ::testing::Test {
   Parameter* parameter{nullptr};
   LoadContext* context{nullptr};
   Carrier* carrier{nullptr};
-  PatternSPMD pattern;
+  std::unique_ptr<PatternSPMD> pattern;
   TimeWindowPatternRegistry tw_pattern_registry;
   std::vector<Order::UPtr> orders_;
   Load::VecUPtr loads_;
@@ -209,8 +211,7 @@ TEST_F(HcPrecheckTest, CapacityPrunesOnlyWhenNoVehicleModelFits) {
   // 预检用的峰值推算必须与真实插入后的峰值一致, 否则剪枝会误杀可行插入
   load = this->MakeLoad({this->MakeOrder(3, pick, drop1, 3)}, small);
   const Segment check({this->MakeOrder(4, pick, drop2, 3)});
-  const auto inserted =
-      this->pattern.insert_segment_at(load, &check, InsertSlot(ActivityType::DROP, 0));
+  const auto inserted = this->pattern->insert_segment_at(load, &check, InsertSlot{1, 2});
   ASSERT_FALSE(inserted.empty());
   EXPECT_EQ(load->get_peak_load_dims()[0], 6);
 }
@@ -282,8 +283,8 @@ TEST_F(HcPrecheckTest, LabelValuePrechecksUsePostInsertionUnion) {
   Location* drop = this->MakeFullLocation("L1");
   Location* drop2 = this->MakeFullLocation("L2");
 
-  const LabelValueScope scope{this->label_manager->order_labelset.get(), 0, LabelValueEntity::Order,
-                              LabelValueSide::Both};
+  const LabelValueScope scope{this->label_manager->order_labelset.get(), 0,
+                              LabelValueEntity::kOrder, LabelValueSide::kBoth};
   const HcLabelValueExclusive exclusive(scope, {{0, 1}});
   const HcLabelValueMaxCount max_count_two(scope, 2);
   VehicleResource resource = this->MakeVehicleResource({vehicle});

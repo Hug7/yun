@@ -28,8 +28,8 @@ TEST(DistMatrixTest, InitializesBoundaryRowsAndDiagonals) {
   EXPECT_EQ(matrix.get_dist(1, 1), 0);
   EXPECT_EQ(matrix.get_dist(2, 2), 0);
 
-  EXPECT_EQ(matrix.get_dist(1, 2), DistMatrixParameter::MAX_DISTANCE);
-  EXPECT_EQ(matrix.get_time(1, 2), DistMatrixParameter::MAX_TIME);
+  EXPECT_EQ(matrix.get_dist(1, 2), DistMatrixParameter::kMaxDistance);
+  EXPECT_EQ(matrix.get_time(1, 2), DistMatrixParameter::kMaxTime);
 }
 
 TEST(DistMatrixTest, SetsAndGetsDistTime) {

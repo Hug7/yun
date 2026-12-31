@@ -7,14 +7,14 @@
 
 namespace time_window_pattern {
 namespace {
-constexpr std::size_t K_HASH_SEED = 0x9e3779b97f4a7c15ULL;
+constexpr std::size_t kHashSeed = 0x9e3779b97f4a7c15ULL;
 }  // namespace
 
 std::size_t Hash::operator()(const std::vector<TimeWindow>& tws) const noexcept {
   std::size_t seed = tws.size();
   for (const auto& tw : tws) {
-    seed ^= std::hash<std::int64_t>{}(tw.early) + K_HASH_SEED + (seed << 6) + (seed >> 2);
-    seed ^= std::hash<std::int64_t>{}(tw.late) + K_HASH_SEED + (seed << 6) + (seed >> 2);
+    seed ^= std::hash<std::int64_t>{}(tw.early) + kHashSeed + (seed << 6) + (seed >> 2);
+    seed ^= std::hash<std::int64_t>{}(tw.late) + kHashSeed + (seed << 6) + (seed >> 2);
   }
   return seed;
 }

@@ -18,7 +18,7 @@
 struct LsSegmentRelocateParam {
   int min_chain_len{1};
   int max_chain_len{1};
-  LsRouteScope route_scope{LsRouteScope::Intra};
+  LsRouteScope route_scope{LsRouteScope::kIntra};
 };
 
 /**

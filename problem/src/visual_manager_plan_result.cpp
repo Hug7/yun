@@ -14,7 +14,7 @@ namespace {
  */
 int count_cargo_orders(Load* load) {
   int n = 0;
-  for (const Order* order : load->get_orders(OrderFillMode::kFast)) {
+  for (const Order* order : load->get_orders()) {
     n += static_cast<int>(order->cargo_orders.size());
   }
   return n;

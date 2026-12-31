@@ -15,7 +15,7 @@
  * @details route_scope 由算子 code 决定，不通过 Lua 配置。
  */
 struct LsExchangeParam {
-  LsRouteScope route_scope{LsRouteScope::Intra};
+  LsRouteScope route_scope{LsRouteScope::kIntra};
 };
 
 /**

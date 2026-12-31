@@ -35,7 +35,7 @@ struct AlnsRuinWorstRemovalOrderParam {
   /**
    * @brief 随机种子
    */
-  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int seed{RandomParameter::kDefaultRandomSeed};
   /**
    * @brief 选择订单数的最小比例
    */

@@ -103,7 +103,7 @@ HcPrecheckVerdict precheck_node_count(Load* load, const Segment* segment, const 
 HardConstrScore HcMaxPickNodeCount::eval(Load* load) {
   if (load->get_pick_node_count() > this->max_pick_node_count) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                           InfeasibleReasonCollection::MAX_PICK_NODE_COUNT);
+                           InfeasibleReasonCollection::kMaxPickNodeCount);
   }
   return HardConstrScore(this->code);
 }
@@ -117,7 +117,7 @@ HcPrecheckVerdict HcMaxPickNodeCount::precheck(const HcPrecheckInput& input) con
 HardConstrScore HcMaxDropNodeCount::eval(Load* load) {
   if (load->get_drop_node_count() > this->max_drop_node_count) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                           InfeasibleReasonCollection::MAX_DROP_NODE_COUNT);
+                           InfeasibleReasonCollection::kMaxDropNodeCount);
   }
   return HardConstrScore(this->code);
 }
@@ -133,7 +133,7 @@ HardConstrScore HcAvailableVehicle::eval(Load* load) {
 
   if (!available_vehicle_bitset.test(load->vehicle->ind)) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                           InfeasibleReasonCollection::AVAILABLE_VEHICLE);
+                           InfeasibleReasonCollection::kAvailableVehicle);
   }
 
   return HardConstrScore(this->code);
@@ -163,7 +163,7 @@ HardConstrScore HcTimeWindow::eval(Load* load) {
   // 前推时间窗, 并就地判定不可行
   if (!load->update_time_window()) {
     return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                           InfeasibleReasonCollection::TIME_WINDOW);
+                           InfeasibleReasonCollection::kTimeWindow);
   }
 
   return HardConstrScore(this->code);

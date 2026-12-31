@@ -27,22 +27,23 @@ namespace LogManager {
 /**
  * @brief 日志格式：时间(毫秒) + 线程号 + 等级 + 内容
  */
-inline constexpr auto PATTERN = "[%Y-%m-%d %H:%M:%S.%e] [%t] [%l] %v";
+inline constexpr auto kPattern = "[%Y-%m-%d %H:%M:%S.%e] [%t] [%l] %v";
 
 namespace detail {
 
 /**
  * @brief 日志文件后缀
  */
-inline constexpr const char* SUFFIX = ".log";
+inline constexpr const char* kSuffix = ".log";
 
 /**
  * @brief 所有请求共享的控制台 sink
  * @details 共享同一个对象，多个请求并发写控制台时才会被 sink 内部的锁串行化
  */
 inline const spdlog::sink_ptr& console_sink() {
-  static const spdlog::sink_ptr sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
-  return sink;
+  static const spdlog::sink_ptr kConsoleSink =
+      std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+  return kConsoleSink;
 }
 
 /**
@@ -70,7 +71,7 @@ inline void add_file_sink(std::vector<spdlog::sink_ptr>& sinks, const std::strin
   if (dir.empty()) {
     return;
   }
-  const std::string file_path = dir + "/" + request_id + SUFFIX;
+  const std::string file_path = dir + "/" + request_id + kSuffix;
   try {
     // 追加模式：同一 request_id 重复求解时不丢上一次的日志（父目录由 spdlog 自动创建）
     sinks.push_back(std::make_shared<spdlog::sinks::basic_file_sink_mt>(file_path, false));
@@ -99,7 +100,7 @@ inline std::shared_ptr<spdlog::logger> create(const std::string& request_id,
 
   // 不注册进 spdlog 的 registry：request_id 撞车时不会抛 logger already exists
   auto logger = std::make_shared<spdlog::logger>(request_id, sinks.begin(), sinks.end());
-  logger->set_pattern(PATTERN);
+  logger->set_pattern(kPattern);
   logger->set_level(detail::parse_level(level));
   logger->flush_on(spdlog::level::warn);
   logger->info("Logger created. request_id={}, level={}, log_dir={}, output_dir={}", request_id,

@@ -11,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <unordered_map>
 #include <vector>
 
 #include "c_rang_utils.h"
@@ -24,7 +25,24 @@ namespace {
  * @details 槽位已按 delta dist 升序排列, 先试连接处距离变化最小的位置;
  * 可行解凑够该比例即认为样本足够
  */
-constexpr double INSERT_FEASIBLE_STOP_RATIO = 0.2;
+constexpr double kInsertFeasibleStopRatio = 0.2;
+
+using ActivityPair = std::pair<Activity::UPtr, Activity::UPtr>;
+
+/**
+ * @brief 取订单在节点一侧的 activity; 首次取用时创建 pick/drop 配对
+ * @details 车次链上同一订单的 pick 与 drop 各出现一次, 配对在先遇到的一侧创建
+ */
+Activity::UPtr take_route_activity(std::unordered_map<const Order*, ActivityPair>& activities,
+                                   const ActivityType type, const Order* order) {
+  auto [it, inserted] = activities.try_emplace(order);
+  if (inserted) {
+    auto [pick_activity, drop_activity] = ActivityFactory::create_pair_activity(order);
+    it->second.first = std::move(pick_activity);
+    it->second.second = std::move(drop_activity);
+  }
+  return type == ActivityType::kPick ? std::move(it->second.first) : std::move(it->second.second);
+}
 
 /**
  * @brief 收集插入动作影响到的节点
@@ -49,7 +67,7 @@ Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders,
                              const VehicleResource& vehicle_resource) const {
   auto load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
   for (const auto order : orders) {
-    this->problem->pd_pattern->insert_last_delivery(load.get(), order);
+    this->problem->pd_pattern->append_order_to_load(load.get(), order);
   }
   // try using different vehicle
   LoadConstrProfile::UPtr best_profile = nullptr;
@@ -89,8 +107,40 @@ Load::UPtr LoadEditor::build(const std::vector<const Order*>& orders, const Vehi
   // 局部丢弃式写缓冲: 调用方传入非空时, 本 Load 的时间窗重算只落该缓冲、不污染共享冻结表
   load->store_buffer = store_buffer;
   for (const auto order : orders) {
-    this->problem->pd_pattern->insert_last_delivery(load.get(), order);
+    this->problem->pd_pattern->append_order_to_load(load.get(), order);
   }
+  load->change_vehicle(vehicle);
+  this->problem->eval_load(load.get());
+  load->store_buffer = nullptr;
+  return load;
+}
+
+Load::UPtr LoadEditor::build(const LoadRouteOrders& route_orders, const Vehicle* vehicle,
+                             CacheStoreBuffer* store_buffer) const {
+  auto load = this->problem->pd_pattern->create_load(this->problem->load_context.get());
+  load->store_buffer = store_buffer;
+
+  std::unordered_map<const Order*, ActivityPair> activities;
+  Node* cursor = load->first_node.get();
+  for (const LoadRouteNodeOrders& node_orders : route_orders.nodes) {
+    if (node_orders.orders.empty()) {
+      continue;
+    }
+    const Order* first_order = node_orders.orders.front();
+    Activity::UPtr first_activity =
+        take_route_activity(activities, node_orders.activity_type, first_order);
+    Node::UPtr node = node_orders.activity_type == ActivityType::kPick
+                          ? NodeFactory::create_pick_node(first_order, std::move(first_activity))
+                          : NodeFactory::create_drop_node(first_order, std::move(first_activity));
+    Node* node_ptr = node.get();
+    NodeOps::attach_chain_after(cursor, std::move(node));
+    cursor = node_ptr;
+    for (std::size_t i = 1; i < node_orders.orders.size(); ++i) {
+      cursor->add_back_activity(
+          take_route_activity(activities, node_orders.activity_type, node_orders.orders[i]));
+    }
+  }
+
   load->change_vehicle(vehicle);
   this->problem->eval_load(load.get());
   load->store_buffer = nullptr;
@@ -195,7 +245,7 @@ std::optional<InsertPlan> LoadEditor::evaluate_insert(const Load* ori_load, cons
     return delta_dists[a] < delta_dists[b];
   });
   const int stop_feasible_count =
-      std::max(1, static_cast<int>(std::ceil(slot_len * INSERT_FEASIBLE_STOP_RATIO)));
+      std::max(1, static_cast<int>(std::ceil(slot_len * kInsertFeasibleStopRatio)));
 
   const Vehicle* best_vehicle = nullptr;
   double best_obj_val = std::numeric_limits<double>::max();

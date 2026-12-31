@@ -94,7 +94,7 @@ std::vector<std::size_t> select_worst_removal_indices(const std::vector<double>&
 AlnsRuinWorstRemovalOrder::AlnsRuinWorstRemovalOrder(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinWorstRemovalOrderParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinWorstRemovalOrder, _context, _parameter.shaw,
+    : AlnsRuinOperator(AlnsRuinOperatorCode::kRuinWorstRemovalOrder, _context, _parameter.shaw,
                        _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);
@@ -139,7 +139,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     // 收益就是该 load 的目标值; 多订单 load 的 pick node 移空由下面的按 node 摘除分支处理
     if (load->get_activity_count() <= 2) {
       const double obj_val = load->get_obj_val();
-      if (obj_val >= LoadParameter::INIT_LOAD_OBJ_VAL) {
+      if (obj_val >= LoadParameter::kInitLoadObjVal) {
         throw std::runtime_error(this->code + ": load " + std::to_string(load_ind) +
                                  " has not been evaluated, obj_val = " + std::to_string(obj_val));
       }
@@ -151,7 +151,7 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
     // 每个 load 只克隆一次: 在克隆体上反复"摘除-求值-接回", 原解不受影响
     Load::UPtr tmp_load = this->context->problem->pd_pattern->deep_copy_load(load);
     const double baseline = tmp_load->get_obj_val();
-    if (baseline >= LoadParameter::INIT_LOAD_OBJ_VAL) {
+    if (baseline >= LoadParameter::kInitLoadObjVal) {
       throw std::runtime_error(this->code + ": load " + std::to_string(load_ind) +
                                " has not been evaluated, obj_val = " + std::to_string(baseline));
     }
@@ -188,15 +188,15 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
       Node::UPtr drop_node_chain;
       Node::UPtr adjacent_node_chain;
       if (adjacent_nodes) {
-        adjacent_node_chain = NodeOps::splice_out(pick_node->prev->next, drop_node);
+        adjacent_node_chain = NodeOps::detach_range(pick_node->prev->next, drop_node);
       } else {
         if (pick_is_single_activity_node) {
-          pick_node_chain = NodeOps::splice_out(pick_node->prev->next, pick_node);
+          pick_node_chain = NodeOps::detach_range(pick_node->prev->next, pick_node);
         } else {
           pick_activity_chain = splice_out_activity(pick_node, pick);
         }
         if (drop_is_single_activity_node) {
-          drop_node_chain = NodeOps::splice_out(drop_node->prev->next, drop_node);
+          drop_node_chain = NodeOps::detach_range(drop_node->prev->next, drop_node);
         } else {
           drop_activity_chain = splice_out_activity(drop_node, drop);
         }
@@ -209,15 +209,15 @@ std::unordered_map<int, AlnsRuinLoadActivity::UPtr> AlnsRuinWorstRemovalOrder::e
 
       // 原位接回(不重算, 依赖下一轮的 eval_load 全量重算); 按摘除的逆序还原
       if (adjacent_nodes) {
-        NodeOps::splice_in_after(pick_pred_node, std::move(adjacent_node_chain));
+        NodeOps::attach_chain_after(pick_pred_node, std::move(adjacent_node_chain));
       } else {
         if (drop_is_single_activity_node) {
-          NodeOps::splice_in_after(drop_pred_node, std::move(drop_node_chain));
+          NodeOps::attach_chain_after(drop_pred_node, std::move(drop_node_chain));
         } else {
           splice_in_activity_after(drop_node, drop_prev, std::move(drop_activity_chain));
         }
         if (pick_is_single_activity_node) {
-          NodeOps::splice_in_after(pick_pred_node, std::move(pick_node_chain));
+          NodeOps::attach_chain_after(pick_pred_node, std::move(pick_node_chain));
         } else {
           splice_in_activity_after(pick_node, pick_prev, std::move(pick_activity_chain));
         }

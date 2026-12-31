@@ -12,7 +12,8 @@
  */
 class HcLoadUnloadPolicyFILO : public HardConstraint {
  public:
-  HcLoadUnloadPolicyFILO() : HardConstraint(HardConstrCode::LoadUnloadPolicyFILO, 0, true, false) {}
+  HcLoadUnloadPolicyFILO()
+      : HardConstraint(HardConstrCode::kLoadUnloadPolicyFILO, 0, true, false) {}
 
   HardConstrScore eval(Load* load) override;
 };
@@ -22,7 +23,16 @@ class HcLoadUnloadPolicyFILO : public HardConstraint {
  */
 class HcLoadUnloadPolicyFIFO : public HardConstraint {
  public:
-  HcLoadUnloadPolicyFIFO() : HardConstraint(HardConstrCode::LoadUnloadPolicyFIFO, 0, true, false) {}
+  HcLoadUnloadPolicyFIFO()
+      : HardConstraint(HardConstrCode::kLoadUnloadPolicyFIFO, 0, true, false) {}
 
   HardConstrScore eval(Load* load) override;
 };
+
+/**
+ * @brief 校验车次是否满足装载规则
+ * @param load 车次
+ * @param fifo 是否为 FIFO
+ * @return 是否符合 FIFO or FILO
+ */
+bool satisfies_load_unload_policy(const Load* load, bool fifo);

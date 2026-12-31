@@ -33,6 +33,11 @@ class LoadContext {
   const PlanDatetimeRange* plan_datetime_range;
 
   /**
+   * @brief problem 参数
+   */
+  const Parameter* parameter;
+
+  /**
    * @brief 缓存
    * @details 同一请求的所有工作线程共享这一份: 并行阶段只读, 新增条目先落在任务私有的
    * StoreBuffer 上, 屏障之后由单线程归档进本表。
@@ -43,10 +48,24 @@ class LoadContext {
 };
 
 /**
- * @brief 订单收集模式
- * @details Fast 只走首个提货节点, 顺序不可靠; Standard 按节点链顺序收集全部订单.
+ * @brief 车次节点链上一个节点的订单活动顺序
  */
-enum class OrderFillMode { kFast, kStandard };
+struct LoadRouteNodeOrders {
+  ActivityType activity_type{ActivityType::kNone};
+  std::vector<const Order*> orders;
+};
+
+/**
+ * @brief 车次节点链上的订单活动顺序
+ * @details nodes 按节点链顺序记录每个 pick / drop 节点, 节点内订单按 activity 链首到尾展开;
+ *          链上每个订单在 pick 与 drop 各出现一次, 节点的先后关系即车次的实际行驶顺序。
+ */
+struct LoadRouteOrders {
+  std::vector<LoadRouteNodeOrders> nodes;
+
+  /** @brief 车次覆盖的订单, 按节点链上 drop 侧顺序, 每个订单出现一次 */
+  [[nodiscard]] std::vector<const Order*> coverage_orders() const;
+};
 
 /**
  * @brief load
@@ -155,6 +174,12 @@ class Load {
 
   void fill_locations(std::vector<const Location*>& locations) const;
 
+  /**
+   * @brief 收集车次节点链上的订单活动顺序
+   * @details 节点按链顺序, 节点内按 activity 链首到尾展开; 空车次 nodes 为空。
+   */
+  void fill_route_orders(LoadRouteOrders& route_orders) const;
+
   [[nodiscard]] virtual const std::vector<std::int64_t>& get_peak_load_dims() const = 0;
 
   [[nodiscard]] virtual const std::vector<std::int64_t>& get_total_load_dims() const = 0;
@@ -169,16 +194,23 @@ class Load {
 
   virtual LabelsetValueBitset* get_order_labelset_value_bitset() = 0;
 
-  virtual std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) = 0;
+  /**
+   * @brief 收集车次上的全部订单
+   * @details 顺序不保证; 只保证全部订单各出现一次.
+   */
+  virtual std::vector<const Order*> get_orders();
 
-  virtual void fill_orders(std::vector<const Order*>& orders,
-                           OrderFillMode mode = OrderFillMode::kStandard) = 0;
+  virtual void fill_orders(std::vector<const Order*>& orders) = 0;
 
   virtual std::vector<Activity*> get_pick_activities() = 0;
 
   [[nodiscard]] virtual int get_order_count() const = 0;
 
   [[nodiscard]] virtual int get_activity_count() const = 0;
+
+  [[nodiscard]] virtual bool more_pick_nodes() const = 0;
+
+  [[nodiscard]] virtual bool more_drop_nodes() const = 0;
 
  protected:
   [[nodiscard]] const std::vector<std::int64_t>& get_peak_load_dims_sp() const;
@@ -215,41 +247,4 @@ class Load {
    * @return 链上全部节点都可行时返回 true
    */
   [[nodiscard]] bool propagate_time_window(bool stop_on_infeasible) const;
-};
-
-/**
- * @brief the load of SPMD VRP pattern
- */
-class LoadSPMD : public Load {
- public:
-  explicit LoadSPMD(LoadContext* context) : Load(context) {};
-
-  explicit LoadSPMD(const Load* other) : Load(other) {};
-
-  ~LoadSPMD() override;
-
-  int get_pick_node_count() override;
-
-  int get_drop_node_count() override;
-
-  [[nodiscard]] const std::vector<std::int64_t>& get_peak_load_dims() const override;
-
-  [[nodiscard]] const std::vector<std::int64_t>& get_total_load_dims() const override;
-
-  LabelsetValueBitset* get_pick_loc_labelset_value_bitset() override;
-
-  LabelsetValueBitset* get_drop_loc_labelset_value_bitset() override;
-
-  LabelsetValueBitset* get_order_labelset_value_bitset() override;
-
-  std::vector<const Order*> get_orders(OrderFillMode mode = OrderFillMode::kStandard) override;
-
-  void fill_orders(std::vector<const Order*>& orders,
-                   OrderFillMode mode = OrderFillMode::kStandard) override;
-
-  std::vector<Activity*> get_pick_activities() override;
-
-  [[nodiscard]] int get_order_count() const override;
-
-  [[nodiscard]] int get_activity_count() const override;
 };

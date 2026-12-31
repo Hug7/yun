@@ -16,7 +16,7 @@ struct AlnsRepairNoiseGreedyParam {
   /**
    * @brief 随机种子
    */
-  int random_seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int random_seed{RandomParameter::kDefaultRandomSeed};
   /**
    * @brief 噪声强度, 噪声值在 [-noise_strength, noise_strength] 内均匀抽取
    */

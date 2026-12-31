@@ -108,9 +108,9 @@ Order::Order(const PlanDatetimeRange* plan_datetime_range, int ind,
 
   // process pick and drop work time
   this->pick_work_time = cargo_orders[0]->pick_loc->work_plan->work_effect->get_work_time(
-      ActivityType::PICK, this->dim_vals);
+      ActivityType::kPick, this->dim_vals);
   this->drop_work_time = cargo_orders[0]->drop_loc->work_plan->work_effect->get_work_time(
-      ActivityType::DROP, this->dim_vals);
+      ActivityType::kDrop, this->dim_vals);
 
   // intersection available vehicle bitset
   for (const auto cargo_order : cargo_orders) {

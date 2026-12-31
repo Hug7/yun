@@ -7,7 +7,7 @@
 
 // ====== implement of LoadAttrBase ======
 LoadRouteProfile::LoadRouteProfile(const Scenario* scenario)
-    : dirty_marks(static_cast<size_t>(LoadRouteProfileField::FIELDS_COUNT)),
+    : dirty_marks(static_cast<size_t>(LoadRouteProfileField::kFieldsCount)),
       peak_load_dims(scenario->dim_manager->empty_dim_values()),
       total_load_dims(scenario->dim_manager->empty_dim_values()),
       pick_loc_labelset_value_bitset(scenario->label_manager->location_labelset.get()),

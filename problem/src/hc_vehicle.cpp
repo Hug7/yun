@@ -20,7 +20,7 @@ HardConstrScore HcVehicleCapacity::eval(Load* load) {
   for (size_t u = 0; u < dim_len; u++) {
     if (peak_load_dims[u] > dim_vals[u]) {
       return HardConstrScore(this->code, false, 1, 1, this->seq_type, this->vehicle_type,
-                             InfeasibleReasonCollection::VEHICLE_CAPACITY);
+                             InfeasibleReasonCollection::kVehicleCapacity);
     }
   }
   return HardConstrScore(this->code);
@@ -28,6 +28,9 @@ HardConstrScore HcVehicleCapacity::eval(Load* load) {
 
 HcPrecheckVerdict HcVehicleCapacity::precheck(const HcPrecheckInput& input) const {
   const Load* load = input.load;
+  if (load->context->parameter->pick_drop_pattern == PickDropPatternType::kPdp) {
+    return HcPrecheckVerdict::kUnknown;
+  }
   // `先提后卸` 下插入后的峰值 = 基线峰值 + segment 订单维度之和
   std::vector<std::int64_t> required = load->get_peak_load_dims();
   for (const Order* order : input.segment->orders) {

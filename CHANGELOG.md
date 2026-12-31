@@ -5,6 +5,45 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
+### Added
+
+- 支持 PDP / MPSD / MPMD 装卸模式：新增 PDP pick-drop pattern 与链式载荷统计，local search 通过统一的
+  `NodeMoveAdapter` 覆盖四种模式（含跨车搬块、结构预检、preview 剪枝与双侧 KNN 剪枝），站点明细导出按
+  `load_unload_policy` 重排节点内 activity。 (#119)
+
+### Changed
+
+- CI 不再于合并到 `main` 时自动触发，仅保留 PR 与手动 `workflow_dispatch` 触发；SDK 打包仍仅在 `v*` tag 或手动触发时运行。
+- `LoadPool` / `LoadRouteOrders` 改为按节点链保存车次快照，`LoadEditor::build` 按节点链复现 Load，
+  `spp` 支持 PDP 模式并改用 `coverage_orders()` 生成列；`LoadPool` 去重与裁剪同步调整。 (#119)
+- SPMD / MPSD 模式跳过 `load_unload_policy` 硬约束校验（提货或卸货站点唯一，规划阶段无需校验装卸顺序）。 (#123)
+- macOS 的 CI 与预编译 SDK 构建改用 `macos-26` runner（Xcode 26，macOS 26 SDK），
+  最低 Xcode 26：旧 SDK 15.5 的 libc++ 在 `std::atomic::wait` 的 backoff 区间调用 `sched_yield`，
+  ALNS 的并行等待因此频繁让出 CPU，基于旧 SDK 构建的 yunpyopt 比本地源码构建慢约 15%。 (#116)
+- 优化`satisfies_load_unload_policy`：以按需扩容的线程私有数组与世代戳替换每次 eval 重建的
+  `unordered_map<int, int>`，消除哈希探测与逐节点堆分配；下标整体 +1 兼容 `ind = -1` 的临时订单。 (#123)
+- 随机种子改为分层相加：`Parameter.yaml` 的 `global_seed` 累加到 ALNS 的 `seed`（缺省 `37`），
+  算子的 `seed` / `random_seed`（缺省 `37`）累加到 ALNS 的 `seed`，不再互相覆盖。
+  设计见 [docs/adr/06_random_seed_design.md](docs/adr/06_random_seed_design.md)。 (#98)
+- style: 常量(枚举值)命名统一使用 k 前缀。 (#106)
+
+### Fixed
+
+- 修正 `scenario_schema_reference.md` 中 `LocationLabelValue`、`VehicleModelLabelValue`、
+  `CarrierLabelValue`、`CargoSubOrderLabelValue` 四张表的主键，补上 `LabelValue`。 (#110)
+- 修正 `scenario_schema_reference.md` 中距离矩阵耗时上限、`DistMatrixCode` 类型、`WorkEffect`
+  主键、`ActivityType` 取值、标签应用对象和时间窗默认说明；场景加载现在会拒绝不支持的
+  `ActivityType`，以及重复的 `WorkEffect`、日历、车辆和标签值。 (#111)
+- 补充 `scenario_schema_reference.md` 中 `LocationAvailableVehicle` 未配置站点默认全部车辆可用、
+  车辆起终点回退内置 `default` 站点、`CargoOrder` 的跨字段时间约束、`ChargeRule.csv` 存在但无规则
+  时关闭计费，以及超出 4 位小数按四舍五入处理的说明。 (#112)
+- 修复 `WorkCalendarDaily`、`CarrierLabelValue` 从已清空的 CSV 读取列导致加载失败，以及
+  `WorkCalendarWeekly` 星期索引整体错位的问题。 (#113)
+- 修复 CSV 日期时间字段被 Excel 改写为 `2026/1/1 0:00` 等斜杠或非补零格式后解析失败：
+  日期解析现在兼容 `-`/`/` 分隔符以及 1~2 位的月、日、时、分。 (#122)
+
 ## [0.6.1] - 2026-12-16
 
 ### Fixed

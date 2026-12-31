@@ -17,7 +17,7 @@
 AlnsRuinRandomRemovalLoad::AlnsRuinRandomRemovalLoad(
     const SolverContext* _context, const OrderRelationshipGraph* _order_relationship_graph,
     const AlnsRuinRandomRemovalLoadParam& _parameter)
-    : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, _context, _parameter.shaw,
+    : AlnsRuinOperator(AlnsRuinOperatorCode::kRuinRandomRemovalLoad, _context, _parameter.shaw,
                        _order_relationship_graph, _parameter.seed),
       parameter(_parameter) {
   validate_ruin_rate(this->code, this->parameter.min_rate, this->parameter.max_rate);

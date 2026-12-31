@@ -119,7 +119,7 @@ OrderRelationshipGraph::UPtr build_order_relationship_graph(
           const auto dist_matrix = carrier_manager->vehicles[v]->get_dist_matrix();
           total_drop_dist +=
               dist_matrix->get_dist(from_order->drop_loc->ind, to_order->drop_loc->ind);
-          if (context->parameter->load_unload_policy == LoadUnloadPolicyType::FILO) {
+          if (context->parameter->load_unload_policy == LoadUnloadPolicyType::kFilo) {
             total_pick_dist +=
                 dist_matrix->get_dist(to_order->pick_loc->ind, from_order->pick_loc->ind);
           } else {

@@ -2,7 +2,8 @@
 
 > **约定 1**: 数据类型和取值范围由后续补充，本文档仅提供表结构、字段说明、主键、外键依赖关系。
 >
-> **约定 2**: 计费表不属于基础场景的必填输入：场景目录不存在 `ChargeRule.csv` 时计费关闭，车次成本为 0。
+> **约定 2**: 计费表不属于基础场景的必填输入：场景目录不存在 `ChargeRule.csv`，或文件存在但规则为空
+> （零条规则）时，计费关闭，车次成本为 0。
 完整的匹配语义、阶梯、计费项公式、汇总口径与性能设计见 `docs/domain/charge.md`。
 
 ---
@@ -156,6 +157,8 @@
 | 3 | Lng | double | 是 | 经度 | |
 | 4 | Lat | double | 是 | 纬度 | |
 
+> 加载时自动创建一个内置站点，编码和名称均为 `default`，`Lng`、`Lat` 均为 `0`。
+
 **外键依赖**: 无
 
 **被依赖**:
@@ -180,7 +183,7 @@
 ### 6. LocationLabelValue（站点标签值）
 
 - **CSV 文件**: `LocationLabelValue.csv`
-- **主键**: (`LocationCode`, `LabelCode`)
+- **主键**: (`LocationCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -210,6 +213,8 @@
 | 1 | LocationCode | string | 是 | 站点编码 | 必须存在于 Location.Code |
 | 2 | CarrierCode | string | 是 | 承运商编码 | 必须存在于 Carrier.Code |
 | 3 | VehicleModelCode | string | 是 | 车型编码 | 必须存在于 VehicleModel.Code；同时 (CarrierCode, VehicleModelCode) 必须存在于 Vehicle |
+
+> 站点在本表中没有任何行时，默认全部车辆可用，无需为默认情况逐行配置；存在行时仅使用该站点配置的可用车辆。
 
 **外键依赖**:
 
@@ -255,13 +260,15 @@
 |---|---|---|---|---|---|
 | 1 | LocationCode | string | 是 | 站点编码 | 必须存在于 Location.Code |
 | 2 | CalendarType | string | 是 | 日历类型 | PICK / DROP / RESTRICT |
-| 3 | Monday | string | 否 | 周一的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 4 | Tuesday | string | 否 | 周二的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 5 | Wednesday | string | 否 | 周三的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 6 | Thursday | string | 否 | 周四的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 7 | Friday | string | 否 | 周五的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 8 | Saturday | string | 否 | 周六的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
-| 9 | Sunday | string | 否 | 周日的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时则不限制 | |
+| 3 | Monday | string | 否 | 周一的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 4 | Tuesday | string | 否 | 周二的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 5 | Wednesday | string | 否 | 周三的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 6 | Thursday | string | 否 | 周四的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 7 | Friday | string | 否 | 周五的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 8 | Saturday | string | 否 | 周六的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+| 9 | Sunday | string | 否 | 周日的时间窗列表, 格式应遵循`%H%M%H%M;%H%M%H%M`, 其中`%H%M%H%M`是一段时间窗使用 `";"` 作为分割符, 为空时使用默认时间窗 [00:00, 23:59) | |
+
+> 空单元格的默认时间窗为 `(0, 86340)` 秒，即左闭右开区间 `[00:00, 23:59)`，不含最后一分钟。
 
 **外键依赖**:
 
@@ -299,14 +306,14 @@
 ### 11. WorkEffect（站点作业效率）
 
 - **CSV 文件**: `WorkEffect.csv`
-- **主键**: (`LocationCode`, `DimensionCode`)
+- **主键**: (`LocationCode`, `ActivityType`, `DimensionCode`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
 | 1 | LocationCode | string | 是 | 站点编码 | 必须存在于 Location.Code |
 | 2 | ActivityType | string | 是 | 作业类型 | {PICK, DROP} |
 | 3 | DimensionCode | string | 是 | 维度编码 | 必须存在于 Dimension.Code |
-| 4 | PerHourProcessQuantity | double | 是 | 每小时处理量, 单位: 单位/小时, 最大支持小数点后4位 | |
+| 4 | PerHourProcessQuantity | double | 是 | 每小时处理量, 单位: 单位/小时；按四舍五入保留 4 位小数，超出 4 位不会报错 | |
 
 **外键依赖**:
 
@@ -375,7 +382,7 @@
 ### 14. VehicleModelLabelValue（车型标签值）
 
 - **CSV 文件**: `VehicleModelLabelValue.csv`
-- **主键**: (`VehicleModelCode`, `LabelCode`)
+- **主键**: (`VehicleModelCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -389,7 +396,7 @@
 |---|---|---|
 | VehicleModelCode | VehicleModel | Code |
 | (LabelCode, LabelValue) | LabelValue | (LabelCode, LabelValue) |
-| LabelCode | LabelApply | (LabelCode, ApplyItem=`VehicleMode`l) |
+| LabelCode | LabelApply | (LabelCode, ApplyItem=`VehicleModel`) |
 
 **被依赖**: 无
 
@@ -423,7 +430,7 @@
 ### 16. CarrierLabelValue（承运商标签值）
 
 - **CSV 文件**: `CarrierLabelValue.csv`
-- **主键**: (`CarrierCode`, `LabelCode`)
+- **主键**: (`CarrierCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
@@ -437,7 +444,7 @@
 |---|---|---|
 | CarrierCode | Carrier | Code |
 | (LabelCode, LabelValue) | LabelValue | (LabelCode, LabelValue) |
-| LabelCode | LabelApply | (LabelCode, ApplyItem=`Carrier`l) |
+| LabelCode | LabelApply | (LabelCode, ApplyItem=`Carrier`) |
 
 **被依赖**: 无
 
@@ -453,8 +460,8 @@
 | 1 | CarrierCode | string | 是 | 承运商编码 | 必须存在于 Carrier.Code |
 | 2 | VehicleModelCode | string | 是 | 车型编码 | 必须存在于 VehicleModel.Code |
 | 3 | Count | int | 是 | 车辆数量 | 为0时代表不可用,小于0代表不限制 |
-| 4 | OriginLocationCode | string | 否 | 起始站点编码 | 不为空时, 必须存在于 Location.Code |
-| 5 | DestinationLocationCode | string | 否 | 目标站点编码 | 不为空时, 必须存在于 Location.Code |
+| 4 | OriginLocationCode | string | 否 | 起始站点编码 | 为空时回退到内置 `default` 站点；不为空时, 必须存在于 Location.Code |
+| 5 | DestinationLocationCode | string | 否 | 目标站点编码 | 为空时回退到内置 `default` 站点；不为空时, 必须存在于 Location.Code |
 
 **外键依赖**:
 
@@ -504,9 +511,9 @@
 |---|---|---|---|---|---|
 | 1 | FromLocationCode | string | 是 | 起始站点编码 | 必须存在于 Location.Code |
 | 2 | ToLocationCode | string | 是 | 目标站点编码 | 必须存在于 Location.Code |
-| 3 | DistMatrixCode | int | 是 | 距离矩阵编码（分组键） | 与 VehicleModel.DistMatrixCode 匹配 |
+| 3 | DistMatrixCode | string | 是 | 距离矩阵编码（分组键） | 与 VehicleModel.DistMatrixCode 匹配 |
 | 4 | Distance | int | 是 | 距离，单位：米 | >=0 & <=60000000 |
-| 5 | Time | int | 是 | 耗时，单位：秒 | >=0 & <=2160000000  |
+| 5 | Time | int | 是 | 耗时，单位：秒 | >=0 & <=3600000 |
 
 **外键依赖**:
 
@@ -533,10 +540,14 @@
 | 2 | Name | string | 否 | 订单名称 | |
 | 3 | PickLocationCode | string | 是 | 提货站点编码 | 必须存在于 Location.Code |
 | 4 | DropLocationCode | string | 是 | 卸货站点编码 | 必须存在于 Location.Code |
-| 5 | EarliestPickDateTime | string | 是 | 最早提货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≤ LatestPickDateTime |
-| 6 | LatestPickDateTime | string | 是 | 最晚提货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≥ EarliestPickDateTime |
-| 7 | EarliestDropDateTime | string | 是 | 最早卸货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≤ LatestDropDateTime |
-| 8 | LatestDropDateTime | string | 是 | 最晚卸货时间, 时间格式%Y-%m-%d %H:%M | 必须 ≥ EarliestDropDateTime |
+| 5 | EarliestPickDateTime | string | 是 | 最早提货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≤ LatestPickDateTime |
+| 6 | LatestPickDateTime | string | 是 | 最晚提货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≥ EarliestPickDateTime |
+| 7 | EarliestDropDateTime | string | 是 | 最早卸货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≤ LatestDropDateTime |
+| 8 | LatestDropDateTime | string | 是 | 最晚卸货时间, 标准格式 `%Y-%m-%d %H:%M` | 必须 ≥ EarliestDropDateTime |
+
+> 日期时间字段推荐使用标准格式 `%Y-%m-%d %H:%M`；加载时兼容 `/` 分隔符及非补零写法（如 `2026/1/1 0:00`）。
+>
+> 跨字段约束：`EarliestPickDateTime` 必须 ≤ `EarliestDropDateTime`。
 
 **外键依赖**:
 
@@ -608,13 +619,13 @@
 ### 23. CargoSubOrderLabelValue（子订单标签值）
 
 - **CSV 文件**: `CargoSubOrderLabelValue.csv`
-- **主键**: (`CargoOrderCode`, `CargoSubOrderCode`, `LabelCode`)
+- **主键**: (`CargoOrderCode`, `CargoSubOrderCode`, `LabelCode`, `LabelValue`)
 
 | # | 字段名 | 数据类型 | 必填 | 说明 | 可选值 / 取值范围 |
 |---|---|---|---|---|---|
 | 1 | CargoOrderCode | string | 是 | 父订单编码 | 与 CargoSubOrderCode 联合关联 CargoSubOrder |
 | 2 | CargoSubOrderCode | string | 是 | 子订单编码 | 与 CargoOrderCode 联合关联 CargoSubOrder |
-| 3 | LabelCode | string | 是 | 标签编码 | 必须存在于 Label.Code, 并且存在LabelApply.LabelCode=LabelCode & LabelApply.ApplyItem=`CargoOrder` |
+| 3 | LabelCode | string | 是 | 标签编码 | 必须存在于 Label.Code, 并且存在LabelApply.LabelCode=LabelCode & LabelApply.ApplyItem=`Order` |
 | 4 | LabelValue | string | 是 | 标签取值 | 必须存在于 LabelValue(LabelCode, LabelValue) |
 
 **外键依赖**:
@@ -623,7 +634,7 @@
 |---|---|---|
 | (CargoOrderCode, CargoSubOrderCode) | CargoSubOrder | (CargoOrderCode, CargoSubOrderCode) |
 | (LabelCode, LabelValue) | LabelValue | (LabelCode, LabelValue) |
-| LabelCode | LabelApply | (LabelCode, ApplyItem=`CargoOrder`l) |
+| LabelCode | LabelApply | (LabelCode, ApplyItem=`Order`) |
 
 **被依赖**: 无
 
@@ -737,7 +748,7 @@
 | 1 | RuleCode | string | 是 | 计费规则编码 | 必须存在于 ChargeRule.RuleCode |
 | 2 | TierSeq | int | 是 | 阶梯序号 | 必须存在于 ChargeTier(RuleCode, TierSeq) |
 | 3 | ItemType | string | 是 | 计费项类型 | {FLAT, DISTANCE, PICK_STOP, DROP_STOP, DIMENSION, DIMENSION_DISTANCE} |
-| 4 | Price | double | 是 | 单价，单位：元/计价单位，最多 4 位小数 | ≥ 0 |
+| 4 | Price | double | 是 | 单价，单位：元/计价单位；按四舍五入保留 4 位小数，超出 4 位不会报错 | ≥ 0 |
 | 5 | DimensionCode | string | 条件 | 维度编码；`DIMENSION` / `DIMENSION_DISTANCE` 时必填 | 必须存在于 Dimension.Code；其他类型时必须为空 |
 
 **外键依赖**:

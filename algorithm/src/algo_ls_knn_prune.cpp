@@ -11,7 +11,7 @@
 #include <variant>
 #include <vector>
 
-#include "algo_ls_neighborhood.h"
+#include "algo_ls_move_adapter.h"
 #include "pdm_solution.h"
 
 namespace {
@@ -81,77 +81,134 @@ class AdjacencyList {
   return false;
 }
 
-void collect_relocate_adjacencies(const LsRelocateMove& relocate,
-                                  const LsKnnPrune::UnitOrderTable& table, AdjacencyList* out) {
+void collect_relocate_intra(const LsRelocateMove& relocate, const LsKnnPrune::UnitOrderTable& table,
+                            AdjacencyList* out) {
   const LsBlock& block = relocate.block;
   const int block_last = block.first_unit + block.unit_count - 1;
-  if (relocate.to_load == block.load_ind) {
-    // 同车：槽位按移除源块后的剩余序列计，映射回移除前下标
-    const int remaining = table.unit_count(block.load_ind) - block.unit_count;
-    const auto map_slot = [&block](const int slot) {
-      return slot < block.first_unit ? slot : slot + block.unit_count;
-    };
-    if (relocate.to_slot > 0) {
-      out->add(block.load_ind, map_slot(relocate.to_slot - 1), block.load_ind, block.first_unit);
+  const LsKnnPrune::UnitSide side = LsKnnPrune::unit_side(table, block.load_ind, block.first_unit);
+  const int local_first = block.first_unit - side.base;
+  // 槽位按移除源块后的剩余序列计，映射回移除前下标
+  const int remaining = side.count - block.unit_count;
+  const auto map_slot = [&block, side, local_first](const int slot) {
+    return side.base + (slot < local_first ? slot : slot + block.unit_count);
+  };
+  if (relocate.to_slot > 0) {
+    out->add(block.load_ind, map_slot(relocate.to_slot - 1), block.load_ind, block.first_unit);
+  }
+  if (relocate.to_slot < remaining) {
+    out->add(block.load_ind, block_last, block.load_ind, map_slot(relocate.to_slot));
+  }
+}
+
+void collect_relocate_cross(const LsRelocateMove& relocate, const LsKnnPrune::UnitOrderTable& table,
+                            AdjacencyList* out) {
+  const LsBlock& block = relocate.block;
+  const int block_last = block.first_unit + block.unit_count - 1;
+  const bool is_pick = block.first_unit < table.pick_unit_count(block.load_ind);
+  const LsKnnPrune::UnitSide to_side = LsKnnPrune::pick_side(table, relocate.to_load, is_pick);
+  if (relocate.to_slot > 0) {
+    out->add(relocate.to_load, to_side.base + relocate.to_slot - 1, block.load_ind,
+             block.first_unit);
+  }
+  if (relocate.to_slot < to_side.count) {
+    out->add(block.load_ind, block_last, relocate.to_load, to_side.base + relocate.to_slot);
+  }
+}
+
+void collect_relocate_adjacencies(const LsRelocateMove& relocate,
+                                  const LsKnnPrune::UnitOrderTable& table, AdjacencyList* out) {
+  if (relocate.to_load == relocate.block.load_ind) {
+    collect_relocate_intra(relocate, table, out);
+  } else {
+    collect_relocate_cross(relocate, table, out);
+  }
+}
+
+void collect_exchange_intra(const LsExchangeMove& exchange, const LsKnnPrune::UnitOrderTable& table,
+                            AdjacencyList* out) {
+  const LsBlock& first = exchange.first;
+  const LsBlock& second = exchange.second;
+  const LsKnnPrune::UnitSide side = LsKnnPrune::unit_side(table, first.load_ind, first.first_unit);
+  const int first_local = first.first_unit - side.base;
+  const int second_local = second.first_unit - side.base;
+  const int first_last = first.first_unit + first.unit_count - 1;
+  const int second_last = second.first_unit + second.unit_count - 1;
+  const int second_after = second.first_unit + second.unit_count;
+  if (second_local == first_local + first.unit_count) {
+    // 同车两块紧邻：互换后仍相邻，彼此成为新邻居，左右邻接按整体窗口算
+    if (first_local > 0) {
+      out->add(first.load_ind, first.first_unit - 1, second.load_ind, second.first_unit);
     }
-    if (relocate.to_slot < remaining) {
-      out->add(block.load_ind, block_last, block.load_ind, map_slot(relocate.to_slot));
+    out->add(second.load_ind, second_last, first.load_ind, first.first_unit);
+    if (second_local + second.unit_count < side.count) {
+      out->add(first.load_ind, first_last, second.load_ind, second_after);
     }
     return;
   }
-  if (relocate.to_slot > 0) {
-    out->add(relocate.to_load, relocate.to_slot - 1, block.load_ind, block.first_unit);
+  // 两个块互换位置后各自的左邻居与右邻居
+  if (first_local > 0) {
+    out->add(first.load_ind, first.first_unit - 1, second.load_ind, second.first_unit);
   }
-  if (relocate.to_slot < table.unit_count(relocate.to_load)) {
-    out->add(block.load_ind, block_last, relocate.to_load, relocate.to_slot);
+  if (second_local > 0) {
+    out->add(second.load_ind, second.first_unit - 1, first.load_ind, first.first_unit);
+  }
+  if (first_local + first.unit_count < side.count) {
+    out->add(second.load_ind, second_last, first.load_ind, first.first_unit + first.unit_count);
+  }
+  if (second_local + second.unit_count < side.count) {
+    out->add(first.load_ind, first_last, second.load_ind, second_after);
+  }
+}
+
+void collect_exchange_cross(const LsExchangeMove& exchange, const LsKnnPrune::UnitOrderTable& table,
+                            AdjacencyList* out) {
+  const LsBlock& first = exchange.first;
+  const LsBlock& second = exchange.second;
+  const LsKnnPrune::UnitSide first_side =
+      LsKnnPrune::unit_side(table, first.load_ind, first.first_unit);
+  const LsKnnPrune::UnitSide second_side =
+      LsKnnPrune::unit_side(table, second.load_ind, second.first_unit);
+  const int first_local = first.first_unit - first_side.base;
+  const int second_local = second.first_unit - second_side.base;
+  const int first_last = first.first_unit + first.unit_count - 1;
+  const int second_last = second.first_unit + second.unit_count - 1;
+  const int first_after = first.first_unit + first.unit_count;
+  const int second_after = second.first_unit + second.unit_count;
+  if (first_local > 0) {
+    out->add(first.load_ind, first.first_unit - 1, second.load_ind, second.first_unit);
+  }
+  if (second_local > 0) {
+    out->add(second.load_ind, second.first_unit - 1, first.load_ind, first.first_unit);
+  }
+  if (first_local + first.unit_count < first_side.count) {
+    out->add(second.load_ind, second_last, first.load_ind, first_after);
+  }
+  if (second_local + second.unit_count < second_side.count) {
+    out->add(first.load_ind, first_last, second.load_ind, second_after);
   }
 }
 
 void collect_exchange_adjacencies(const LsExchangeMove& exchange,
                                   const LsKnnPrune::UnitOrderTable& table, AdjacencyList* out) {
-  const LsBlock& first = exchange.first;
-  const LsBlock& second = exchange.second;
-  const int first_last = first.first_unit + first.unit_count - 1;
-  const int second_last = second.first_unit + second.unit_count - 1;
-  const int first_after = first.first_unit + first.unit_count;
-  const int second_after = second.first_unit + second.unit_count;
-  if (first.load_ind == second.load_ind && second.first_unit == first_after) {
-    // 同车两块紧邻：互换后仍相邻，彼此成为新邻居，左右邻接按整体窗口算
-    if (first.first_unit > 0) {
-      out->add(first.load_ind, first.first_unit - 1, second.load_ind, second.first_unit);
-    }
-    out->add(second.load_ind, second_last, first.load_ind, first.first_unit);
-    if (second_after < table.unit_count(first.load_ind)) {
-      out->add(first.load_ind, first_last, second.load_ind, second_after);
-    }
-    return;
-  }
-  // 两个块互换位置后各自的左邻居
-  if (first.first_unit > 0) {
-    out->add(first.load_ind, first.first_unit - 1, second.load_ind, second.first_unit);
-  }
-  if (second.first_unit > 0) {
-    out->add(second.load_ind, second.first_unit - 1, first.load_ind, first.first_unit);
-  }
-  // 两个块互换位置后各自的右邻居
-  if (first_after < table.unit_count(first.load_ind)) {
-    out->add(second.load_ind, second_last, first.load_ind, first_after);
-  }
-  if (second_after < table.unit_count(second.load_ind)) {
-    out->add(first.load_ind, first_last, second.load_ind, second_after);
+  if (exchange.first.load_ind == exchange.second.load_ind) {
+    collect_exchange_intra(exchange, table, out);
+  } else {
+    collect_exchange_cross(exchange, table, out);
   }
 }
 
 void collect_reverse_adjacencies(const LsReverseMove& reverse,
                                  const LsKnnPrune::UnitOrderTable& table, AdjacencyList* out) {
   const LsBlock& block = reverse.block;
+  const LsKnnPrune::UnitSide side = LsKnnPrune::unit_side(table, block.load_ind, block.first_unit);
+  const int local_first = block.first_unit - side.base;
   const int span_last = block.first_unit + block.unit_count - 1;
   const int span_after = block.first_unit + block.unit_count;
   // 反转后段尾接到段前，段首接到段后
-  if (block.first_unit > 0) {
+  if (local_first > 0) {
     out->add(block.load_ind, block.first_unit - 1, block.load_ind, span_last);
   }
-  if (span_after < table.unit_count(block.load_ind)) {
+  if (local_first + block.unit_count < side.count) {
     out->add(block.load_ind, block.first_unit, block.load_ind, span_after);
   }
 }
@@ -162,14 +219,20 @@ void collect_reverse_adjacencies(const LsReverseMove& reverse,
 namespace LsKnnPrune {
 
 UnitOrderTable::UnitOrderTable(std::vector<std::vector<std::vector<int>>> units)
-    : units_(std::move(units)) {}
+    : units_(std::move(units)), pick_counts_(this->units_.size(), 0) {}
+
+UnitOrderTable::UnitOrderTable(std::vector<std::vector<std::vector<int>>> units,
+                               std::vector<int> pick_counts)
+    : units_(std::move(units)), pick_counts_(std::move(pick_counts)) {}
 
 UnitOrderTable UnitOrderTable::from_solution(const Solution& sol,
-                                             const LsNeighborhood& neighborhood) {
+                                             const LsMoveAdapter& move_adapter) {
   UnitOrderTable table;
   table.units_.reserve(sol.loads.size());
+  table.pick_counts_.reserve(sol.loads.size());
   for (int load_ind = 0; load_ind < static_cast<int>(sol.loads.size()); ++load_ind) {
-    table.units_.push_back(neighborhood.load_unit_orders(sol, load_ind));
+    table.units_.push_back(move_adapter.load_unit_orders(sol, load_ind));
+    table.pick_counts_.push_back(move_adapter.pick_unit_count(sol, load_ind));
   }
   return table;
 }
@@ -179,6 +242,27 @@ int UnitOrderTable::unit_count(const int load_ind) const {
     return 0;
   }
   return static_cast<int>(this->units_[static_cast<std::size_t>(load_ind)].size());
+}
+
+int UnitOrderTable::pick_unit_count(const int load_ind) const {
+  if (load_ind < 0 || load_ind >= static_cast<int>(this->pick_counts_.size())) {
+    return 0;
+  }
+  return this->pick_counts_[static_cast<std::size_t>(load_ind)];
+}
+
+UnitSide unit_side(const UnitOrderTable& table, const int load_ind, const int unit_ind) {
+  const int picks = table.pick_unit_count(load_ind);
+  if (unit_ind < picks) {
+    return UnitSide{.base = 0, .count = picks};
+  }
+  return UnitSide{.base = picks, .count = table.unit_count(load_ind) - picks};
+}
+
+UnitSide pick_side(const UnitOrderTable& table, const int load_ind, const bool is_pick) {
+  const int picks = table.pick_unit_count(load_ind);
+  return is_pick ? UnitSide{.base = 0, .count = picks}
+                 : UnitSide{.base = picks, .count = table.unit_count(load_ind) - picks};
 }
 
 const std::vector<int>* UnitOrderTable::unit_orders(const int load_ind, const int unit_ind) const {

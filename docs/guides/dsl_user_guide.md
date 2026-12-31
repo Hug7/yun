@@ -130,7 +130,7 @@ spp({ time_limit = 60, load_pool = pool })
 | `initial_temperature` | double | `2.0e-2` | 初始**相对**温度 τ₀（无量纲）。接受概率为 `exp(-Δf / (τ·f0))`，`f0` 是初始解的总目标值，故该值不随算例目标值量级变化；建议 `1e-3 ~ 2e-1`，大于 `1` 会告警。`initial_temperature`必须大于 `min_temperature`否则抛异常。 |
 | `min_temperature` | double | `2.0e-5` | 最小相对温度 τ_end（无量纲），温度取到该值后不再下降。 |
 | `annealing_factor` | double | `0.0` | 冷却系数 α，需满足 `0 < α < 1`；置为 `<= 0` 时由 `α = (τ_end / τ₀) ^ (1 / max_iter)` 自动推导，保证最后一轮恰好降到 τ_end。 |
-| `seed` | int | `37` | 默认随机种子。未配置时若 `Parameter.yaml` 设置了 `global_seed`，则使用 `global_seed`。 |
+| `seed` | int | `37` | ALNS 随机种子，实际值 = 该值 + `global_seed`（未配置时按 `0` 计）。 |
 | `print_operator_statistics` | bool | `false` | 运行结束后是否打印 ruin×repair 二维算子统计。 |
 | `load_pool` | `LoadPool` | 无 | 由 `load_pool({...})` 创建的车次池；传入时把每个子迭代在 SA 判定前的候选解归档进池，供 `spp` 复用。 |
 | `ruin_operator_params` | table | 无 | ruin 算子配置数组，详见下文。 |
@@ -139,9 +139,10 @@ spp({ time_limit = 60, load_pool = pool })
 
 终止条件：满足`max_iter`、`max_running_time_sec`，或`max_unimproved_iter`大于`0`且连续无改进次数达到该值时停止。
 
-`seed` 可在全局参数中显式配置；各 ruin 算子的 `seed` 与 repair 算子的 `random_seed`
-未显式配置时使用它，而全局 `seed` 在 `Parameter.yaml` 设置了 `global_seed` 时使用
-`global_seed`，否则使用默认值 `37`。
+`seed` 可在全局参数中显式配置，缺省为 `37`。`Parameter.yaml` 设置了 `global_seed` 时，
+实际 ALNS 种子 = `seed` + `global_seed`（未设置 `global_seed` 时即 `seed`）。各 ruin 算子的
+`seed` 与 repair 算子的 `random_seed` 缺省为 `37`，实际算子种子 = 该值 + 实际 ALNS 种子，
+三层种子依次相加、不再互相覆盖。
 
 #### ruin / repair 算子
 
@@ -229,8 +230,8 @@ ruin_operator_params = {
 **RuinRandomSegmentRemoval（ruin）** — 随机连续片段移除。
 
 按随机顺序逐条遍历车次，每条车次至多破坏一次：比较该车次的提货 node 数与卸货 node 数，取 node 数多的一侧，
-在该侧连续 node 中随机取起点 `[0, n-1]` 与长度 `[1, n-start]`，把片段内 node 上的订单整段移入待指派订单池。
-片段跨过目标移除量时仍整段移除，该车次处理完即停。
+在整链过滤出的该侧 pick / drop node 列表（按链序排列）中随机取连续区间，起点 `[0, n-1]` 与长度
+`[1, n-start]`，把片段内 node 上的订单整段移入待指派订单池。片段跨过目标移除量时仍整段移除，该车次处理完即停。
 
 SPMD 下提货侧恒为 1 个 node，因此几乎总在卸货侧取片段；提货侧与卸货侧 node 数相等时取卸货侧，
 该场景下片段即整条车次。
@@ -307,7 +308,7 @@ alns({
 
 内嵌搜索与独立策略步一样跑完整全量搜索（直到一整个 pass 都没有改进），并且会在 ALNS 每个子迭代触发一次，代价可能很高。调试时建议先用较小的问题规模，或只在 `operators` 中保留少量算子。内嵌搜索复用 ALNS 外层构建的订单 K 近邻图做候选剪枝（见 [local_search](#local_search) 的语义与保证）。
 
-运行期前置条件不满足（非 SPMD 装卸模式）或配置的参数非法时，首次执行会打印一次`warn`并禁用内嵌 local search，不中断`alns`。
+运行期前置条件不满足（`workspace` 中存在空车次或不可行车次、无法按当前装卸模式创建 move 适配器）或配置的参数非法时，首次执行会打印一次`warn`并禁用内嵌 local search，不中断`alns`。
 
 成功执行时，每次邻域搜索的报告以`debug`级别输出（需要日志级别允许`debug`才能看到）。
 
@@ -315,7 +316,7 @@ alns({
 
 邻域搜索（local search）在保持订单指派关系不变的前提下，对当前解做局部重排以降低目标值：只搬动、交换或反转已指派订单在车次内的顺序或所属车次，**不插入未指派订单、不改派车型、不增删车次**（v1 禁止把车次搬空）。搜索结束后用改进后的解**覆盖当前`workspace`**，方法无返回值。
 
-SPMD 装卸模式下「可移动单元」= 车次中的卸货（drop）节点：一个停靠点承载一个或多个同站点订单的卸货活动，同一订单的提货活动会随卸货单元一起搬迁。因此 relocate/or-opt 可理解为搬运一段连续订单，2-opt 为反转同一车次内一段连续订单，exchange 为交换两个订单（同车或跨车），2-opt* 为两条车次的尾部订单段互换（新 A = A 前缀 + B 尾部，新 B = B 前缀 + A 尾部）。v1 只支持 SPMD，MPSD/MPMD 暂不支持。
+「可移动单元」是车次链上的停靠节点，可动哪一侧由装卸模式决定：SPMD（单提多卸）只有卸货（drop）节点可动，MPSD（多提单卸）只有提货（pick）节点可动，MPMD（多提多卸）与 PDP（提货卸货可交错）两侧都可动，单元按「先提货节点、再卸货节点」编号，一次 move 的块只能由同一类节点组成。一个节点携带该站点上全部订单的 activity，搬动节点时块内订单的另一侧 activity 一起迁到目标车次：优先并入目标车次同站点的对侧节点，没有则 drop 放进卸货区末尾、pick 放进提货区开头（PDP 即链尾与链首）。SPMD / MPSD 下目标车次只有唯一的对侧节点，并要求与源车次同站点。因此 relocate/or-opt 可理解为搬运一段连续停靠点，2-opt 为反转同一车次内一段连续节点，exchange 为交换两个块（同车或跨车），2-opt* 为两条车次的尾部节点段互换（新 A = A 前缀 + B 尾部，新 B = B 前缀 + A 尾部）。
 
 #### 调用方式
 
@@ -377,7 +378,7 @@ operators = {
 — 交换两个可移动单元：同一条车次内的两个单元（intra）或不同车次的两个单元（inter）。
 没有可配置参数。
 
-**LsTwoOpt（2-opt）** — 反转同一车次内一段连续可移动单元（SPMD 下为 drop 子序列）。
+**LsTwoOpt（2-opt）** — 反转同一车次内一段连续可移动单元（SPMD 下为 drop 子序列，MPSD 下为 pick 子序列，MPMD/PDP 下为同侧子序列，且 PDP 要求反转区间内不同时含某个订单的 pick 与 drop）。
 
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -385,8 +386,8 @@ operators = {
 | `max_span_len` | int | `0` | 最长反转长度，`0`表示不限；非 0 时必须>=`min_span_len`。 |
 
 **LsTwoOptStar（2-opt\*，跨车尾部交换）** — 
-两条共享同一 PICK 站点的车次各取一段尾部连续可移动单元互换（新 A = A 的前缀 + B 的尾部，新 B = B 的前缀 + A 的尾部），
-是经典 2-opt\* 在 SPMD 车次上的形式。默认 `min_tail_len = 2`，与只交换单单元的 `LsInterRouteExchange` 拉开候选空间。
+两条可互换目标车次各取一段尾部连续可移动单元互换（新 A = A 的前缀 + B 的尾部，新 B = B 的前缀 + A 的尾部），
+SPMD 下要求两条车次共享同一 PICK 站点，MPSD 下要求共享同一 DROP 站点，MPMD/PDP 下不限制车次对。默认 `min_tail_len = 2`，与只交换单单元的 `LsInterRouteExchange` 拉开候选空间。
 
 | `params` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -402,9 +403,11 @@ operators = {
 - `improvement = "best"`：每个 pass 枚举**所有**算子实例的全部候选，评估完后只提交其中目标值最优的一个（同值取先生成者，保证确定性），然后进入下一个 pass。
 - `improvement = "first"`：按轮转顺序逐个算子、逐个候选评估，遇到第一个可行且目标值下降超过`epsilon`的候选就提交，本 pass 立即结束并进入下一 pass；本 pass 剩余候选不再枚举。因此 `first` 通常评估次数更少、单步更贪心，最终解质量可能不如 `best`，`passes` 与 `applied` 也会更多。
 - 终止原因有三种：`no_improvement`（本 pass 产出了候选但没有改进 move）、`no_candidate`（所有算子都不再产候选）、`max_evaluated`（评估次数达到 `max_evaluated`）。
-- 候选在评估前过两层剪枝：
-  1. **里程增量剪枝**：按受影响车次的停车点序列算出 move 生效后的里程变化，里程增加（增量 > 0）的候选直接丢弃；涉事车次当前不可行、或里程无法判定时保留候选交给评估阶段。
-  2. **KNN 结构剪枝**：move 执行后**新建的相邻停车点对**里，至少要有一对的订单构成 K 近邻边，否则直接丢弃。
+- 候选在评估前依次经过四层检查：
+  1. **结构预检**：结构上必然非法的候选直接丢弃（块越界、同车挪回原位、跨车把源车次搬空、SPMD/MPSD 跨车站点不一致、PDP 同车搬块后 pick 晚于 drop、2-opt 反转区间含完整订单对、exchange 两块重叠），计入 `pruned`。
+  2. **重复候选去重**：同一 pass 内按 move 生效后涉事车次的站点序列哈希去重，落到同一序列的候选只评估第一个，计入 `pruned`。
+  3. **里程增量剪枝**：按受影响车次的停车点序列算出 move 生效后的里程变化，里程增加（增量 > 0）的候选直接丢弃；涉事车次当前不可行、或里程无法判定时保留候选交给评估阶段。
+  4. **KNN 结构剪枝**：move 执行后**新建的相邻停车点对**里，至少要有一对的订单构成 K 近邻边，否则直接丢弃，计入 `pruned`。
   relocate 看（目标槽位前驱, 块首）与（块尾, 目标槽位后继），
   exchange 看两个块互换后各自的左右邻居（2-opt* 两段都在尾部，右侧没有邻居，只看左侧），
   2-opt 看（段前, 段尾）与（段首, 段后）；一对相邻点都取不到时（例如只有单个停车点的车次）保留候选。
@@ -425,7 +428,7 @@ local_search: obj 3402554.00 -> 3396398.00 (delta -6156.00), passes=3, generated
 
 - 参数不是`table`、`operators`不是数组、`params`不是`table`、字段类型错误、或`code`不是已注册算子时，抛异常并中断脚本。
 - 算子参数取值非法（如`min_chain_len < 1`、`max_chain_len < min_chain_len`、`min_span_len < 2`、`min_tail_len < 1`、`max_tail_len` 非 0 且小于 `min_tail_len`）、`epsilon`为负/非有限数、或`improvement`不是`"first"`/`"best"`时抛异常。
-- `workspace`中存在空车次或不可行车次、或当前装卸模式不是 SPMD 时抛异常并中断脚本（应先跑`construct_knn`等构造/修复方法）。
+- `workspace`中存在空车次或不可行车次时抛异常并中断脚本（应先跑`construct_knn`等构造/修复方法）。
 
 ### route_elimination
 

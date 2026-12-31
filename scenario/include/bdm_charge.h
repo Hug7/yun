@@ -20,11 +20,11 @@ namespace ChargeParameter {
 /**
  * @brief 金额定点精度：1e-4 元
  */
-constexpr std::int64_t MONEY_SCALE = 10000;
+constexpr std::int64_t kMoneyScale = 10000;
 /**
  * @brief 1 km = 1000 m
  */
-constexpr std::int64_t METER_PER_KM = 1000;
+constexpr std::int64_t kMeterPerKm = 1000;
 }  // namespace ChargeParameter
 
 /**
@@ -34,38 +34,38 @@ enum class ChargePathType {
   /**
    * @brief 不限制线路
    */
-  NONE = 0,
+  kNone = 0,
   /**
    * @brief 起讫点对，例如 上海-苏州
    */
-  OD_PAIR = 1,
+  kOdPair = 1,
   /**
    * @brief 有序线路，例如 上海-苏州-无锡
    */
-  ORDERED_ROUTE = 2,
+  kOrderedRoute = 2,
 };
 
 /**
  * @brief 阶梯查询条件类型
  */
 enum class ChargeConditionType {
-  NONE = 0,             // 不限制
-  DISTANCE = 1,         // 距离
-  PICK_NODE_COUNT = 2,  // 提货点数
-  DROP_NODE_COUNT = 3,  // 卸货点数
-  DIMENSION = 4,        // 维度
+  kNone = 0,           // 不限制
+  kDistance = 1,       // 距离
+  kPickNodeCount = 2,  // 提货点数
+  kDropNodeCount = 3,  // 卸货点数
+  kDimension = 4,      // 维度
 };
 
 /**
  * @brief 计费项类型
  */
 enum class ChargeItemType {
-  FLAT = 0,                // Price
-  DISTANCE = 1,            // Price * 里程(km)
-  PICK_STOP = 2,           // Price * max(0, 提货节点数 − 1)
-  DROP_STOP = 3,           // Price * max(0, 卸货节点数 − 1)
-  DIMENSION = 4,           // Price * 维度总量(自然单位)
-  DIMENSION_DISTANCE = 5,  // Price * 维度总量(自然单位) × 里程(km)
+  kFlat = 0,               // Price
+  kDistance = 1,           // Price * 里程(km)
+  kPickStop = 2,           // Price * max(0, 提货节点数 − 1)
+  kDropStop = 3,           // Price * max(0, 卸货节点数 − 1)
+  kDimension = 4,          // Price * 维度总量(自然单位)
+  kDimensionDistance = 5,  // Price * 维度总量(自然单位) × 里程(km)
 };
 
 /**
@@ -133,7 +133,7 @@ struct ChargeRule {
   /**
    * @brief 线路类型
    */
-  ChargePathType path_type{ChargePathType::NONE};
+  ChargePathType path_type{ChargePathType::kNone};
   /**
    * @brief 线路标签在 location labelset 中的索引，-1 表示不使用
    */
@@ -145,7 +145,7 @@ struct ChargeRule {
   /**
    * @brief 阶梯查询条件
    */
-  ChargeConditionType condition_type{ChargeConditionType::NONE};
+  ChargeConditionType condition_type{ChargeConditionType::kNone};
   /**
    * @brief 阶梯条件使用的维度索引，-1 表示不使用
    */

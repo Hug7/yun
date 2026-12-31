@@ -12,7 +12,7 @@
  * @brief 精度的幂
  * @details 0:10^0:1, 1:10^1:10, 2:10^2:100, 3:10^3:1000, 4:10^4:10000
  */
-constexpr int PRECISION_POW[5] = {1, 10, 100, 1000, 10000};
+constexpr int kPrecisionPow[5] = {1, 10, 100, 1000, 10000};
 
 namespace NumUtil {
 /**
@@ -22,7 +22,7 @@ namespace NumUtil {
  * @return
  */
 inline double decimal_places(const double value, const int precision) {
-  return std::round(value * PRECISION_POW[precision]) / PRECISION_POW[precision];
+  return std::round(value * kPrecisionPow[precision]) / kPrecisionPow[precision];
 }
 /**
  * @brief 将 double 放大为 64 位整数
@@ -31,7 +31,7 @@ inline double decimal_places(const double value, const int precision) {
  * @return value * 10^precision
  */
 inline std::int64_t scale_to_long(const double value, const int precision) {
-  return static_cast<std::int64_t>(value * PRECISION_POW[precision]);
+  return static_cast<std::int64_t>(value * kPrecisionPow[precision]);
 }
 /**
  * @brief 将 64 位整数缩小为 double
@@ -41,7 +41,7 @@ inline std::int64_t scale_to_long(const double value, const int precision) {
  * @return round(value / 10^precision, precision)
  */
 inline double unscale_from_long(const std::int64_t value, const int precision) {
-  const double result = static_cast<double>(value) / static_cast<double>(PRECISION_POW[precision]);
+  const double result = static_cast<double>(value) / static_cast<double>(kPrecisionPow[precision]);
   return decimal_places(result, precision);
 }
 /**

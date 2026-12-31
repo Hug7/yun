@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "algo_alns_repair_regret_k.h"
 #include "algo_parallel_executor.h"
 #include "algo_segment_builder.h"
+#include "hc_load_unload_policy.h"
 #include "pdm_resource.h"
 #include "pdm_solution.h"
 #include "prob_load_editor.h"
@@ -88,6 +90,91 @@ RepairRun run_noise_greedy(const AlnsRepairFixture& fixture, const int seed = 37
                              AlnsRepairNoiseGreedyParam{seed, noise_strength, min_noise_scale});
     op.execute(matrix);
   });
+}
+
+std::unique_ptr<Solution> run_repair_on_solution(
+    const AlnsRepairFixture& fixture,
+    const std::function<void(RepairMatrix*, ParallelExecutor*)>& execute) {
+  std::unique_ptr<Solution> sol = fixture.make_solution();
+  SegmentBuilder segment_builder;
+  std::vector<Segment> segments = segment_builder.call(sol.get());
+  EXPECT_EQ(static_cast<int>(segments.size()), AlnsRepairFixture::unassigned_order_count());
+
+  ParallelExecutor executor(1);
+  RepairMatrix matrix(&executor, fixture.load_editor(), fixture.load_context(), sol.get(),
+                      std::move(segments));
+  matrix.init();
+  execute(&matrix, &executor);
+  return sol;
+}
+
+void expect_pdp_load_invariants(const Load* load) {
+  ASSERT_NE(load, nullptr);
+  std::vector<const Node*> nodes;
+  for (const Node* node = load->first_node->next.get(); node != load->last_node;
+       node = node->next.get()) {
+    nodes.push_back(node);
+  }
+  ASSERT_FALSE(nodes.empty());
+  EXPECT_EQ(nodes.front()->activity_type, ActivityType::kPick);
+  EXPECT_EQ(nodes.back()->activity_type, ActivityType::kDrop);
+  EXPECT_EQ(load->last_node->prev, nodes.back());
+  EXPECT_EQ(load->last_node->next.get(), nullptr);
+
+  std::unordered_map<const Order*, std::size_t> pick_node_indices;
+  std::unordered_map<const Order*, std::pair<int, int>> order_activity_counts;
+  for (std::size_t i = 0; i < nodes.size(); ++i) {
+    const Node* node = nodes[i];
+    EXPECT_EQ(node->prev, i == 0 ? load->first_node.get() : nodes[i - 1]);
+    for (const Activity* activity = node->first.get(); activity != nullptr;
+         activity = activity->next.get()) {
+      EXPECT_EQ(activity->owner_node, node);
+      EXPECT_EQ(activity->activity_type, node->activity_type);
+      ASSERT_NE(activity->order, nullptr);
+      ASSERT_NE(activity->related, nullptr);
+      EXPECT_EQ(activity->related->order, activity->order);
+      EXPECT_EQ(activity->related->related, activity);
+      EXPECT_NE(activity->related->activity_type, activity->activity_type);
+      EXPECT_NE(activity->related->owner_node, nullptr);
+      auto& counts = order_activity_counts[activity->order];
+      if (activity->activity_type == ActivityType::kPick) {
+        pick_node_indices[activity->order] = i;
+        ++counts.first;
+      } else if (activity->activity_type == ActivityType::kDrop) {
+        const auto pick_it = pick_node_indices.find(activity->order);
+        EXPECT_NE(pick_it, pick_node_indices.end())
+            << "order " << activity->order->ind << " has drop before pick";
+        if (pick_it != pick_node_indices.end()) {
+          EXPECT_LT(pick_it->second, i);
+        }
+        ++counts.second;
+      }
+    }
+  }
+  for (const auto& [order, counts] : order_activity_counts) {
+    EXPECT_EQ(counts.first, 1) << "order " << order->ind;
+    EXPECT_EQ(counts.second, 1) << "order " << order->ind;
+  }
+}
+
+void expect_pdp_solution(const Solution& sol, const bool check_policy, const bool fifo) {
+  EXPECT_EQ(sol.unassigned_orders.size(), 0U);
+  int total_order_count = 0;
+  std::vector<int> assigned_order_inds;
+  for (const auto& load : sol.loads) {
+    EXPECT_TRUE(load->is_feasible());
+    expect_pdp_load_invariants(load.get());
+    if (check_policy) {
+      EXPECT_TRUE(satisfies_load_unload_policy(load.get(), fifo));
+    }
+    total_order_count += load->get_order_count();
+    for (const Order* order : load->get_orders()) {
+      assigned_order_inds.push_back(order->ind);
+    }
+  }
+  EXPECT_EQ(total_order_count, 5);
+  std::sort(assigned_order_inds.begin(), assigned_order_inds.end());
+  EXPECT_EQ(assigned_order_inds, (std::vector<int>{0, 1, 2, 3, 4}));
 }
 
 /**
@@ -672,4 +759,31 @@ TEST(AlgoAlnsRepairMatrixTest, IncrementalFeasibleCountMatchesFullRecount) {
   op.execute(&matrix);
   EXPECT_EQ(matrix.unfold_matrix_cell_count(), full_feasible_count(matrix));
   EXPECT_EQ(matrix.unfold_matrix_cell_count(), 0);
+}
+
+TEST(AlgoAlnsRepairMatrixTest, PdpGreedyRepairAssignsAllUnassignedOrders) {
+  for (const LoadUnloadPolicyType policy :
+       {LoadUnloadPolicyType::kFifo, LoadUnloadPolicyType::kFilo, LoadUnloadPolicyType::kNone}) {
+    SCOPED_TRACE(static_cast<int>(policy));
+    AlnsRepairFixture fixture(PickDropPatternType::kPdp, policy);
+    std::unique_ptr<Solution> sol =
+        run_repair_on_solution(fixture, [](RepairMatrix* matrix, ParallelExecutor* executor) {
+          AlnsRepairGreedy op(nullptr, executor, AlnsRepairGreedyParam{37, 0.2});
+          op.execute(matrix);
+        });
+    ASSERT_NE(sol, nullptr);
+    expect_pdp_solution(*sol, policy != LoadUnloadPolicyType::kNone,
+                        policy == LoadUnloadPolicyType::kFifo);
+  }
+}
+
+TEST(AlgoAlnsRepairMatrixTest, PdpRegretKRepairProducesFeasibleChain) {
+  AlnsRepairFixture fixture(PickDropPatternType::kPdp, LoadUnloadPolicyType::kNone);
+  std::unique_ptr<Solution> sol =
+      run_repair_on_solution(fixture, [](RepairMatrix* matrix, ParallelExecutor* executor) {
+        AlnsRepairRegretK op(nullptr, executor, AlnsRepairRegretKParam{2});
+        op.execute(matrix);
+      });
+  ASSERT_NE(sol, nullptr);
+  expect_pdp_solution(*sol, false, false);
 }

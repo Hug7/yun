@@ -16,10 +16,10 @@
  * @brief alns 模拟退火 solution 接受的状态码
  */
 enum class AlnsSaAcceptStatusCode {
-  DOMINATE_BEST_SOLUTION,     // 优于 best solution
-  DOMINATE_CURRENT_SOLUTION,  // 优于 current solution
-  PROBABILITY_ACCEPT,         // 概率接受
-  REJECT,                     // 不接受
+  kDominateBestSolution,     // 优于 best solution
+  kDominateCurrentSolution,  // 优于 current solution
+  kProbabilityAccept,        // 概率接受
+  kReject,                   // 不接受
 };
 
 /**

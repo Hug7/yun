@@ -18,10 +18,25 @@ class SolverContext;
  * @brief alns repair算子编码
  */
 enum class AlnsRepairOperatorCode {
-  RepairGreedy,
-  RepairRegretK,
-  RepairNoiseGreedy,
+  kRepairGreedy,
+  kRepairRegretK,
+  kRepairNoiseGreedy,
 };
+
+namespace magic_enum::customize {
+template <>
+constexpr customize_t enum_name<AlnsRepairOperatorCode>(AlnsRepairOperatorCode value) noexcept {
+  switch (value) {
+    case AlnsRepairOperatorCode::kRepairGreedy:
+      return "RepairGreedy";
+    case AlnsRepairOperatorCode::kRepairRegretK:
+      return "RepairRegretK";
+    case AlnsRepairOperatorCode::kRepairNoiseGreedy:
+      return "RepairNoiseGreedy";
+  }
+  return invalid_tag;
+}
+}  // namespace magic_enum::customize
 
 /**
  * @brief alns repair算子父类

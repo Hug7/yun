@@ -49,17 +49,17 @@ class Activity {
 
   Activity(ActivityType activity_type, const Order* order);
 
-  void set_prev(Activity* prev);
+  void set_prev(Activity* _prev);
 
-  void set_next(Activity::UPtr next);
+  void set_next(Activity::UPtr _next);
 
-  void set_related(Activity* related);
+  void set_related(Activity* _related);
 
   void set_owner_node(Node* owner_node);
 
-  bool hase_next();
+  bool has_next() const;
 
-  bool hase_prev();
+  bool has_prev() const;
 };
 
 namespace ActivityFactory {

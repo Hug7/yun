@@ -10,7 +10,7 @@
 #include "algo_graph_knn.h"
 #include "algo_ls_move.h"
 
-class LsNeighborhood;
+class LsMoveAdapter;
 class Solution;
 
 /**
@@ -29,18 +29,27 @@ class UnitOrderTable {
  public:
   UnitOrderTable() = default;
 
+  /** @brief 单侧单元表：全部单元视为同一侧 */
   explicit UnitOrderTable(std::vector<std::vector<std::vector<int>>> units);
+
+  /** @brief 双侧单元表：每车单元序列里前 pick_counts[i] 个是提货单元 */
+  UnitOrderTable(std::vector<std::vector<std::vector<int>>> units, std::vector<int> pick_counts);
 
   /**
    * @brief 从当前解构建全部 Load 的「单元 → 订单」表
    */
   [[nodiscard]] static UnitOrderTable from_solution(const Solution& sol,
-                                                    const LsNeighborhood& neighborhood);
+                                                    const LsMoveAdapter& move_adapter);
 
   /**
    * @brief 该 Load 的单元数；下标越界返回 0
    */
   [[nodiscard]] int unit_count(int load_ind) const;
+
+  /**
+   * @brief 该 Load 单元序列里提货侧单元的个数；下标越界返回 0
+   */
+  [[nodiscard]] int pick_unit_count(int load_ind) const;
 
   /**
    * @brief 该单元的订单下标；下标越界返回 nullptr
@@ -49,7 +58,23 @@ class UnitOrderTable {
 
  private:
   std::vector<std::vector<std::vector<int>>> units_;
+  std::vector<int> pick_counts_;
 };
+
+/**
+ * @brief 单元序列中某一侧的连续下标区间 [base, base + count)
+ * @details 单元序列按「提货单元在前、卸货单元在后」排布，每侧内部下标连续
+ */
+struct UnitSide {
+  int base{0};
+  int count{0};
+};
+
+/** @brief unit_ind 所在侧的区间 */
+[[nodiscard]] UnitSide unit_side(const UnitOrderTable& table, int load_ind, int unit_ind);
+
+/** @brief 指定侧（is_pick 是否为提货侧）的区间 */
+[[nodiscard]] UnitSide pick_side(const UnitOrderTable& table, int load_ind, bool is_pick);
 
 /**
  * @brief 两个订单是否互为 KNN 近邻

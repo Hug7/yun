@@ -92,7 +92,7 @@ class NodeDerivedCacheTest : public ::testing::Test {
   }
 
   static Node::UPtr MakePickNode(const Location* loc, const std::vector<Order*>& orders) {
-    auto node = std::make_unique<Node>(ActivityType::PICK, loc);
+    auto node = std::make_unique<Node>(ActivityType::kPick, loc);
     for (Order* order : orders) {
       node->add_back_activity(ActivityFactory::create_pair_activity(order).first);
     }
@@ -100,7 +100,7 @@ class NodeDerivedCacheTest : public ::testing::Test {
   }
 
   static Node::UPtr MakeDropNode(const Location* loc, const Order* order) {
-    auto node = std::make_unique<Node>(ActivityType::DROP, loc);
+    auto node = std::make_unique<Node>(ActivityType::kDrop, loc);
     node->add_back_activity(ActivityFactory::create_pair_activity(order).second);
     return node;
   }
@@ -213,7 +213,7 @@ TEST_F(NodeDerivedCacheTest, WorkTimeSumsFixedAndActivityTimes) {
   Order* b = this->MakeOrder(1, pick, drop, TimeWindow(0, 200), TimeWindow(0, 100));
   b->drop_work_time = 7;
 
-  Node::UPtr node = std::make_unique<Node>(ActivityType::DROP, drop);
+  Node::UPtr node = std::make_unique<Node>(ActivityType::kDrop, drop);
   node->add_back_activity(ActivityFactory::create_pair_activity(a).second);
   EXPECT_EQ(node->get_work_time(), 3 + 5);
   ASSERT_FALSE(node->derived_cache.work_time_dirty);

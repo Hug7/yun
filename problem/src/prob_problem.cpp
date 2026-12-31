@@ -10,6 +10,10 @@
 #include <stdexcept>
 
 #include "pdm_solution.h"
+#include "prob_pattern_pd_mpmd.h"
+#include "prob_pattern_pd_mpsd.h"
+#include "prob_pattern_pd_pdp.h"
+#include "prob_pattern_pd_spmd.h"
 #include "prob_policy.h"
 
 // ====== implement of Problem ======
@@ -32,11 +36,17 @@ Problem::Problem(const Scenario* scenario, Parameter* parameter)
     : scenario(scenario), parameter(parameter) {
   this->lu_policy = LoadUnloadPolicyFactory::create_policy(parameter->load_unload_policy);
   switch (this->parameter->pick_drop_pattern) {
-    case PickDropPatternType::SPMD:
-      this->pd_pattern = std::make_unique<PatternSPMD>();
+    case PickDropPatternType::kSpmd:
+      this->pd_pattern = std::make_unique<PatternSPMD>(this->parameter);
       break;
-    case PickDropPatternType::MPMD:
-      throw std::invalid_argument("unsupported pick drop pattern!");
+    case PickDropPatternType::kMpsd:
+      this->pd_pattern = std::make_unique<PatternMPSD>(this->parameter);
+      break;
+    case PickDropPatternType::kMpmd:
+      this->pd_pattern = std::make_unique<PatternMPMD>(this->parameter);
+      break;
+    case PickDropPatternType::kPdp:
+      this->pd_pattern = std::make_unique<PatternPDP>(this->parameter);
       break;
     default:
       throw std::invalid_argument("invalid pick drop pattern!");

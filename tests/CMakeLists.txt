@@ -47,9 +47,13 @@ add_executable(algo_ls_operator_test algorithm/algo_ls_operator_test.cpp)
 target_link_libraries(algo_ls_operator_test PRIVATE yun_algorithm GTest::gtest_main)
 add_test(NAME algo_ls_operator_test COMMAND algo_ls_operator_test)
 
-add_executable(algo_ls_dist_prune_test algorithm/algo_ls_dist_prune_test.cpp)
-target_link_libraries(algo_ls_dist_prune_test PRIVATE yun_algorithm GTest::gtest_main)
-add_test(NAME algo_ls_dist_prune_test COMMAND algo_ls_dist_prune_test)
+add_executable(algo_ls_move_adapter_test algorithm/algo_ls_move_adapter_test.cpp)
+target_link_libraries(algo_ls_move_adapter_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_ls_move_adapter_test COMMAND algo_ls_move_adapter_test)
+
+add_executable(algo_ls_search_test algorithm/algo_ls_search_test.cpp)
+target_link_libraries(algo_ls_search_test PRIVATE yun_algorithm GTest::gtest_main)
+add_test(NAME algo_ls_search_test COMMAND algo_ls_search_test)
 
 add_executable(lapjv_smoke_test algorithm/lapjv_smoke_test.cpp)
 target_link_libraries(lapjv_smoke_test PRIVATE yun_common GTest::gtest_main)
@@ -135,6 +139,10 @@ add_executable(hc_precheck_test problem/hc_precheck_test.cpp)
 target_link_libraries(hc_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_precheck_test COMMAND hc_precheck_test)
 
+add_executable(hc_pdp_capacity_test problem/hc_pdp_capacity_test.cpp)
+target_link_libraries(hc_pdp_capacity_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME hc_pdp_capacity_test COMMAND hc_pdp_capacity_test)
+
 add_executable(hc_time_window_slot_precheck_test problem/hc_time_window_slot_precheck_test.cpp)
 target_link_libraries(hc_time_window_slot_precheck_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_time_window_slot_precheck_test COMMAND hc_time_window_slot_precheck_test)
@@ -143,13 +151,36 @@ add_executable(hc_time_window_eval_test problem/hc_time_window_eval_test.cpp)
 target_link_libraries(hc_time_window_eval_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME hc_time_window_eval_test COMMAND hc_time_window_eval_test)
 
+add_executable(hc_load_unload_policy_eval_test problem/hc_load_unload_policy_eval_test.cpp)
+target_link_libraries(hc_load_unload_policy_eval_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME hc_load_unload_policy_eval_test COMMAND hc_load_unload_policy_eval_test)
+
 add_executable(prob_pattern_spmd_test problem/prob_pattern_spmd_test.cpp)
 target_link_libraries(prob_pattern_spmd_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME prob_pattern_spmd_test COMMAND prob_pattern_spmd_test)
 
+add_executable(prob_pattern_mpsd_test problem/prob_pattern_mpsd_test.cpp)
+target_link_libraries(prob_pattern_mpsd_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME prob_pattern_mpsd_test COMMAND prob_pattern_mpsd_test)
+
+add_executable(prob_pattern_mpmd_test problem/prob_pattern_mpmd_test.cpp)
+target_link_libraries(prob_pattern_mpmd_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME prob_pattern_mpmd_test COMMAND prob_pattern_mpmd_test)
+
+add_executable(prob_pattern_pdp_test problem/prob_pattern_pdp_test.cpp)
+target_link_libraries(prob_pattern_pdp_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME prob_pattern_pdp_test COMMAND prob_pattern_pdp_test)
+
 add_executable(visual_manager_test problem/visual_manager_test.cpp)
 target_link_libraries(visual_manager_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME visual_manager_test COMMAND visual_manager_test)
+
+add_executable(visual_manager_activity_order_test
+    problem/visual_manager_activity_order_test.cpp)
+target_link_libraries(visual_manager_activity_order_test PRIVATE
+    yun_problem GTest::gtest_main)
+add_test(NAME visual_manager_activity_order_test
+    COMMAND visual_manager_activity_order_test)
 
 add_executable(charge_manager_test scenario/charge_manager_test.cpp)
 target_link_libraries(charge_manager_test PRIVATE yun_scenario GTest::gtest_main)
@@ -157,6 +188,12 @@ target_compile_definitions(charge_manager_test PRIVATE
     YUN_CHARGE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/charge_case"
     YUN_CHARGE_OVERLAP_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/charge_case_overlap")
 add_test(NAME charge_manager_test COMMAND charge_manager_test)
+
+add_executable(scr_standard_csv_reader_test scenario/scr_standard_csv_reader_test.cpp)
+target_link_libraries(scr_standard_csv_reader_test PRIVATE yun_scenario GTest::gtest_main)
+target_compile_definitions(scr_standard_csv_reader_test PRIVATE
+    YUN_SCENARIO_TEMPLATE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources/template/scenario")
+add_test(NAME scr_standard_csv_reader_test COMMAND scr_standard_csv_reader_test)
 
 add_executable(libfork_smoke_test algorithm/libfork_smoke_test.cpp)
 target_link_libraries(libfork_smoke_test PRIVATE yun_algorithm GTest::gtest_main)
@@ -195,6 +232,10 @@ add_test(NAME stra_route_elimination_config_test COMMAND stra_route_elimination_
 add_executable(pdm_load_pool_test problem/pdm_load_pool_test.cpp)
 target_link_libraries(pdm_load_pool_test PRIVATE yun_problem GTest::gtest_main)
 add_test(NAME pdm_load_pool_test COMMAND pdm_load_pool_test)
+
+add_executable(pdm_load_pd_pdp_test problem/pdm_load_pd_pdp_test.cpp)
+target_link_libraries(pdm_load_pd_pdp_test PRIVATE yun_problem GTest::gtest_main)
+add_test(NAME pdm_load_pd_pdp_test COMMAND pdm_load_pd_pdp_test)
 
 add_executable(algo_spp_test algorithm/algo_spp_test.cpp)
 target_link_libraries(algo_spp_test PRIVATE yun_algorithm GTest::gtest_main)

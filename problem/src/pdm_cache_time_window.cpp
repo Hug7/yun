@@ -69,20 +69,20 @@ const std::vector<TimeWindow>* NodeTimeWindowStoreBuffer::get_or_create_other(
 // ====== implement of NodeTimeWindowCache ======
 NodeTimeWindowCache::NodeTimeWindowCache(const PlanDatetimeRange* plan_datetime_range)
     : plan_datetime_range(plan_datetime_range), pick(), drop(), other() {
-  this->pick.reserve(CacheParameter::PICK_DROP_RESERVED_ENTRY_COUNT);
-  this->drop.reserve(CacheParameter::PICK_DROP_RESERVED_ENTRY_COUNT);
+  this->pick.reserve(CacheParameter::kPickDropReservedEntryCount);
+  this->drop.reserve(CacheParameter::kPickDropReservedEntryCount);
 }
 
 void NodeTimeWindowCache::recycle_if_full(
     std::unordered_map<NodeTimeWindowKey, std::vector<TimeWindow>>& table) {
-  const auto max_entries = static_cast<std::size_t>(CacheParameter::PICK_DROP_MAX_ENTRY_COUNT);
+  const auto max_entries = static_cast<std::size_t>(CacheParameter::kPickDropMaxEntryCount);
   if (table.size() < max_entries) {
     return;
   }
   // 只淘汰到水位线(约 3/4): 按桶序等间隔删除, 统计上等价于随机淘汰, 热点条目大概率保留;
   // 整表清空会让所有热点同时失效, 把重算集中到清空后的那一小段。读路径仍不写本表,
   // 因此并行阶段无需任何额外的同步或访问计数。
-  const auto target = static_cast<std::size_t>(CacheParameter::PICK_DROP_RECYCLE_TARGET_COUNT);
+  const auto target = static_cast<std::size_t>(CacheParameter::kPickDropRecycleTargetCount);
   std::size_t remaining = table.size() - target;
   const std::size_t step = std::max<std::size_t>(1, table.size() / remaining);
   std::size_t index = 0;

@@ -84,59 +84,59 @@ inline double parse_double(const std::string& text, const char* file_name, const
 
 inline ChargePathType parse_path_type(const std::string& text, const size_t row) {
   if (text.empty()) {
-    return ChargePathType::NONE;
+    return ChargePathType::kNone;
   }
   if (text == "OD_PAIR") {
-    return ChargePathType::OD_PAIR;
+    return ChargePathType::kOdPair;
   }
   if (text == "ORDERED_ROUTE") {
-    return ChargePathType::ORDERED_ROUTE;
+    return ChargePathType::kOrderedRoute;
   }
-  fail(ChargeRuleSchema::file_name, row, "invalid ChargePathType: " + text);
-  return ChargePathType::NONE;
+  fail(ChargeRuleSchema::kFileName, row, "invalid ChargePathType: " + text);
+  return ChargePathType::kNone;
 }
 
 inline ChargeConditionType parse_condition_type(const std::string& text, const size_t row) {
   if (text.empty()) {
-    return ChargeConditionType::NONE;
+    return ChargeConditionType::kNone;
   }
   if (text == "DISTANCE") {
-    return ChargeConditionType::DISTANCE;
+    return ChargeConditionType::kDistance;
   }
   if (text == "PICK_NODE_COUNT") {
-    return ChargeConditionType::PICK_NODE_COUNT;
+    return ChargeConditionType::kPickNodeCount;
   }
   if (text == "DROP_NODE_COUNT") {
-    return ChargeConditionType::DROP_NODE_COUNT;
+    return ChargeConditionType::kDropNodeCount;
   }
   if (text == "DIMENSION") {
-    return ChargeConditionType::DIMENSION;
+    return ChargeConditionType::kDimension;
   }
-  fail(ChargeRuleSchema::file_name, row, "invalid TierConditionType: " + text);
-  return ChargeConditionType::NONE;
+  fail(ChargeRuleSchema::kFileName, row, "invalid TierConditionType: " + text);
+  return ChargeConditionType::kNone;
 }
 
 inline ChargeItemType parse_item_type(const std::string& text, const size_t row) {
   if (text == "FLAT") {
-    return ChargeItemType::FLAT;
+    return ChargeItemType::kFlat;
   }
   if (text == "DISTANCE") {
-    return ChargeItemType::DISTANCE;
+    return ChargeItemType::kDistance;
   }
   if (text == "PICK_STOP") {
-    return ChargeItemType::PICK_STOP;
+    return ChargeItemType::kPickStop;
   }
   if (text == "DROP_STOP") {
-    return ChargeItemType::DROP_STOP;
+    return ChargeItemType::kDropStop;
   }
   if (text == "DIMENSION") {
-    return ChargeItemType::DIMENSION;
+    return ChargeItemType::kDimension;
   }
   if (text == "DIMENSION_DISTANCE") {
-    return ChargeItemType::DIMENSION_DISTANCE;
+    return ChargeItemType::kDimensionDistance;
   }
-  fail(ChargeItemSchema::file_name, row, "invalid ItemType: " + text);
-  return ChargeItemType::FLAT;
+  fail(ChargeItemSchema::kFileName, row, "invalid ItemType: " + text);
+  return ChargeItemType::kFlat;
 }
 
 inline std::int64_t power10(const int precision) {
@@ -149,53 +149,53 @@ inline std::int64_t power10(const int precision) {
 
 inline std::int64_t parse_bound(const std::string& text, const ChargeConditionType condition_type,
                                 const Dimension* dimension, const bool is_upper, const size_t row) {
-  if (condition_type == ChargeConditionType::NONE || text.empty()) {
+  if (condition_type == ChargeConditionType::kNone || text.empty()) {
     return is_upper ? std::numeric_limits<std::int64_t>::max() : 0;
   }
   switch (condition_type) {
-    case ChargeConditionType::DISTANCE: {
-      const double km = parse_double(text, ChargeTierSchema::file_name, row, "bound");
+    case ChargeConditionType::kDistance: {
+      const double km = parse_double(text, ChargeTierSchema::kFileName, row, "bound");
       if (km < 0) {
-        fail(ChargeTierSchema::file_name, row, "bound must be non-negative");
+        fail(ChargeTierSchema::kFileName, row, "bound must be non-negative");
       }
       return static_cast<std::int64_t>(
-          std::llround(km * static_cast<double>(ChargeParameter::METER_PER_KM)));
+          std::llround(km * static_cast<double>(ChargeParameter::kMeterPerKm)));
     }
-    case ChargeConditionType::PICK_NODE_COUNT:
-    case ChargeConditionType::DROP_NODE_COUNT: {
-      const std::int64_t value = parse_long(text, ChargeTierSchema::file_name, row, "bound");
+    case ChargeConditionType::kPickNodeCount:
+    case ChargeConditionType::kDropNodeCount: {
+      const std::int64_t value = parse_long(text, ChargeTierSchema::kFileName, row, "bound");
       if (value < 0) {
-        fail(ChargeTierSchema::file_name, row, "bound must be non-negative");
+        fail(ChargeTierSchema::kFileName, row, "bound must be non-negative");
       }
       return value;
     }
-    case ChargeConditionType::DIMENSION: {
+    case ChargeConditionType::kDimension: {
       if (dimension == nullptr) {
-        fail(ChargeTierSchema::file_name, row, "dimension is required for dimension bound");
+        fail(ChargeTierSchema::kFileName, row, "dimension is required for dimension bound");
       }
-      const double value = parse_double(text, ChargeTierSchema::file_name, row, "bound");
+      const double value = parse_double(text, ChargeTierSchema::kFileName, row, "bound");
       if (value < 0) {
-        fail(ChargeTierSchema::file_name, row, "bound must be non-negative");
+        fail(ChargeTierSchema::kFileName, row, "bound must be non-negative");
       }
       const std::int64_t scale = power10(dimension->precision);
       return static_cast<std::int64_t>(std::llround(value * static_cast<double>(scale)));
     }
-    case ChargeConditionType::NONE:
+    case ChargeConditionType::kNone:
       break;
   }
   return is_upper ? std::numeric_limits<std::int64_t>::max() : 0;
 }
 
 inline std::int64_t parse_price(const std::string& text, const size_t row) {
-  const double yuan = parse_double(text, ChargeItemSchema::file_name, row, "Price");
+  const double yuan = parse_double(text, ChargeItemSchema::kFileName, row, "Price");
   if (yuan < 0) {
-    fail(ChargeItemSchema::file_name, row, "Price must be non-negative");
+    fail(ChargeItemSchema::kFileName, row, "Price must be non-negative");
   }
   if (yuan > 1e9) {
-    fail(ChargeItemSchema::file_name, row, "Price is too large");
+    fail(ChargeItemSchema::kFileName, row, "Price is too large");
   }
   return static_cast<std::int64_t>(
-      std::llround(yuan * static_cast<double>(ChargeParameter::MONEY_SCALE)));
+      std::llround(yuan * static_cast<double>(ChargeParameter::kMoneyScale)));
 }
 
 }  // namespace ChargeReaderInternal

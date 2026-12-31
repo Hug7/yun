@@ -152,5 +152,5 @@ TEST(AlnsSaTest, EqualSolutionIsAccepted) {
   AlnsParameter param;
   Solution sol;
   AlnsSimulatedAnnealing sa(&param, &sol, nullptr, SolutionConstraints{});
-  EXPECT_EQ(sa.cal_accept_status(&sol, &sol, &sol), AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT);
+  EXPECT_EQ(sa.cal_accept_status(&sol, &sol, &sol), AlnsSaAcceptStatusCode::kProbabilityAccept);
 }

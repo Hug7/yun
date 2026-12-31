@@ -11,11 +11,11 @@
 #include "c_random_utils.h"
 
 /**
- * @brief 车次某一侧连续 node 上的片段区间
+ * @brief 车次某一侧 node 列表上的片段区间
  */
 struct RuinNodeSpan {
   /**
-   * @brief 片段起点在该侧连续 node 中的下标
+   * @brief 片段起点在该侧 node 列表中的下标
    */
   int start;
   /**
@@ -25,9 +25,9 @@ struct RuinNodeSpan {
 };
 
 /**
- * @brief 在长度为 `node_count` 的连续 node 序列中随机取一个片段
+ * @brief 在长度为 `node_count` 的该侧 node 列表中随机取一个片段
  * @details 起点取 `[0, node_count-1]` 均匀, 长度取 `[1, node_count-start]` 均匀
- * @param node_count 该侧连续 node 数, 调用方需保证 `>= 1`
+ * @param node_count 该侧 node 数, 调用方需保证 `>= 1`
  * @param random 随机源
  * @return 片段区间
  */
@@ -40,7 +40,7 @@ struct AlnsRuinRandomSegmentRemovalParam {
   /**
    * @brief 随机种子
    */
-  int seed{RandomParameter::DEFAULT_RANDOM_SEED};
+  int seed{RandomParameter::kDefaultRandomSeed};
   /**
    * @brief 目标移除订单数的最小比例
    */
@@ -61,8 +61,8 @@ struct AlnsRuinRandomSegmentRemovalParam {
 
 /**
  * @brief alns ruin算子随机片段移除
- * @details 逐条随机遍历车次, 取提/卸 node 数较多的一侧, 在该侧连续 node
- * 上随机取片段并移除片段内的订单
+ * @details 逐条随机遍历车次, 取提/卸 node 数较多的一侧, 在该侧整链过滤出的 node 列表上
+ * 随机取片段并移除片段内的订单
  */
 class AlnsRuinRandomSegmentRemoval : public AlnsRuinOperator {
  public:

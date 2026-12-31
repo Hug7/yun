@@ -41,7 +41,7 @@ InfeasibleCargoOrder::UPtr SolverPrecheck::check_cargo_order(CargoOrder* cargo_o
     // check vehicle resource
     if (vehicle->unusable()) {
       infeasible_cargo_order->record_vehicle_infeasible_reasons(
-          InfeasibleReasonCollection::VEHICLE_RESOURCE, vehicle);
+          InfeasibleReasonCollection::kVehicleResource, vehicle);
       continue;
     }
     auto cur_load = this->context->load_editor->build(orders, vehicle, &precheck_tw_buffer);

@@ -15,17 +15,17 @@
  * @brief 标签值约束作用的实体域
  */
 enum class LabelValueEntity {
-  Location,
-  Order,
+  kLocation,
+  kOrder,
 };
 
 /**
  * @brief Location 站点侧别：提货侧、卸货侧或两侧
  */
 enum class LabelValueSide {
-  Both,
-  Pick,
-  Drop,
+  kBoth,
+  kPick,
+  kDrop,
 };
 
 /**
@@ -37,7 +37,7 @@ struct LabelValueScope {
   const Labelset* labelset;
   int label_ind;
   LabelValueEntity entity;
-  LabelValueSide side = LabelValueSide::Both;
+  LabelValueSide side = LabelValueSide::kBoth;
 };
 
 /**

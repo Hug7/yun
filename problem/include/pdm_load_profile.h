@@ -16,18 +16,18 @@
 #include "se_scenario.h"
 
 enum class LoadRouteProfileField {
-  PEAK_LOAD_DIMS,
-  PICK_LOC_LABELSET_VALUE_BITSET,
-  DROP_LOC_LABELSET_VALUE_BITSET,
-  ORDER_LABELSET_VALUE_BITSET,
-  AVAILABLE_VEHICLE_BITSET,
-  PICK_NODE_COUNT,
-  DROP_NODE_COUNT,
-  NODE_DIST_TIME,  // 站点间的距离和耗时
-  TOTAL_TRAVEL_DIST,
-  TOTAL_TRAVEL_TIME,
-  TIME_WINDOW,
-  FIELDS_COUNT  // sentinel does not participate in dirty mark
+  kPeakLoadDims,
+  kPickLocLabelsetValueBitset,
+  kDropLocLabelsetValueBitset,
+  kOrderLabelsetValueBitset,
+  kAvailableVehicleBitset,
+  kPickNodeCount,
+  kDropNodeCount,
+  kNodeDistTime,  // 站点间的距离和耗时
+  kTotalTravelDist,
+  kTotalTravelTime,
+  kTimeWindow,
+  kFieldsCount  // sentinel does not participate in dirty mark
 };
 
 /**
@@ -112,7 +112,7 @@ class LoadConstrProfile {
    * @details the objective value is the sum of the total hard penalty, total
    * soft penalty and total cost
    */
-  double obj_val{LoadParameter::INIT_LOAD_OBJ_VAL};
+  double obj_val{LoadParameter::kInitLoadObjVal};
 
   bool infeasible{false};
 

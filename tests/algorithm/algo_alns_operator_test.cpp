@@ -30,7 +30,7 @@ constexpr double kMinWeight = 0.05;
 class FakeRuin final : public AlnsRuinOperator {
  public:
   FakeRuin()
-      : AlnsRuinOperator(AlnsRuinOperatorCode::RuinRandomRemovalLoad, nullptr,
+      : AlnsRuinOperator(AlnsRuinOperatorCode::kRuinRandomRemovalLoad, nullptr,
                          AlnsRuinShawRemovalParam{}) {}
 
   std::unordered_map<int, AlnsRuinLoadActivity::UPtr> execute(Solution* /*sol*/) override {
@@ -45,7 +45,7 @@ class FakeRuin final : public AlnsRuinOperator {
  */
 class FakeRepair final : public AlnsRepairOperator {
  public:
-  FakeRepair() : AlnsRepairOperator(AlnsRepairOperatorCode::RepairGreedy, nullptr, nullptr) {}
+  FakeRepair() : AlnsRepairOperator(AlnsRepairOperatorCode::kRepairGreedy, nullptr, nullptr) {}
 
   void execute(RepairMatrix* /*repair_matrix*/) override {}
 
@@ -166,17 +166,17 @@ TEST(AlnsOperatorManagerTest, RouletteProducesIndicesInsideRange) {
 TEST(AlnsOperatorManagerTest, CalOperatorScoreUsesRopkePisingerSigma) {
   AlnsOperatorCombination combination(0, 0);
 
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::DOMINATE_BEST_SOLUTION);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kDominateBestSolution);
   EXPECT_DOUBLE_EQ(combination.operator_score, 33.0);
 
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::DOMINATE_CURRENT_SOLUTION);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kDominateCurrentSolution);
   EXPECT_DOUBLE_EQ(combination.operator_score, 9.0);
 
   // σ3 > σ2: 接受劣解比优于当前解奖励更高, 用于鼓励多样化
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::PROBABILITY_ACCEPT);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kProbabilityAccept);
   EXPECT_DOUBLE_EQ(combination.operator_score, 13.0);
 
-  combination.cal_operator_score(AlnsSaAcceptStatusCode::REJECT);
+  combination.cal_operator_score(AlnsSaAcceptStatusCode::kReject);
   EXPECT_DOUBLE_EQ(combination.operator_score, 0.0);
 }
 
@@ -365,23 +365,23 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
   EXPECT_EQ(manager->repair_operator_weights.size(), 3);
   EXPECT_EQ(manager->operator_combination_stats.size(), 4);
   EXPECT_EQ(manager->operator_combination_stats.front().size(), 3);
-  // 默认算子使用算子自身的默认参数
+  // 默认算子使用算子自身默认种子 37 + ALNS 默认种子 37
   const std::string text = manager->format_operators();
-  EXPECT_NE(text.find("ruin[0]=RuinRandomRemovalLoad params={seed=37, "
+  EXPECT_NE(text.find("ruin[0]=RuinRandomRemovalLoad params={seed=74, "
                       "min_rate=0.1, max_rate=0.4, "
                       "shaw_min_rate=0, shaw_max_rate=0, "
                       "shaw_noise_exponent=3, "
                       "shaw_spatial_weight=0.5, "
                       "shaw_time_weight=0.5}"),
             std::string::npos);
-  EXPECT_NE(text.find("ruin[1]=RuinRandomRemovalOrder params={seed=37, "
+  EXPECT_NE(text.find("ruin[1]=RuinRandomRemovalOrder params={seed=74, "
                       "min_rate=0.1, max_rate=0.4, "
                       "shaw_min_rate=0, shaw_max_rate=0, "
                       "shaw_noise_exponent=3, "
                       "shaw_spatial_weight=0.5, "
                       "shaw_time_weight=0.5}"),
             std::string::npos);
-  EXPECT_NE(text.find("ruin[2]=RuinWorstRemovalOrder params={seed=37, "
+  EXPECT_NE(text.find("ruin[2]=RuinWorstRemovalOrder params={seed=74, "
                       "min_rate=0.1, max_rate=0.3, "
                       "noise_exponent=3, shaw_min_rate=0, "
                       "shaw_max_rate=0, "
@@ -389,7 +389,7 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
                       "shaw_spatial_weight=0.5, "
                       "shaw_time_weight=0.5}"),
             std::string::npos);
-  EXPECT_NE(text.find("ruin[3]=RuinRandomSegmentRemoval params={seed=37, "
+  EXPECT_NE(text.find("ruin[3]=RuinRandomSegmentRemoval params={seed=74, "
                       "min_rate=0.1, max_rate=0.3, "
                       "max_ruin_load_count=5, shaw_min_rate=0, "
                       "shaw_max_rate=0, "
@@ -397,27 +397,27 @@ TEST(AlnsOperatorManagerTest, CreateAlnsOperatorUsesDefaultsWhenOperatorArraysMi
                       "shaw_spatial_weight=0.5, "
                       "shaw_time_weight=0.5}"),
             std::string::npos);
-  EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=37, top_rate=0.2}"),
+  EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=74, top_rate=0.2}"),
             std::string::npos);
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
-  EXPECT_NE(text.find("repair[2]=RepairNoiseGreedy params={random_seed=37, noise_strength=0.1, "
+  EXPECT_NE(text.find("repair[2]=RepairNoiseGreedy params={random_seed=74, noise_strength=0.1, "
                       "min_noise_scale=1}"),
             std::string::npos);
 }
 
-TEST(AlnsOperatorManagerTest, AlnsDefaultRandomSeedIsUsedForDefaultOperatorParameters) {
+TEST(AlnsOperatorManagerTest, AlnsDefaultRandomSeedIsAddedToDefaultOperatorParameters) {
   AlnsParameter parameter;
   parameter.seed = 123;
   const auto manager = create_alns_operator({}, {}, &parameter, nullptr, nullptr, nullptr);
 
   const std::string text = manager->format_operators();
-  EXPECT_NE(text.find("ruin[0]=RuinRandomRemovalLoad params={seed=123"), std::string::npos);
-  EXPECT_NE(text.find("ruin[1]=RuinRandomRemovalOrder params={seed=123"), std::string::npos);
-  EXPECT_NE(text.find("ruin[2]=RuinWorstRemovalOrder params={seed=123"), std::string::npos);
-  EXPECT_NE(text.find("ruin[3]=RuinRandomSegmentRemoval params={seed=123"), std::string::npos);
-  EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=123"), std::string::npos);
+  EXPECT_NE(text.find("ruin[0]=RuinRandomRemovalLoad params={seed=160"), std::string::npos);
+  EXPECT_NE(text.find("ruin[1]=RuinRandomRemovalOrder params={seed=160"), std::string::npos);
+  EXPECT_NE(text.find("ruin[2]=RuinWorstRemovalOrder params={seed=160"), std::string::npos);
+  EXPECT_NE(text.find("ruin[3]=RuinRandomSegmentRemoval params={seed=160"), std::string::npos);
+  EXPECT_NE(text.find("repair[0]=RepairGreedy params={random_seed=160"), std::string::npos);
   EXPECT_NE(text.find("repair[1]=RepairRegretK params={regret_k=2}"), std::string::npos);
-  EXPECT_NE(text.find("repair[2]=RepairNoiseGreedy params={random_seed=123"), std::string::npos);
+  EXPECT_NE(text.find("repair[2]=RepairNoiseGreedy params={random_seed=160"), std::string::npos);
 }
 
 TEST(AlnsOperatorManagerTest, CreateAlnsOperatorRejectsInvalidNoiseGreedyParams) {

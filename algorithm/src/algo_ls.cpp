@@ -30,8 +30,8 @@ std::string LsReport::format() const {
     text += std::format(
         "\n  op[{}]={} generated={} pruned={} dist_pruned={} evaluated={} feasible={} "
         "applied={} delta={:.2f}",
-        stat.instance_index, stat.code, stat.generated, stat.pruned, stat.dist_pruned,
-        stat.evaluated, stat.feasible, stat.applied, stat.delta_obj);
+        stat.instance_ind, stat.code, stat.generated, stat.pruned, stat.dist_pruned, stat.evaluated,
+        stat.feasible, stat.applied, stat.delta_obj);
   }
   return text;
 }
@@ -40,26 +40,25 @@ std::string LsReport::format() const {
 std::vector<LsOperatorParam> default_ls_operator_params() {
   return {
       LsSegmentRelocateParam{
-          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::Intra},
+          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::kIntra},
       LsSegmentRelocateParam{
-          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::Intra},
-      LsExchangeParam{.route_scope = LsRouteScope::Intra},
+          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kIntra},
+      LsExchangeParam{.route_scope = LsRouteScope::kIntra},
       LsSegmentRelocateParam{
-          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::Inter},
+          .min_chain_len = 1, .max_chain_len = 1, .route_scope = LsRouteScope::kInter},
       LsSegmentRelocateParam{
-          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::Inter},
-      LsExchangeParam{.route_scope = LsRouteScope::Inter},
+          .min_chain_len = 2, .max_chain_len = 3, .route_scope = LsRouteScope::kInter},
+      LsExchangeParam{.route_scope = LsRouteScope::kInter},
       LsTwoOptStarParam{},
   };
 }
 
-std::vector<std::unique_ptr<LsOperator>> create_ls_operators(
-    const std::vector<LsOperatorParam>& operator_params) {
+LsOperator::VecUPtr create_ls_operators(const std::vector<LsOperatorParam>& operator_params) {
   // 为空时使用默认算子
   const std::vector<LsOperatorParam> params =
       operator_params.empty() ? default_ls_operator_params() : operator_params;
   // 实例化算子
-  std::vector<std::unique_ptr<LsOperator>> operators;
+  LsOperator::VecUPtr operators;
   operators.reserve(params.size());
   for (const auto& param : params) {
     std::visit(
@@ -82,8 +81,8 @@ std::vector<std::unique_ptr<LsOperator>> create_ls_operators(
 
 LsReport run_local_search(Solution* sol, const LsParameter& parameter,
                           const std::vector<LsOperatorParam>& operator_params,
-                          const SolverContext* context,
+                          const Problem* problem,
                           const OrderRelationshipGraph* order_relationship_graph) {
-  const LsSearch search(context, parameter, operator_params, order_relationship_graph);
+  const LsSearch search(problem, parameter, operator_params, order_relationship_graph);
   return search.run(sol);
 }

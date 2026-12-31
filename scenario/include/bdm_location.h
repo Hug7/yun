@@ -68,7 +68,7 @@ class Location : public Item {
   /**
    * @brief 是否为默认站点
    */
-  bool is_default() const { return this->code == LocationParameter::DEFAULT_LOCATION_CODE; };
+  bool is_default() const { return this->code == LocationParameter::kDefaultLocationCode; };
 
   bool operator==(const Location* other) const noexcept { return ind == other->ind; }
 

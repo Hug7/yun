@@ -14,13 +14,13 @@
 一次求解任务的输入数据集：位置、距离矩阵、车型、承运商、订单等。加载和预处理完成后不可修改。
 _Avoid_: 数据源、输入集
 
-**Location**（位置）:
+**Location**（站点）:
 一个地理点位，含经纬度、工作计划、标签、可用车辆集合。
-_Avoid_: 站点、坐标点、点
+_Avoid_: 坐标点、点
 
 **CargoOrder**（货物订单）:
 数据层的取送货任务。有一个提货 Location、一个卸货 Location、时间窗、子订单明细。求解时会被合并或拆分后转为模型层的 Order。
-_Avoid_: 运单、工单
+_Avoid_: 订单、运单、工单
 
 **Vehicle**（车辆）:
 一个车辆实例，属于某个承运商、某个车型，有数量、起始车场（origin_loc）和目的车场（dest_loc）。车场未指定时使用预留空站点（距离/时间恒为 0）。
@@ -55,12 +55,12 @@ _Avoid_: 算子（ruin / repair 才是搜索算子）、工厂、生成器
 一次车辆出车计划。包含一条 Node 链（行驶路径）、一辆分配车辆、路由级聚合属性（LoadRouteProfile）和约束评分。构造时即建立双哨兵 depot：起始车场 Node 和目的车场 Node。`VisualPlanSummary` 中「总车次数 = loads.size()」。
 _Avoid_: 路线、任务、运次、车辆（Vehicle，车次的承载工具）
 
-**Node**（停靠点）:
-Load 的 Node 链上的一个停留点。含位置、计划时间窗（ptws）、从上一 Node 到此的 travel_dist/travel_time，以及一个 Activity 链表。首尾两个 Node 为 depot 哨兵。
+**Node**（节点）:
+Load 的 Node 链上的一个节点。含站点、计划时间窗（ptws）、从上一 Node 到此的 travel_dist/travel_time，以及一个 Activity 链表。首尾两个 Node 为 depot 哨兵。
 _Avoid_: 站点、访问点
 
 **Activity**（活动）:
-在某个 Node 上针对特定 Order 的动作：取货（pick）或送货（drop）。每个 Order 产生一对 Activity，pair 创建函数保证取货在前、送货在后。
+在某个 Node 上针对特定 Order 的动作：取货（pick）或送货（drop）。每个 Order 都有一对 Activity，并且每个 Order 的 Pick Activity 始终在 Drop Activity 前访问；PDP 模式允许不同 Order 的 Pick / Drop Activity 交错。
 
 **Depot**（车场）:
 Load 的 Node 链的起点或终点。由 Vehicle 的 origin_loc / dest_loc 决定；车辆未指定车场时使用预留空站点，其到任意位置的距离和时间均为 0。
@@ -101,16 +101,16 @@ _Avoid_: 构造方案、初始方案、构造解
 _Avoid_: 结果、答案
 
 **Local Search**（邻域搜索）:
-在已指派订单集合内做局部重排的改进过程：relocate/or-opt（搬 1 个或一段连续可移动单元，默认 1 / 2~3）、exchange（交换两个单元）、2-opt（反转同车一段连续单元）。relocate/or-opt 与 exchange 再按作用域拆成路线内部（intra-route）与跨路线（inter-route）两个独立算子（见 LsRouteScope），默认共 7 个算子实例。只改已指派订单的顺序或所属车次，不插入未指派订单、不改车型、不增删车次（v1 禁止搬空车次）。当前为全量搜索：每个 pass 枚举全部候选、只提交最优改进 move，直到一整轮无改进，不设时间/次数/候选上限；评估前有两层剪枝：订单 KNN 图（move 新建的相邻停车点对至少一对是 K 近邻边才保留，近邻数取 `LsParameter::knn_neighbor_count`，图由 `LsSearch` 持有、首次搜索时构建一次后复用）与里程增量（move 生效后受影响车次的里程增加就丢弃，阈值为 0）。改进策略由 `LsImprovement` 决定：`Best`（默认）扫完一轮取最优提交，`First` 遇到第一个改进候选就提交；每个 pass 的起点算子按 pass 序号轮转。评估次数可用 `LsParameter::max_evaluated` 封顶（`0` 表示不限），计量口径是所有 report 的汇总 `evaluated` 数（ALNS 内嵌多次调用共享），达到上限时提交本 pass 已找到的最优 move 并以 `max_evaluated` 终止。
+在已指派订单集合内做局部重排的改进过程：relocate/or-opt（搬 1 个或一段连续可移动单元，默认 1 / 2~3）、exchange（交换两个单元）、2-opt（反转同车一段连续单元）。relocate/or-opt 与 exchange 再按作用域拆成路线内部（intra-route）与跨路线（inter-route）两个独立算子（见 LsRouteScope），默认共 7 个算子实例。只改已指派订单的顺序或所属车次，不插入未指派订单、不改车型、不增删车次（v1 禁止搬空车次）。当前为全量搜索：每个 pass 枚举全部候选、只提交最优改进 move，直到一整轮无改进，不设时间/次数/候选上限；候选在评估前依次过滤：结构预检（`is_legal`）、重复候选去重（同一 pass 内 move 生效后的站点序列相同只评估一次）、里程增量（move 生效后受影响车次的里程增加就丢弃，阈值为 0）与订单 KNN 图（move 新建的相邻停车点对至少一对是 K 近邻边才保留，近邻数取 `LsParameter::knn_neighbor_count`，图由 `LsSearch` 持有、首次搜索时构建一次后复用）。改进策略由 `LsImprovement` 决定：`Best`（默认）扫完一轮取最优提交，`First` 遇到第一个改进候选就提交；每个 pass 的起点算子按 pass 序号轮转。评估次数可用 `LsParameter::max_evaluated` 封顶（`0` 表示不限），计量口径是所有 report 的汇总 `evaluated` 数（ALNS 内嵌多次调用共享），达到上限时提交本 pass 已找到的最优 move 并以 `max_evaluated` 终止。
 _Avoid_: 与 ALNS 的 ruin/repair 混用（ruin 破坏再 repair 重建，local search 只做局部重排）
 
 **LsMove**（邻域 move）:
 描述一次局部改动的纯数据：源车次/起始单元/单元数，以及目标车次与槽位（relocate）、交换对（exchange）或反转块（2-opt）。算子只产 LsMove，由引擎评估并提交。
 _Avoid_: 与 ALNS 的 ruin/repair 算子（它们直接改 Solution）混用
 
-**LsNeighborhood**（邻域适配器）:
-pattern 中立的结构视图与编辑端口：可移动单元数、全部可行目标车次/槽位、车次拷贝、apply 与 canonicalize。隔离 SPMD 与多模式的装载结构差异；v1 只有 SPMD 实现（可移动单元 = drop 节点）。
-_Avoid_: 车次编辑（LoadEditor 负责装配订单/改派车型，适配器只做结构编辑）
+**LsMoveAdapter**（move 适配器）:
+把 pattern 无关的 LsMove（单元 / 槽位下标）翻译成具体 pick/drop 模式的节点链读写的适配层：可移动单元与槽位枚举、结构预检（is_legal）、候选预览（preview），以及在 Load 副本上执行 apply / canonicalize。四种 pick/drop 模式共用同一接口，实现是 NodeMoveAdapter（可移动单元 = 车次链上的停靠节点）。
+_Avoid_: 邻域（邻域指候选解的集合，由各 LsOperator 枚举产出，适配器不负责枚举候选）；车次编辑（LoadEditor 负责装配订单/改派车型，适配器只做结构编辑）
 
 **LsRouteScope**（邻域作用范围）:
 邻域算子的作用域：`Intra` 只在同一车次内搬动/交换单元，`Inter` 只在不同车次之间搬动/交换。
