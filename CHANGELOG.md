@@ -7,6 +7,8 @@
 
 ### Changed
 
+- CI 在 PR 场景仅自动运行 Linux 校验（`lint`、两个 Linux `Build & Test`、两个 ASan）；macOS 与 Windows 的
+  `Build & Test` 改为通过 `workflow_dispatch` 手动触发，并支持按 `platform` 参数选择平台组。
 - `spp` 集合划分模型为每辆被列引用的车增加容量约束：选中该车的列数不超过候选解可用的车辆数量
   （当前车辆资源扣除既有占用、释放当前解车次后的剩余数）。选列阶段即避开车辆不足的组合，
   不再在写回阶段因选中列争用同一辆车而放弃整次结果。 (#129)

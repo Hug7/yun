@@ -11,7 +11,7 @@
 
 **编译器政策：** Linux 仅 GCC；macOS 仅 AppleClang；Windows 仅 MinGW-w64 GCC。clang++、clang-cl、`cl.exe`、Cygwin/MSYS 和 32 位构建都会在 CMake 配置阶段被拒绝。Conan 依赖按实际标准库推断 `compiler.libcxx`，不使用 `compiler.runtime`。
 
-**CI 说明：** 4 个 `Build & Test` job 各自完成配置、构建、8 个 ctest 和 `C_SUC_001` 功能测试；2 个 ASan job 覆盖 Linux x86_64/arm64 GCC 14（`ASAN_OPTIONS=detect_leaks=0:abort_on_error=1`，LSan 关闭），macOS 与 Windows 不做 ASan。Windows job 在 CI 首跑验证前保持 `continue-on-error`。
+**CI 说明：** 4 个 `Build & Test` job 各自完成配置、构建、8 个 ctest 和 `C_SUC_001` 功能测试；2 个 ASan job 覆盖 Linux x86_64/arm64 GCC 14（`ASAN_OPTIONS=detect_leaks=0:abort_on_error=1`，LSan 关闭），macOS 与 Windows 不做 ASan。PR 场景只自动运行 `lint`、两个 Linux `Build & Test` 和两个 ASan；macOS 与 Windows 通过 `workflow_dispatch` 手动触发，可用 `platform` 参数选 `all` / `linux` / `macos` / `windows`。Windows job 在 CI 首跑验证前保持 `continue-on-error`。
 
 **最低版本：** C++20；CMake ≥ 3.24；Conan `>=2.33,<3`；Linux GCC ≥ 13.2；macOS AppleClang ≥ 16；Windows MinGW-w64 GCC ≥ 13.2。以上下限同时是 `CMakeLists.txt` 配置阶段的硬门禁。
 
@@ -66,7 +66,7 @@ python scripts/ci/run_functional_case.py \
 
 脚本会在任意平台自动查找 `vrp_exec` / `vrp_exec.exe`，解压用例并校验 4 个输出 JSON。
 
-CI 的 4 个 `Build & Test` job 都会执行该用例，工作目录为 `$RUNNER_TEMP/yun-case`；失败时会把 `LastTest.log` 和用例输出目录下的 `*.log` 上传为 artifact（保留 7 天）。脚本用 `pathlib` 解析路径，在 Windows 上自动选择 `vrp_exec.exe`，所以在 `shell: bash` 的 step 里调用也能正常工作。
+CI 的每个 `Build & Test` job 都会执行该用例，工作目录为 `$RUNNER_TEMP/yun-case`；失败时会把 `LastTest.log` 和用例输出目录下的 `*.log` 上传为 artifact（保留 7 天）。脚本用 `pathlib` 解析路径，在 Windows 上自动选择 `vrp_exec.exe`，所以在 `shell: bash` 的 step 里调用也能正常工作。
 
 ## 本地验证 Linux arm64（Docker Desktop）
 

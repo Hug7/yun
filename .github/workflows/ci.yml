@@ -3,6 +3,16 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 手动触发时运行的平台组
+        type: choice
+        default: all
+        options:
+          - all
+          - linux
+          - macos
+          - windows
 
 permissions:
   contents: read
@@ -57,6 +67,11 @@ jobs:
 
   build-test:
     name: Build & Test (${{ matrix.name }})
+    # PR 只跑 Linux；macOS/Windows 通过 workflow_dispatch 按需触发
+    if: >-
+      (github.event_name == 'pull_request' && matrix.pr)
+      || (github.event_name == 'workflow_dispatch'
+          && (inputs.platform == 'all' || inputs.platform == matrix.group))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     continue-on-error: ${{ matrix.experimental }}
@@ -65,6 +80,8 @@ jobs:
       matrix:
         include:
           - name: macOS arm64 AppleClang
+            group: macos
+            pr: false
             slug: macos-arm64
             os: macos-26
             cc: clang
@@ -75,6 +92,8 @@ jobs:
             toolchain: apple
             experimental: false
           - name: Linux x86_64 GCC 14
+            group: linux
+            pr: true
             slug: linux-x64-gcc-14
             os: ubuntu-24.04
             cc: gcc-14
@@ -85,6 +104,8 @@ jobs:
             toolchain: gcc
             experimental: false
           - name: Linux arm64 GCC 14
+            group: linux
+            pr: true
             slug: linux-arm64-gcc-14
             os: ubuntu-24.04-arm
             cc: gcc-14
@@ -95,6 +116,8 @@ jobs:
             toolchain: gcc
             experimental: false
           - name: Windows x64 MinGW-w64
+            group: windows
+            pr: false
             slug: windows-x64-mingw
             os: windows-2022
             cc: gcc
