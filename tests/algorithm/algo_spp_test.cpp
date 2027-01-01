@@ -141,7 +141,8 @@ TEST(SppTest, KeepsCurrentVehicleResourceWhenRebuildingCandidate) {
 
   std::unique_ptr<Solution> current(fixture.make_solution());
   fill_order_view(*current);
-  // 当前解之外仍占用 V2: 候选解必须继承当前解的车辆资源, 不能从空资源重建
+  // 当前解之外仍占用 V2: 候选解必须继承当前解的车辆资源, 不能从空资源重建,
+  // 因此 V2 没有可用车辆, 池列 {O4} 不在模型的候选组合内
   current->vehicle_resource->occupy(v[2]);
 
   SppReport report;
@@ -149,7 +150,98 @@ TEST(SppTest, KeepsCurrentVehicleResourceWhenRebuildingCandidate) {
 
   EXPECT_EQ(result, nullptr);
   EXPECT_TRUE(report.solved);
-  EXPECT_EQ(report.message, "selected columns exceed vehicle availability");
+  EXPECT_FALSE(report.improved);
+  EXPECT_TRUE(report.message.empty());
+  EXPECT_EQ(report.selected_columns, 2);
+}
+
+TEST(SppTest, CapsColumnsSharingOneVehicle) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 两条池列都占用 V2(V2 只有 1 辆): 不能同时选中, 只能取覆盖更多订单的 {O2,O3}
+  std::unique_ptr<Solution> pair = make_solution_on(fixture, v[2], {o[2], o[3]});
+  ASSERT_EQ(pool.add_batch(pair.get()), 1u);
+  std::unique_ptr<Solution> single = make_solution_on(fixture, v[2], {o[4]});
+  ASSERT_EQ(pool.add_batch(single.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+
+  SppReport report;
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(report.selected_columns, 3);
+  EXPECT_EQ(result->loads.size(), 3u);
+  EXPECT_EQ(result->unassigned_orders.size(), 1u);
+  EXPECT_EQ(result->unassigned_orders.count(o[4]->ind), 1u);
+  int v2_loads = 0;
+  for (const auto& load : result->loads) {
+    if (load->vehicle == v[2]) {
+      ++v2_loads;
+    }
+  }
+  EXPECT_EQ(v2_loads, 1);
+}
+
+TEST(SppTest, PicksFeasibleColumnsWhenPreferredVehicleIsBlocked) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 池列 {O2,O3,O4} 占用 V2, 但 V2 已无可用车辆; 只能改选 {O2,O3}(V1) 与 {O4}(V0)
+  std::unique_ptr<Solution> blocked = make_solution_on(fixture, v[2], {o[2], o[3], o[4]});
+  ASSERT_EQ(pool.add_batch(blocked.get()), 1u);
+  std::unique_ptr<Solution> on_v1 = make_solution_on(fixture, v[1], {o[2], o[3]});
+  ASSERT_EQ(pool.add_batch(on_v1.get()), 1u);
+  std::unique_ptr<Solution> on_v0 = make_solution_on(fixture, v[0], {o[4]});
+  ASSERT_EQ(pool.add_batch(on_v0.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+  current->vehicle_resource->occupy(v[2]);
+
+  SppReport report;
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(report.selected_columns, 2);
+  EXPECT_EQ(result->loads.size(), 2u);
+  EXPECT_EQ(result->unassigned_orders.size(), 2u);
+  for (const auto& load : result->loads) {
+    EXPECT_NE(load->vehicle, v[2]);
+  }
+}
+
+TEST(SppTest, CurrentLoadSharesVehicleCapacityWithPoolColumn) {
+  AlnsRepairFixture fixture;
+  const auto& o = fixture.orders();
+  const auto& v = fixture.vehicles();
+  LoadPool pool(fixture.problem(), make_order_index(fixture));
+  // 池列 {O2,O3,O4} 占用 V0, 与当前解车次 V0:{O0} 争用同一辆车(V0 只有 1 辆)
+  std::unique_ptr<Solution> on_v0 = make_solution_on(fixture, v[0], {o[2], o[3], o[4]});
+  ASSERT_EQ(pool.add_batch(on_v0.get()), 1u);
+
+  std::unique_ptr<Solution> current(fixture.make_solution());
+  fill_order_view(*current);
+  ASSERT_EQ(current->loads.size(), 2u);
+  ASSERT_EQ(current->unassigned_orders.size(), 3u);
+
+  SppReport report;
+  Solution::UPtr result = run_spp(fixture.problem(), pool, *current, SppParam{}, &report);
+
+  ASSERT_NE(result, nullptr);
+  EXPECT_TRUE(report.solved);
+  EXPECT_TRUE(report.improved);
+  EXPECT_EQ(result->loads.size(), 2u);
+  EXPECT_EQ(result->unassigned_orders.size(), 1u);
+  EXPECT_EQ(result->unassigned_orders.count(o[0]->ind), 1u);
 }
 
 TEST(SppTest, EqualObjectiveReturnsNull) {

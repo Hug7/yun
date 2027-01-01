@@ -7,11 +7,11 @@
 
 #include <algorithm>
 #include <format>
-#include <magic_enum/magic_enum.hpp>
 #include <stdexcept>
 #include <utility>
 
 #include "bdm_time_window.h"
+#include "c_enum_utils.h"
 #include "c_time_utils.h"
 #include "c_yaml_utils.h"
 
@@ -120,9 +120,12 @@ void Parameter::parse_global_seed(const YamlNode& param_node) {
 void Parameter::parse_pick_drop_pattern(const YamlNode& param_node) {
   if (param_node.contains_key(kKeyPickDropPattern)) {
     const auto name = param_node.parse_string(kKeyPickDropPattern);
-    const auto pattern = magic_enum::enum_cast<PickDropPatternType>(name);
+    const auto pattern = EnumUtil::parse_ignore_case<PickDropPatternType>(name);
     if (!pattern.has_value()) {
-      fail(kKeyPickDropPattern, std::format("未知提卸模式: {}", name), this->logger);
+      fail(kKeyPickDropPattern,
+           std::format("未知提卸模式: {}，合法取值: {}", name,
+                       EnumUtil::valid_names<PickDropPatternType>()),
+           this->logger);
     }
     this->pick_drop_pattern = *pattern;
   }
@@ -131,9 +134,12 @@ void Parameter::parse_pick_drop_pattern(const YamlNode& param_node) {
 void Parameter::parse_load_unload_policy(const YamlNode& param_node) {
   if (param_node.contains_key(kKeyLoadUnloadPolicy)) {
     const auto name = param_node.parse_string(kKeyLoadUnloadPolicy);
-    const auto policy = magic_enum::enum_cast<LoadUnloadPolicyType>(name);
+    const auto policy = EnumUtil::parse_ignore_case<LoadUnloadPolicyType>(name);
     if (!policy.has_value()) {
-      fail(kKeyLoadUnloadPolicy, std::format("未知装卸策略: {}", name), this->logger);
+      fail(kKeyLoadUnloadPolicy,
+           std::format("未知装卸策略: {}，合法取值: {}", name,
+                       EnumUtil::valid_names<LoadUnloadPolicyType>()),
+           this->logger);
     }
     this->load_unload_policy = *policy;
   }
@@ -142,9 +148,12 @@ void Parameter::parse_load_unload_policy(const YamlNode& param_node) {
 void Parameter::parse_time_window_mode(const YamlNode& param_node) {
   if (param_node.contains_key(kKeyTimeWindowMode)) {
     const auto name = param_node.parse_string(kKeyTimeWindowMode);
-    const auto mode = magic_enum::enum_cast<TimeWindowMode>(name);
+    const auto mode = EnumUtil::parse_ignore_case<TimeWindowMode>(name);
     if (!mode.has_value()) {
-      fail(kKeyTimeWindowMode, std::format("未知时间窗作业口径: {}", name), this->logger);
+      fail(kKeyTimeWindowMode,
+           std::format("未知时间窗作业口径: {}，合法取值: {}", name,
+                       EnumUtil::valid_names<TimeWindowMode>()),
+           this->logger);
     }
     this->time_window_mode = *mode;
   }

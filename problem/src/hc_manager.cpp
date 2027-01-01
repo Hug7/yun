@@ -15,6 +15,7 @@
 
 #include "bdm_dist_matrix.h"
 #include "bdm_vehicle_model.h"
+#include "c_enum_utils.h"
 #include "hc_constraint_code.h"
 #include "hc_load_unload_policy.h"
 #include "hc_vehicle.h"
@@ -175,14 +176,13 @@ std::unique_ptr<HcMaxDropNodeCount> HardConstrParser::max_drop_node_count(
 namespace {
 
 LabelValueEntity label_value_entity(const std::string& entity, const YamlNode& params) {
-  if (entity == "Order") {
+  const auto entity_value = EnumUtil::parse_ignore_case<LabelValueEntity>(entity);
+  if (!entity_value.has_value()) {
+    params.fail("entity", std::format("不支持的标签实体={}，合法取值: {}", entity,
+                                      EnumUtil::valid_names<LabelValueEntity>()));
     return LabelValueEntity::kOrder;
   }
-  if (entity == "Location") {
-    return LabelValueEntity::kLocation;
-  }
-  params.fail("entity", std::format("不支持的标签实体={}，仅支持 Order 或 Location", entity));
-  return LabelValueEntity::kOrder;
+  return *entity_value;
 }
 
 const Labelset* label_value_labelset(const Scenario* scenario, const LabelValueEntity entity,
@@ -205,17 +205,13 @@ LabelValueSide label_value_side(const LabelValueEntity entity, const YamlNode& p
     return LabelValueSide::kBoth;
   }
   const std::string side = params.parse_string("side");
-  if (side == "Pick") {
-    return LabelValueSide::kPick;
-  }
-  if (side == "Drop") {
-    return LabelValueSide::kDrop;
-  }
-  if (side == "Both") {
+  const auto side_value = EnumUtil::parse_ignore_case<LabelValueSide>(side);
+  if (!side_value.has_value()) {
+    params.fail("side", std::format("不支持的站点侧别={}，合法取值: {}", side,
+                                    EnumUtil::valid_names<LabelValueSide>()));
     return LabelValueSide::kBoth;
   }
-  params.fail("side", std::format("不支持的站点侧别={}，仅支持 Pick、Drop 或 Both", side));
-  return LabelValueSide::kBoth;
+  return *side_value;
 }
 
 std::vector<std::vector<std::string>> label_value_groups(const YamlNode& params) {

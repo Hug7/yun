@@ -649,6 +649,68 @@ TEST(HcLabelValueParserTest, ParsesLocationSide) {
   EXPECT_EQ(constraint->scope.side, LabelValueSide::kPick);
 }
 
+TEST(HcLabelValueParserTest, ParsesEntityIgnoreCase) {
+  auto scenario = MakeScenarioWithLabels();
+  for (const std::string& entity : {"order", "ORDER", "OrDeR"}) {
+    auto item =
+        MakeItem(HardConstrCode::kLabelValueExclusive,
+                 "label_code: temperature\nentity: " + entity + "\ngroups: [[cold, ambient]]");
+    std::unique_ptr<HcLabelValueExclusive> constraint(
+        HardConstrParser::label_value_exclusive(scenario.get(), item));
+    ASSERT_NE(constraint, nullptr);
+    EXPECT_EQ(constraint->scope.entity, LabelValueEntity::kOrder) << entity;
+  }
+}
+
+TEST(HcLabelValueParserTest, ParsesLocationSideIgnoreCase) {
+  auto scenario = MakeScenarioWithLabels();
+  const std::vector<std::pair<std::string, LabelValueSide>> cases = {
+      {"pick", LabelValueSide::kPick}, {"PICK", LabelValueSide::kPick},
+      {"drop", LabelValueSide::kDrop}, {"Drop", LabelValueSide::kDrop},
+      {"both", LabelValueSide::kBoth},
+  };
+  for (const auto& [text, expected] : cases) {
+    auto item = MakeItem(
+        HardConstrCode::kLabelValueExclusive,
+        "label_code: region\nentity: location\nside: " + text + "\ngroups: [[north, south]]");
+    std::unique_ptr<HcLabelValueExclusive> constraint(
+        HardConstrParser::label_value_exclusive(scenario.get(), item));
+    ASSERT_NE(constraint, nullptr);
+    EXPECT_EQ(constraint->scope.side, expected) << text;
+  }
+}
+
+TEST(HcLabelValueParserTest, UnknownEntityKeepsInputAndListsValidNames) {
+  auto scenario = MakeScenarioWithLabels();
+  auto item = MakeItem(HardConstrCode::kLabelValueExclusive,
+                       "label_code: temperature\nentity: Vehicle\ngroups: [[cold]]");
+
+  try {
+    (void)HardConstrParser::label_value_exclusive(scenario.get(), item);
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("Vehicle"), std::string::npos);
+    EXPECT_NE(message.find("Location, Order"), std::string::npos);
+  }
+}
+
+TEST(HcLabelValueParserTest, UnknownSideKeepsInputAndListsValidNames) {
+  auto scenario = MakeScenarioWithLabels();
+  auto item = MakeItem(HardConstrCode::kLabelValueExclusive,
+                       "label_code: region\nentity: Location\nside: Middle\n"
+                       "groups: [[north, south]]");
+
+  try {
+    (void)HardConstrParser::label_value_exclusive(scenario.get(), item);
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("Middle"), std::string::npos);
+    EXPECT_NE(message.find("Both, Pick, Drop"), std::string::npos);
+  }
+}
+
 TEST(HcLabelValueParserTest, ThrowsOnInvalidLocationSide) {
   auto scenario = MakeScenarioWithLabels();
   auto item = MakeItem(HardConstrCode::kLabelValueExclusive,
