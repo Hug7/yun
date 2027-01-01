@@ -1,0 +1,141 @@
+name: Build & Test
+description: 配置、构建并测试 yun
+
+inputs:
+  slug:
+    description: 平台标识，用于 Conan 缓存键与失败日志附件名
+    required: true
+  cc:
+    description: C 编译器
+    required: true
+  cxx:
+    description: C++ 编译器
+    required: true
+  generator:
+    description: CMake 生成器参数，空串表示使用平台默认生成器
+    required: false
+    default: ""
+  python_arch:
+    description: setup-python 的 architecture
+    required: true
+  toolchain:
+    description: 工具链标识（gcc / apple / mingw），gcc 时安装 GCC 14
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.11"
+        architecture: ${{ inputs.python_arch }}
+
+    - name: Install GCC 14
+      if: inputs.toolchain == 'gcc'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y g++-14 ninja-build
+
+    - name: Setup MSYS2 (UCRT64)
+      if: runner.os == 'Windows'
+      id: msys2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: >-
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+
+    - name: Expose MSYS2 UCRT64 tools
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $root = "${{ steps.msys2.outputs.msys2-location }}"
+        "$root\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+    - name: Check compiler
+      shell: bash
+      run: |
+        set -euo pipefail
+        "${{ inputs.cc }}" --version
+        "${{ inputs.cxx }}" --version
+
+    - name: Cache Conan
+      uses: actions/cache@v5
+      with:
+        path: ~/.conan2
+        key: conan-${{ runner.os }}-${{ runner.arch }}-${{ inputs.slug }}-${{ hashFiles('conanfile.py', 'conan_provider.cmake', 'conan.lock', 'cmake/conan.cmake') }}
+        restore-keys: |
+          conan-${{ runner.os }}-${{ runner.arch }}-${{ inputs.slug }}-
+
+    - name: Install Conan
+      shell: bash
+      run: |
+        set -euo pipefail
+        python -m pip install --upgrade pip
+        python -m pip install "conan>=2.33,<3"
+        conan profile detect --force
+
+    - name: Configure
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v cygpath >/dev/null 2>&1; then
+          root="$(cygpath -m "$GITHUB_WORKSPACE")"
+        else
+          root="$GITHUB_WORKSPACE"
+        fi
+        args=(
+          -S "$root"
+          -B build/ci
+          -DCMAKE_BUILD_TYPE=Debug
+          -DYUN_BUILD_TESTS=ON
+          -DYUN_BUILD_PYTHON=OFF
+          -DCMAKE_C_COMPILER="${{ inputs.cc }}"
+          -DCMAKE_CXX_COMPILER="${{ inputs.cxx }}"
+          -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$root/cmake/conan.cmake"
+          "-DCONAN_INSTALL_ARGS=--build=missing;--lockfile=$root/conan.lock"
+        )
+        if [ -n "${{ inputs.generator }}" ]; then
+          args+=(-G Ninja)
+        fi
+        cmake "${args[@]}"
+
+    - name: Build
+      shell: bash
+      run: cmake --build build/ci --parallel
+
+    - name: Unit tests
+      shell: bash
+      run: ctest --test-dir build/ci --output-on-failure --timeout 300 --no-tests=error
+
+    - name: Checkout functional cases
+      uses: actions/checkout@v5
+      with:
+        repository: Hug7/yun-cases
+        ref: v0.1.0
+        path: .ci/yun-cases
+        fetch-depth: 1
+
+    - name: Functional test (C_SUC_001)
+      shell: bash
+      run: |
+        set -euo pipefail
+        python scripts/ci/run_functional_case.py \
+          --build-dir build/ci \
+          --case-zip .ci/yun-cases/feature_tests/C_SUC_001.zip \
+          --work-dir "$RUNNER_TEMP/yun-case"
+
+    - name: Upload test logs
+      if: failure()
+      uses: actions/upload-artifact@v6
+      with:
+        name: ci-logs-${{ inputs.slug }}-${{ github.run_attempt }}
+        path: |
+          build/ci/Testing/Temporary/LastTest.log
+          ${{ runner.temp }}/yun-case/case/output/**/*.log
+        if-no-files-found: ignore
+        retention-days: 7
