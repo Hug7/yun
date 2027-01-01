@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <format>
 #include <limits>
-#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -22,6 +21,7 @@
 #include "algo_ls_segment_relocate.h"
 #include "algo_ls_two_opt.h"
 #include "algo_ls_two_opt_star.h"
+#include "c_enum_utils.h"
 
 namespace {
 /**
@@ -142,13 +142,12 @@ class LsTwoOptStarLuaField {
  * @brief 把 Lua 里的改进策略字符串转成枚举
  */
 [[nodiscard]] LsImprovement parse_improvement(const std::string& name) {
-  if (name == "first") {
-    return LsImprovement::kFirst;
+  const auto improvement = EnumUtil::parse_ignore_case<LsImprovement>(name);
+  if (!improvement.has_value()) {
+    throw std::invalid_argument("local_search: invalid improvement `improvement` = " + name +
+                                ", valid values: " + EnumUtil::valid_names<LsImprovement>());
   }
-  if (name == "best") {
-    return LsImprovement::kBest;
-  }
-  throw std::invalid_argument("local_search: invalid improvement `improvement` = " + name);
+  return *improvement;
 }
 
 /**
@@ -243,14 +242,18 @@ class LsTwoOptStarLuaField {
 }
 
 /**
- * @brief 按 code 分发算子的结构化参数, code 用 magic_enum 名称匹配
+ * @brief 按 code 分发算子的结构化参数, code 按枚举规范名匹配, 忽略 ASCII 大小写
  */
 [[nodiscard]] LsOperatorParam parse_ls_operator_param(const std::string& code,
                                                       const sol::table& params,
                                                       const std::string& owner) {
-  const auto operator_code = magic_enum::enum_cast<LsOperatorCode>(code);
+  const auto invalid_code = [&code]() {
+    return std::invalid_argument("local_search: invalid operator `code` = " + code +
+                                 ", valid values: " + EnumUtil::valid_names<LsOperatorCode>());
+  };
+  const auto operator_code = EnumUtil::parse_ignore_case<LsOperatorCode>(code);
   if (!operator_code.has_value()) {
-    throw std::invalid_argument("local_search: invalid operator `code` = " + code);
+    throw invalid_code();
   }
   switch (*operator_code) {
     case LsOperatorCode::kLsIntraRouteRelocate: {
@@ -272,7 +275,7 @@ class LsTwoOptStarLuaField {
     case LsOperatorCode::kLsTwoOptStar:
       return parse_ls_two_opt_star_param(params, owner);
   }
-  throw std::invalid_argument("local_search: invalid operator `code` = " + code);
+  throw invalid_code();
 }
 
 /**

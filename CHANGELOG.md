@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 配置中的枚举取值改为 ASCII 大小写不敏感解析：`Parameter.yaml` 的 `pick_drop_pattern`、
+  `load_unload_policy`，约束的 `code` / `entity` / `side`，以及 local search / ALNS 的算子 `code`、
+  `improvement` 均支持全大写、全小写或混合大小写；非法取值报错保留原始输入并列出合法取值的规范写法。 (#127)
+
 ## [0.7.0] - 2026-12-30
 
 ### Added

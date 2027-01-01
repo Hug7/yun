@@ -5,8 +5,9 @@
 
 #include "pdm_parameter_constraint.h"
 
-#include <magic_enum/magic_enum.hpp>
 #include <stdexcept>
+
+#include "c_enum_utils.h"
 
 namespace {
 constexpr char kKeyCode[] = "code";
@@ -24,9 +25,10 @@ std::vector<HardConstrItem> parse_hard_constr_items(const YamlNode& yaml_nodes) 
     auto item_yaml_node = YamlNode(entry, item_path);
     auto item_code = item_yaml_node.parse_string(kKeyCode);
 
-    const auto constr_code = magic_enum::enum_cast<HardConstrCode>(item_code);
+    const auto constr_code = EnumUtil::parse_ignore_case<HardConstrCode>(item_code);
     if (!constr_code.has_value()) {
-      throw std::runtime_error(std::format("{}: 未知硬约束编码={}", item_path, item_code));
+      throw std::runtime_error(std::format("{}: 未知硬约束编码={}，合法取值: {}", item_path,
+                                           item_code, EnumUtil::valid_names<HardConstrCode>()));
     }
 
     if (!item_yaml_node.contains_key(kKeyParams)) {
@@ -49,9 +51,10 @@ std::vector<SoftConstrItem> parse_soft_constr_items(const YamlNode& yaml_nodes) 
     auto item_yaml_node = YamlNode(entry, item_path);
     auto item_code = item_yaml_node.parse_string(kKeyCode);
 
-    const auto constr_code = magic_enum::enum_cast<SoftConstrCode>(item_code);
+    const auto constr_code = EnumUtil::parse_ignore_case<SoftConstrCode>(item_code);
     if (!constr_code.has_value()) {
-      throw std::runtime_error(std::format("{}: 未知软约束编码={}", item_path, item_code));
+      throw std::runtime_error(std::format("{}: 未知软约束编码={}，合法取值: {}", item_path,
+                                           item_code, EnumUtil::valid_names<SoftConstrCode>()));
     }
 
     if (!item_yaml_node.contains_key(kKeyParams)) {
