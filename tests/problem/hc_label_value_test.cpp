@@ -651,7 +651,7 @@ TEST(HcLabelValueParserTest, ParsesLocationSide) {
 
 TEST(HcLabelValueParserTest, ParsesEntityIgnoreCase) {
   auto scenario = MakeScenarioWithLabels();
-  for (const std::string& entity : {"order", "ORDER", "OrDeR"}) {
+  for (const std::string entity : {"order", "ORDER", "OrDeR"}) {
     auto item =
         MakeItem(HardConstrCode::kLabelValueExclusive,
                  "label_code: temperature\nentity: " + entity + "\ngroups: [[cold, ambient]]");

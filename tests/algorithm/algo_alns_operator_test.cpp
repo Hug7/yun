@@ -324,6 +324,7 @@ TEST(AlnsOperatorManagerTest, FormatOperatorsPrintsCodesAndParameters) {
           .seed = 7,
           .min_rate = 0.2,
           .max_rate = 0.5,
+          .shaw = {},
       },
   };
   const std::vector<AlnsRepairOperatorParam> repair_operator_params{

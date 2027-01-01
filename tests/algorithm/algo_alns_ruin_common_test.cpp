@@ -138,12 +138,14 @@ TEST(AlnsRuinOperatorValidationTest, RejectsOutOfRangeRate) {
 }
 
 TEST(AlnsRuinOperatorFormatTest, LoadAndOrderShareRateFields) {
-  const AlnsRuinRandomRemovalLoadParam load_param{.seed = 7, .min_rate = 0.2, .max_rate = 0.5};
+  const AlnsRuinRandomRemovalLoadParam load_param{
+      .seed = 7, .min_rate = 0.2, .max_rate = 0.5, .shaw = {}};
   const AlnsRuinRandomRemovalLoad load_operator(nullptr, nullptr, load_param);
   EXPECT_EQ(load_operator.format_parameters(),
             std::string("seed=7, min_rate=0.2, max_rate=0.5, ") + kShawFields);
 
-  const AlnsRuinRandomRemovalOrderParam order_param{.seed = 7, .min_rate = 0.2, .max_rate = 0.5};
+  const AlnsRuinRandomRemovalOrderParam order_param{
+      .seed = 7, .min_rate = 0.2, .max_rate = 0.5, .shaw = {}};
   const AlnsRuinRandomRemovalOrder order_operator(nullptr, nullptr, order_param);
   EXPECT_EQ(order_operator.format_parameters(),
             std::string("seed=7, min_rate=0.2, max_rate=0.5, ") + kShawFields);
@@ -151,13 +153,13 @@ TEST(AlnsRuinOperatorFormatTest, LoadAndOrderShareRateFields) {
 
 TEST(AlnsRuinOperatorFormatTest, WorstAndSegmentAppendOwnFields) {
   const AlnsRuinWorstRemovalOrderParam worst_param{
-      .seed = 7, .min_rate = 0.2, .max_rate = 0.5, .noise_exponent = 3.0};
+      .seed = 7, .min_rate = 0.2, .max_rate = 0.5, .noise_exponent = 3.0, .shaw = {}};
   const AlnsRuinWorstRemovalOrder worst_operator(nullptr, nullptr, worst_param);
   EXPECT_EQ(worst_operator.format_parameters(),
             std::string("seed=7, min_rate=0.2, max_rate=0.5, noise_exponent=3, ") + kShawFields);
 
   const AlnsRuinRandomSegmentRemovalParam segment_param{
-      .seed = 7, .min_rate = 0.2, .max_rate = 0.5, .max_ruin_load_count = 3};
+      .seed = 7, .min_rate = 0.2, .max_rate = 0.5, .max_ruin_load_count = 3, .shaw = {}};
   const AlnsRuinRandomSegmentRemoval segment_operator(nullptr, nullptr, segment_param);
   EXPECT_EQ(
       segment_operator.format_parameters(),

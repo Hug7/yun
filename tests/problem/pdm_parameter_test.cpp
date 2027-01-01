@@ -183,7 +183,7 @@ TEST(ParameterLoadUnloadPolicyTest, UnknownPolicyKeepsInputAndListsValidNames) {
 }
 
 TEST(ParameterConstraintCodeTest, ParsesHardConstraintCodeIgnoreCase) {
-  for (const std::string& code :
+  for (const std::string code :
        {"MaxPickNodeCount", "maxpicknodecount", "MAXPICKNODECOUNT", "maxPickNodeCount"}) {
     const YamlNode root = MakeYamlNode("hard_constraints:\n  - code: " + code + "\n");
 

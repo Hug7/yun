@@ -154,7 +154,7 @@ TEST(AlnsRuinRandomSegmentRemovalTest, ConstructorRejectsInvalidParameters) {
 
 TEST(AlnsRuinRandomSegmentRemovalTest, FormatParametersContainsAllFields) {
   const AlnsRuinRandomSegmentRemovalParam parameter{
-      .seed = 7, .min_rate = 0.2, .max_rate = 0.4, .max_ruin_load_count = 3};
+      .seed = 7, .min_rate = 0.2, .max_rate = 0.4, .max_ruin_load_count = 3, .shaw = {}};
   const AlnsRuinRandomSegmentRemoval operator_instance(nullptr, nullptr, parameter);
 
   EXPECT_EQ(operator_instance.format_parameters(),

@@ -13,6 +13,8 @@
 
 ### Changed
 
+- 修复 Linux GCC 14 编译告警：`TimeParse` 格式常量改为 `inline constexpr const char*`，ALNS 测试补齐指定初始化器的
+  `shaw` 字段，测试范围循环改用非引用 `const std::string`，不改变运行行为。
 - CI 在 PR 场景仅自动运行 Linux 校验（`lint`、两个 Linux `Build & Test`、两个 ASan）；macOS 与 Windows 的
   `Build & Test` 改为通过 `workflow_dispatch` 手动触发，并支持按 `platform` 参数选择平台组。
 - `spp` 集合划分模型为每辆被列引用的车增加容量约束：选中该车的列数不超过候选解可用的车辆数量

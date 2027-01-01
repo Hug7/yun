@@ -54,11 +54,11 @@ inline std::pair<int, int> hhmmhhmm_parse_time_range(const std::string& str) {
 }  // namespace TimeFromatted
 
 namespace TimeParse {
-static auto fmt_yyyymmddhhmm_1 = "%Y-%m-%d %H:%M";
+inline constexpr const char* fmt_yyyymmddhhmm_1 = "%Y-%m-%d %H:%M";
 
-static auto fmt_yyyymmddhhmm_2 = "%Y%m%d%H%M";
+inline constexpr const char* fmt_yyyymmddhhmm_2 = "%Y%m%d%H%M";
 
-static auto fmt_yyyymmddhhmm_3 = "%Y-%m-%d %H:%M:%S";
+inline constexpr const char* fmt_yyyymmddhhmm_3 = "%Y-%m-%d %H:%M:%S";
 
 inline std::int64_t parse_tm_to_sec(const std::string& time_str, const char* fmt) {
   chrono_util::DateTime dt = chrono_util::parse(time_str, fmt);
