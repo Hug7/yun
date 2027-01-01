@@ -68,6 +68,19 @@ pick_drop_pattern: SPMD
 load_unload_policy: FILO
 ```
 
+### time_window_mode
+`time_window_mode`时间窗作业口径，该参数决定节点时间窗约束的是开始作业还是完成作业，有两个备选值:
+* `START_BY_LATE`: 开始作业不晚于 `late`，离开时间允许超过 `late`;
+* `FINISH_BY_LATE`: 完成作业不晚于 `late`，最晚到达时刻为 `late - work_time`，窗长小于 `work_time` 的窗口不可用;
+
+其中，`START_BY_LATE`为默认值。demo如下所示:
+
+```yaml
+time_window_mode: FINISH_BY_LATE
+```
+
+详细口径见 `docs/domain/time_window_infer.md`。
+
 ### cargo_order_group_rule
 `cargo_order_group_rule`订单的分组规则。缺省时则代表相同提货地、卸货地的cargo order不做label分组，
 直接合并。

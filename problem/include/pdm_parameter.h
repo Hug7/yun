@@ -136,6 +136,10 @@ class Parameter {
    * @brief 装货和卸货顺序的规则
    */
   LoadUnloadPolicyType load_unload_policy{LoadUnloadPolicyType::kFilo};
+  /**
+   * @brief 时间窗作业口径
+   */
+  TimeWindowMode time_window_mode{TimeWindowMode::kStartByLate};
 
   // order
   /**
@@ -177,6 +181,8 @@ class Parameter {
   void parse_pick_drop_pattern(const YamlNode& param_node);
 
   void parse_load_unload_policy(const YamlNode& param_node);
+
+  void parse_time_window_mode(const YamlNode& param_node);
 
   void parse_cargo_order_group_rule(const YamlNode& param_node, const Labelset* order_labelset);
 

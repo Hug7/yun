@@ -13,16 +13,45 @@
 #include "bdm_time_window_plan.h"
 
 namespace TimeWindowInfer {
-TimeWindowPlan forward_s_s(const TimeWindowPlan& pre_node_plan_tw, std::int64_t cost_time,
-                           std::int64_t work_time, const TimeWindow& ori_tw);
+/**
+ * @brief 节点最晚到达(开始作业)时刻
+ * @details 开始作业口径取窗口的 late; 完成作业口径取 late - work_time
+ */
+[[nodiscard]] inline std::int64_t latest_arrival(const TimeWindow& ori_tw, std::int64_t work_time,
+                                                 TimeWindowMode mode) {
+  return mode == TimeWindowMode::kFinishByLate ? ori_tw.late - work_time : ori_tw.late;
+}
 
+/**
+ * @brief 窗口内能否放下本次作业
+ * @details 开始作业口径下窗口总是可用; 完成作业口径要求 work_time <= late - early
+ */
+[[nodiscard]] inline bool is_window_usable(const TimeWindow& ori_tw, std::int64_t work_time,
+                                           TimeWindowMode mode) {
+  return mode != TimeWindowMode::kFinishByLate || work_time <= ori_tw.late - ori_tw.early;
+}
+
+/**
+ * @brief 单窗口前推
+ * @pre mode 为 kFinishByLate 时 work_time <= ori_tw.late - ori_tw.early, 即窗口可用
+ */
+TimeWindowPlan forward_s_s(const TimeWindowPlan& pre_node_plan_tw, std::int64_t cost_time,
+                           std::int64_t work_time, const TimeWindow& ori_tw,
+                           TimeWindowMode mode = TimeWindowMode::kStartByLate);
+
+/**
+ * @brief 多窗口前推
+ * @details 完成作业口径下先剔除不可用的窗口, 只对可用窗口生成计划
+ */
 void forward_s_m(const TimeWindowPlan& pre_node_plan_tw, std::int64_t cost_time,
                  std::int64_t work_time, const std::vector<TimeWindow>& ori_tws,
-                 std::vector<TimeWindowPlan>& plan_node_tws);
+                 std::vector<TimeWindowPlan>& plan_node_tws,
+                 TimeWindowMode mode = TimeWindowMode::kStartByLate);
 
 std::vector<TimeWindowPlan> forward(const std::vector<TimeWindowPlan>& pre_node_plan_tws,
                                     std::int64_t cost_time, std::int64_t work_time,
-                                    const std::vector<TimeWindow>& ori_tws);
+                                    const std::vector<TimeWindow>& ori_tws,
+                                    TimeWindowMode mode = TimeWindowMode::kStartByLate);
 
 /**
  * @brief 前推时间窗并写入 out
@@ -31,7 +60,8 @@ std::vector<TimeWindowPlan> forward(const std::vector<TimeWindowPlan>& pre_node_
  */
 void forward_into(const std::vector<TimeWindowPlan>& pre_node_plan_tws, std::int64_t cost_time,
                   std::int64_t work_time, const std::vector<TimeWindow>& ori_tws,
-                  std::vector<TimeWindowPlan>& out);
+                  std::vector<TimeWindowPlan>& out,
+                  TimeWindowMode mode = TimeWindowMode::kStartByLate);
 }  // namespace TimeWindowInfer
 
 namespace TimeWindowUntils {

@@ -61,6 +61,13 @@ enum class LoadUnloadPolicyType {
   kNone,
 };
 
+enum class TimeWindowMode {
+  // 开始作业不晚于时间窗的 late
+  kStartByLate,
+  // 完成作业不晚于时间窗的 late
+  kFinishByLate,
+};
+
 namespace magic_enum::customize {
 template <>
 constexpr customize_t enum_name<ActivityType>(ActivityType value) noexcept {
@@ -101,6 +108,16 @@ constexpr customize_t enum_name<LoadUnloadPolicyType>(LoadUnloadPolicyType value
       return "FIFO";
     case LoadUnloadPolicyType::kNone:
       return "NONE";
+  }
+  return invalid_tag;
+}
+template <>
+constexpr customize_t enum_name<TimeWindowMode>(TimeWindowMode value) noexcept {
+  switch (value) {
+    case TimeWindowMode::kStartByLate:
+      return "START_BY_LATE";
+    case TimeWindowMode::kFinishByLate:
+      return "FINISH_BY_LATE";
   }
   return invalid_tag;
 }

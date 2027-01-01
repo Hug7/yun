@@ -218,3 +218,40 @@ TEST(ParameterConstraintCodeTest, ParsesSoftConstraintCodeIgnoreCase) {
   ASSERT_EQ(items.size(), 1U);
   EXPECT_EQ(items[0].code, SoftConstrCode::kDistance);
 }
+
+TEST(ParameterTimeWindowModeTest, MissingModeKeepsStartByLate) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_time_window_mode(MakeYamlNode("strategy_file: Strategy.lua\n"));
+
+  EXPECT_EQ(parameter.time_window_mode, TimeWindowMode::kStartByLate);
+}
+
+TEST(ParameterTimeWindowModeTest, ParsesModeIgnoreCase) {
+  const std::vector<std::pair<std::string, TimeWindowMode>> cases = {
+      {"START_BY_LATE", TimeWindowMode::kStartByLate},
+      {"start_by_late", TimeWindowMode::kStartByLate},
+      {"StArT_bY_lAtE", TimeWindowMode::kStartByLate},
+      {"FINISH_BY_LATE", TimeWindowMode::kFinishByLate},
+      {"finish_by_late", TimeWindowMode::kFinishByLate},
+      {"FiNiSh_By_LaTe", TimeWindowMode::kFinishByLate},
+  };
+  for (const auto& [text, expected] : cases) {
+    Parameter parameter(MakeLogger());
+    parameter.parse_time_window_mode(MakeYamlNode("time_window_mode: " + text + "\n"));
+    EXPECT_EQ(parameter.time_window_mode, expected) << text;
+  }
+}
+
+TEST(ParameterTimeWindowModeTest, UnknownModeKeepsInputAndListsValidNames) {
+  Parameter parameter(MakeLogger());
+
+  try {
+    parameter.parse_time_window_mode(MakeYamlNode("time_window_mode: FINISH\n"));
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("FINISH"), std::string::npos);
+    EXPECT_NE(message.find("START_BY_LATE, FINISH_BY_LATE"), std::string::npos);
+  }
+}

@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Parameter.yaml` 新增 `time_window_mode` 时间窗作业口径：缺省 `START_BY_LATE`（开始作业不晚于 `late`），
+  配置 `FINISH_BY_LATE` 后要求完成作业不晚于 `late`，最晚到达时刻为 `late - work_time`，窗长小于作业时长的
+  窗口不可用。时间窗推导、节点时间窗包络与槽位预检按同一口径处理。 (#128)
+
 ### Changed
 
 - CI 在 PR 场景仅自动运行 Linux 校验（`lint`、两个 Linux `Build & Test`、两个 ASan）；macOS 与 Windows 的
@@ -13,8 +19,8 @@
   （当前车辆资源扣除既有占用、释放当前解车次后的剩余数）。选列阶段即避开车辆不足的组合，
   不再在写回阶段因选中列争用同一辆车而放弃整次结果。 (#129)
 - 配置中的枚举取值改为 ASCII 大小写不敏感解析：`Parameter.yaml` 的 `pick_drop_pattern`、
-  `load_unload_policy`，约束的 `code` / `entity` / `side`，以及 local search / ALNS 的算子 `code`、
-  `improvement` 均支持全大写、全小写或混合大小写；非法取值报错保留原始输入并列出合法取值的规范写法。 (#127)
+  `load_unload_policy`、`time_window_mode`，约束的 `code` / `entity` / `side`，以及 local search / ALNS 的
+  算子 `code`、`improvement` 均支持全大写、全小写或混合大小写；非法取值报错保留原始输入并列出合法取值的规范写法。 (#127)
 
 ## [0.7.0] - 2026-12-30
 
