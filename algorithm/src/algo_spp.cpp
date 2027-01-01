@@ -37,12 +37,14 @@ using Clock = std::chrono::steady_clock;
   return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
 }
 
-/** @brief 一列车次在 MIP 中的列: 覆盖的订单行与固定目标值 */
+/** @brief 一列车次在 MIP 中的列: 覆盖的订单行、占用车辆与固定目标值 */
 struct SppColumn {
   /** @brief 池列: 用其两侧订单活动顺序与车辆复现 Load; 当前解列为 nullptr */
   const LoadPoolEntry* entry = nullptr;
   /** @brief 当前解列: 借用; 池列为 nullptr */
   const Load* load = nullptr;
+  /** @brief 该列占用的车辆 */
+  const Vehicle* vehicle = nullptr;
   std::vector<HighsInt> rows;
   double obj = 0.0;
 };
@@ -58,13 +60,16 @@ struct SppInput {
   std::vector<SppColumn> columns;
   std::size_t pool_columns = 0;
   bool has_unassigned = false;
+  /** @brief 候选解可用的车辆数量, 下标同 VehicleResource::vehicle_usages */
+  std::vector<int> vehicle_available;
 };
 
 /**
  * @brief 列模式的集合划分线性模型。
  *
  * 每行等式 1; 输入解存在未指派订单时, 每个订单追加一列松弛变量(取 1 表示该订单
- * 保持未指派), 并追加松弛计数行。换阶段时只改列成本与松弛数行的上下界, 不重建模型。
+ * 保持未指派), 并追加松弛计数行。每辆被列引用的车追加一行容量约束(选中列数不超过
+ * 可用数量)。换阶段时只改列成本与松弛数行的上下界, 不重建模型。
  */
 struct SppModel {
   HighsInt num_struct = 0;
@@ -76,6 +81,8 @@ struct SppModel {
   std::vector<HighsInt> starts;
   std::vector<HighsInt> indices;
   std::vector<double> values;
+  std::vector<double> row_lower;
+  std::vector<double> row_upper;
   HighsSolution seed;
   Highs highs;
 
@@ -104,8 +111,8 @@ struct SppSolveOutcome {
   lp.col_cost_ = cost;
   lp.col_lower_.assign(this->num_vars, 0.0);
   lp.col_upper_.assign(this->num_vars, 1.0);
-  lp.row_lower_.assign(this->num_rows, 1.0);
-  lp.row_upper_.assign(this->num_rows, 1.0);
+  lp.row_lower_ = this->row_lower;
+  lp.row_upper_ = this->row_upper;
   if (this->has_unassigned) {
     lp.row_lower_[this->slack_row] = slack_lower;
     lp.row_upper_[this->slack_row] = slack_upper;
@@ -136,6 +143,21 @@ struct SppSolveOutcome {
     return false;
   }
   return true;
+}
+
+// 候选解以当前解为模板重建: 先释放当前解的全部车次, 再按选中列占用车辆。
+// 所以每辆车的可用数量 = 资源上限 - 当前占用 + 当前解车次占用的数量
+[[nodiscard]] std::vector<int> available_vehicles(const Solution& current) {
+  const VehicleResource& resource = *current.vehicle_resource;
+  std::vector<int> available(static_cast<std::size_t>(resource.len), 0);
+  for (int v = 0; v < resource.len; ++v) {
+    const VehicleUsage& usage = *resource.vehicle_usages[static_cast<std::size_t>(v)];
+    available[static_cast<std::size_t>(v)] = usage.max_usable - usage.cur_usage;
+  }
+  for (const auto& load : current.loads) {
+    ++available[static_cast<std::size_t>(load->vehicle->ind)];
+  }
+  return available;
 }
 
 [[nodiscard]] bool build_input(const LoadPool& pool, const Solution& current, SppInput& input,
@@ -177,8 +199,11 @@ struct SppSolveOutcome {
     if (!rows_of(entry.route_orders.coverage_orders(), rows)) {
       continue;
     }
-    input.columns.push_back(
-        SppColumn{.entry = &entry, .load = nullptr, .rows = std::move(rows), .obj = entry.obj_val});
+    input.columns.push_back(SppColumn{.entry = &entry,
+                                      .load = nullptr,
+                                      .vehicle = entry.vehicle,
+                                      .rows = std::move(rows),
+                                      .obj = entry.obj_val});
   }
   input.pool_columns = input.columns.size();
   // 当前解车次排在池列之后: 模型至少能复现当前解, 池列也能与之互相替换
@@ -187,10 +212,14 @@ struct SppSolveOutcome {
     if (!rows_of(load->get_orders(), rows)) {
       continue;
     }
-    input.columns.push_back(SppColumn{
-        .entry = nullptr, .load = load.get(), .rows = std::move(rows), .obj = load->get_obj_val()});
+    input.columns.push_back(SppColumn{.entry = nullptr,
+                                      .load = load.get(),
+                                      .vehicle = load->vehicle,
+                                      .rows = std::move(rows),
+                                      .obj = load->get_obj_val()});
   }
   input.has_unassigned = !current.unassigned_orders.empty();
+  input.vehicle_available = available_vehicles(current);
   return true;
 }
 
@@ -214,6 +243,28 @@ void forward_highs_log(spdlog::logger& logger, const int type, const std::string
   }
 }
 
+/** @brief 车辆容量约束行: 车辆下标到行号的映射与行数 */
+struct SppVehicleRows {
+  /** @brief 车辆在 VehicleResource::vehicle_usages 中的下标 -> 行号; 未被任何列引用的车为 -1 */
+  std::vector<HighsInt> row_of;
+  /** @brief 被列引用的车辆数, 即容量约束行数 */
+  HighsInt count = 0;
+};
+
+// 每辆被列引用的车分配一行容量约束, 行号从 first_row 起按列出现顺序递增
+[[nodiscard]] SppVehicleRows assign_vehicle_rows(const SppInput& input, const HighsInt first_row) {
+  SppVehicleRows rows{.row_of = std::vector<HighsInt>(input.vehicle_available.size(), -1)};
+  HighsInt next_row = first_row;
+  for (const SppColumn& column : input.columns) {
+    HighsInt& row = rows.row_of[static_cast<std::size_t>(column.vehicle->ind)];
+    if (row < 0) {
+      row = next_row++;
+      ++rows.count;
+    }
+  }
+  return rows;
+}
+
 void build_model(const SppInput& input, const SppParam& param, SppModel& model,
                  const std::shared_ptr<spdlog::logger>& logger) {
   model.num_struct = static_cast<HighsInt>(input.columns.size());
@@ -223,18 +274,37 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
   const HighsInt num_slack = model.has_unassigned ? model.num_orders : 0;
   model.num_vars = model.num_struct + num_slack;
   model.slack_row = model.num_orders;
-  model.num_rows = model.num_orders + (model.has_unassigned ? 1 : 0);
+
+  // 行: 每个订单一行(等式 1), 可选一行松弛计数行, 每辆被列引用的车一行容量约束
+  const HighsInt order_rows = model.num_orders + (model.has_unassigned ? 1 : 0);
+  const SppVehicleRows vehicle_rows = assign_vehicle_rows(input, order_rows);
+  model.num_rows = order_rows + vehicle_rows.count;
+  model.row_lower.assign(static_cast<std::size_t>(model.num_rows), 1.0);
+  model.row_upper.assign(static_cast<std::size_t>(model.num_rows), 1.0);
+  for (std::size_t vehicle_ind = 0; vehicle_ind < vehicle_rows.row_of.size(); ++vehicle_ind) {
+    const HighsInt row = vehicle_rows.row_of[vehicle_ind];
+    if (row < 0) {
+      continue;
+    }
+    model.row_lower[static_cast<std::size_t>(row)] = 0.0;
+    // 可用数量为负按 0 处理: 该车在候选解里不可再占用
+    model.row_upper[static_cast<std::size_t>(row)] =
+        std::max(0, input.vehicle_available[vehicle_ind]);
+  }
 
   model.starts.assign(static_cast<std::size_t>(model.num_vars) + 1, 0);
   model.indices.clear();
   model.values.clear();
   for (std::size_t col = 0; col < input.columns.size(); ++col) {
-    model.starts[col + 1] =
-        model.starts[col] + static_cast<HighsInt>(input.columns[col].rows.size());
-    for (const HighsInt row : input.columns[col].rows) {
+    const SppColumn& column = input.columns[col];
+    // 列覆盖的订单行 + 该列占用车辆一单位
+    model.starts[col + 1] = model.starts[col] + static_cast<HighsInt>(column.rows.size()) + 1;
+    for (const HighsInt row : column.rows) {
       model.indices.push_back(row);
       model.values.push_back(1.0);
     }
+    model.indices.push_back(vehicle_rows.row_of[static_cast<std::size_t>(column.vehicle->ind)]);
+    model.values.push_back(1.0);
   }
   if (model.has_unassigned) {
     for (HighsInt row = 0; row < model.num_orders; ++row) {
@@ -256,6 +326,9 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
     for (const HighsInt row : input.columns[col].rows) {
       covered[static_cast<std::size_t>(row)] = 1;
     }
+    const HighsInt vehicle_row =
+        vehicle_rows.row_of[static_cast<std::size_t>(input.columns[col].vehicle->ind)];
+    model.seed.row_value[static_cast<std::size_t>(vehicle_row)] += 1.0;
   }
   for (HighsInt row = 0; row < model.num_orders; ++row) {
     model.seed.row_value[static_cast<std::size_t>(row)] = 1.0;
@@ -358,9 +431,8 @@ void build_model(const SppInput& input, const SppParam& param, SppModel& model,
   }
   for (const std::size_t col : selected) {
     const SppColumn& column = input.columns[col];
-    const Vehicle* vehicle = column.entry != nullptr ? column.entry->vehicle : column.load->vehicle;
-    // 各列来自不同解, 可能争用同一辆车; 不可行就放弃, 不写回不可行解
-    if (!candidate->vehicle_resource->has_available(vehicle)) {
+    // 模型已按车辆容量选列; 写回前逐列占用车辆并复核可用数量, 不可行就不写回不可行解
+    if (!candidate->vehicle_resource->has_available(column.vehicle)) {
       error = "selected columns exceed vehicle availability";
       return nullptr;
     }
