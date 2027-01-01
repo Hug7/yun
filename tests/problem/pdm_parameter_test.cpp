@@ -119,3 +119,34 @@ TEST(ParameterPickDropPatternTest, ParsesPdpPattern) {
 
   EXPECT_EQ(parameter.pick_drop_pattern, PickDropPatternType::kPdp);
 }
+
+TEST(ParameterTimeWindowModeTest, MissingModeKeepsStartByLate) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_time_window_mode(MakeYamlNode("strategy_file: Strategy.lua\n"));
+
+  EXPECT_EQ(parameter.time_window_mode, TimeWindowMode::kStartByLate);
+}
+
+TEST(ParameterTimeWindowModeTest, ParsesStartByLate) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_time_window_mode(MakeYamlNode("time_window_mode: START_BY_LATE\n"));
+
+  EXPECT_EQ(parameter.time_window_mode, TimeWindowMode::kStartByLate);
+}
+
+TEST(ParameterTimeWindowModeTest, ParsesFinishByLate) {
+  Parameter parameter(MakeLogger());
+
+  parameter.parse_time_window_mode(MakeYamlNode("time_window_mode: FINISH_BY_LATE\n"));
+
+  EXPECT_EQ(parameter.time_window_mode, TimeWindowMode::kFinishByLate);
+}
+
+TEST(ParameterTimeWindowModeTest, UnknownModeThrows) {
+  Parameter parameter(MakeLogger());
+
+  EXPECT_THROW(parameter.parse_time_window_mode(MakeYamlNode("time_window_mode: FINISH\n")),
+               std::runtime_error);
+}

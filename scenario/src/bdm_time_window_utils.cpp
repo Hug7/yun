@@ -17,17 +17,19 @@
 // ====== implement of TimeWindowInfer ======
 TimeWindowPlan TimeWindowInfer::forward_s_s(const TimeWindowPlan& pre_node_plan_tw,
                                             const std::int64_t cost_time,
-                                            const std::int64_t work_time,
-                                            const TimeWindow& ori_tw) {
+                                            const std::int64_t work_time, const TimeWindow& ori_tw,
+                                            const TimeWindowMode mode) {
   TimeWindowPlan cur_tw;
 
   const std::int64_t plan_early_arr = pre_node_plan_tw.early_depart + cost_time;
   const std::int64_t plan_late_arr = pre_node_plan_tw.late_depart + cost_time;
+  // 最晚到达时刻: 开始作业口径取窗口 late, 完成作业口径扣掉作业时长
+  const std::int64_t latest_arr = latest_arrival(ori_tw, work_time, mode);
 
-  if (plan_early_arr <= ori_tw.late) {
+  if (plan_early_arr <= latest_arr) {
     if (plan_late_arr >= ori_tw.early) {
       cur_tw.early_arr = std::max(plan_early_arr, ori_tw.early);
-      cur_tw.late_arr = std::min(plan_late_arr, ori_tw.late);
+      cur_tw.late_arr = std::min(plan_late_arr, latest_arr);
       cur_tw.early_depart = cur_tw.early_arr + work_time;
       cur_tw.late_depart = cur_tw.late_arr + work_time;
     } else {
@@ -44,7 +46,7 @@ TimeWindowPlan TimeWindowInfer::forward_s_s(const TimeWindowPlan& pre_node_plan_
     cur_tw.late_arr = plan_early_arr;
     cur_tw.early_depart = plan_early_arr + work_time;
     cur_tw.late_depart = plan_early_arr + work_time;
-    cur_tw.over_time = plan_early_arr - ori_tw.late;
+    cur_tw.over_time = plan_early_arr - latest_arr;
   }
 
   return cur_tw;
@@ -53,7 +55,8 @@ TimeWindowPlan TimeWindowInfer::forward_s_s(const TimeWindowPlan& pre_node_plan_
 void TimeWindowInfer::forward_s_m(const TimeWindowPlan& pre_node_plan_tw,
                                   const std::int64_t cost_time, const std::int64_t work_time,
                                   const std::vector<TimeWindow>& ori_tws,
-                                  std::vector<TimeWindowPlan>& plan_node_tws) {
+                                  std::vector<TimeWindowPlan>& plan_node_tws,
+                                  const TimeWindowMode mode) {
   bool non_wait_over_flag = false;
   const std::size_t plan_node_tws_len = plan_node_tws.size();
   if (plan_node_tws_len > 1 ||
@@ -65,6 +68,11 @@ void TimeWindowInfer::forward_s_m(const TimeWindowPlan& pre_node_plan_tw,
   const std::int64_t plan_late_arr = pre_node_plan_tw.late_depart + cost_time;
 
   for (const auto& cur_ori_tw : ori_tws) {
+    // 完成作业口径下窗内放不下本次作业: 该窗口不产生任何候选
+    if (!is_window_usable(cur_ori_tw, work_time, mode)) {
+      continue;
+    }
+    const std::int64_t latest_arr = latest_arrival(cur_ori_tw, work_time, mode);
     if (plan_late_arr < cur_ori_tw.early) {
       // case: wait time
       if (non_wait_over_flag) {
@@ -74,44 +82,47 @@ void TimeWindowInfer::forward_s_m(const TimeWindowPlan& pre_node_plan_tw,
           (plan_node_tws[0].over_time > 0 ||
            (cur_ori_tw.early - plan_late_arr) < plan_node_tws[0].wait_time)) {
         plan_node_tws.clear();
-        plan_node_tws.push_back(forward_s_s(pre_node_plan_tw, cost_time, work_time, cur_ori_tw));
+        plan_node_tws.push_back(
+            forward_s_s(pre_node_plan_tw, cost_time, work_time, cur_ori_tw, mode));
       }
-    } else if (plan_early_arr > cur_ori_tw.late) {
+    } else if (plan_early_arr > latest_arr) {
       // case: over time
       if (non_wait_over_flag) {
         continue;
       }
-      if (plan_node_tws_len == 0 ||
-          (plan_node_tws[0].wait_time == 0 &&
-           (plan_early_arr - cur_ori_tw.late) < plan_node_tws[0].over_time)) {
+      if (plan_node_tws_len == 0 || (plan_node_tws[0].wait_time == 0 &&
+                                     (plan_early_arr - latest_arr) < plan_node_tws[0].over_time)) {
         plan_node_tws.clear();
-        plan_node_tws.push_back(forward_s_s(pre_node_plan_tw, cost_time, work_time, cur_ori_tw));
+        plan_node_tws.push_back(
+            forward_s_s(pre_node_plan_tw, cost_time, work_time, cur_ori_tw, mode));
       }
     } else {
       if (!non_wait_over_flag) {
         plan_node_tws.clear();
         non_wait_over_flag = true;
       }
-      plan_node_tws.push_back(forward_s_s(pre_node_plan_tw, cost_time, work_time, cur_ori_tw));
+      plan_node_tws.push_back(
+          forward_s_s(pre_node_plan_tw, cost_time, work_time, cur_ori_tw, mode));
     }
   }
 }
 
 std::vector<TimeWindowPlan> TimeWindowInfer::forward(
     const std::vector<TimeWindowPlan>& pre_node_plan_tws, const std::int64_t cost_time,
-    const std::int64_t work_time, const std::vector<TimeWindow>& ori_tws) {
+    const std::int64_t work_time, const std::vector<TimeWindow>& ori_tws,
+    const TimeWindowMode mode) {
   std::vector<TimeWindowPlan> plan_node_tws;
-  forward_into(pre_node_plan_tws, cost_time, work_time, ori_tws, plan_node_tws);
+  forward_into(pre_node_plan_tws, cost_time, work_time, ori_tws, plan_node_tws, mode);
   return plan_node_tws;
 }
 
 void TimeWindowInfer::forward_into(const std::vector<TimeWindowPlan>& pre_node_plan_tws,
                                    const std::int64_t cost_time, const std::int64_t work_time,
                                    const std::vector<TimeWindow>& ori_tws,
-                                   std::vector<TimeWindowPlan>& out) {
+                                   std::vector<TimeWindowPlan>& out, const TimeWindowMode mode) {
   out.clear();
   for (const auto& pre_node_plan_tw : pre_node_plan_tws) {
-    forward_s_m(pre_node_plan_tw, cost_time, work_time, ori_tws, out);
+    forward_s_m(pre_node_plan_tw, cost_time, work_time, ori_tws, out, mode);
   }
 }
 

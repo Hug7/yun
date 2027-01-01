@@ -303,3 +303,153 @@ TEST(TimeWindowInferForward, MultiplePrePlansAccumulatePlans) {
   ExpectPlan(plans[0], 105, 120, 135, 150, 0, 0);
   ExpectPlan(plans[1], 110, 125, 140, 155, 0, 0);
 }
+
+// ===== TimeWindowInfer 完成作业口径 =====
+TEST(TimeWindowInferMode, LatestArrivalAndUsableByMode) {
+  const TimeWindow tw(100, 200);
+
+  EXPECT_EQ(TimeWindowInfer::latest_arrival(tw, 30, TimeWindowMode::kStartByLate), 200);
+  EXPECT_EQ(TimeWindowInfer::latest_arrival(tw, 30, TimeWindowMode::kFinishByLate), 170);
+
+  // 开始作业口径下窗口总是可用; 完成作业口径下窗长 100 放不下 101 的作业
+  EXPECT_TRUE(TimeWindowInfer::is_window_usable(tw, 100, TimeWindowMode::kStartByLate));
+  EXPECT_TRUE(TimeWindowInfer::is_window_usable(tw, 100, TimeWindowMode::kFinishByLate));
+  EXPECT_FALSE(TimeWindowInfer::is_window_usable(tw, 101, TimeWindowMode::kFinishByLate));
+}
+
+TEST(TimeWindowInferFinishByLate, NormalCapsLatestArrivalByWorkTime) {
+  const TimeWindowPlan pre(0, 0, 100, 200, 0, 0);
+  const TimeWindow ori(120, 180);
+
+  const TimeWindowPlan result =
+      TimeWindowInfer::forward_s_s(pre, 0, 30, ori, TimeWindowMode::kFinishByLate);
+
+  ExpectPlan(result, 120, 150, 150, 180, 0, 0);
+}
+
+TEST(TimeWindowInferFinishByLate, ArrivalAtLatestStartFinishesAtLate) {
+  const TimeWindowPlan pre(0, 0, 150, 150, 0, 0);
+  const TimeWindow ori(100, 200);
+
+  const TimeWindowPlan result =
+      TimeWindowInfer::forward_s_s(pre, 0, 50, ori, TimeWindowMode::kFinishByLate);
+
+  ExpectPlan(result, 150, 150, 200, 200, 0, 0);
+}
+
+TEST(TimeWindowInferFinishByLate, StartBeforeLateButDepartAfterLateIsOverTime) {
+  const TimeWindowPlan pre(0, 0, 180, 180, 0, 0);
+  const TimeWindow ori(100, 200);
+
+  // 180 早于 late=200 可以开工, 但完成时刻 210 超过 late, 超时 10
+  const TimeWindowPlan result =
+      TimeWindowInfer::forward_s_s(pre, 0, 30, ori, TimeWindowMode::kFinishByLate);
+
+  ExpectPlan(result, 180, 180, 210, 210, 0, 10);
+}
+
+TEST(TimeWindowInferFinishByLate, WaitCaseUnchanged) {
+  const TimeWindowPlan pre(0, 0, 100, 110, 0, 0);
+  const TimeWindow ori(200, 300);
+
+  const TimeWindowPlan result =
+      TimeWindowInfer::forward_s_s(pre, 0, 30, ori, TimeWindowMode::kFinishByLate);
+
+  ExpectPlan(result, 110, 110, 230, 230, 90, 0);
+}
+
+TEST(TimeWindowInferFinishByLate, CostTimeConsumesWindowBeforeWork) {
+  const TimeWindowPlan pre(0, 0, 0, 100, 0, 0);
+  const TimeWindow ori(120, 180);
+
+  // 到达区间 [150, 250], 最晚到达 180 - 30 = 150, 恰在 150 到达时 180 完成
+  const TimeWindowPlan result =
+      TimeWindowInfer::forward_s_s(pre, 150, 30, ori, TimeWindowMode::kFinishByLate);
+
+  ExpectPlan(result, 150, 150, 180, 180, 0, 0);
+}
+
+TEST(TimeWindowInferFinishByLate, ZeroSlackWindowOnlyAllowsArrivalAtEarly) {
+  const TimeWindowPlan pre(0, 0, 100, 100, 0, 0);
+  // 窗长 50 恰好等于作业时长
+  const TimeWindow ori(100, 150);
+
+  const TimeWindowPlan result =
+      TimeWindowInfer::forward_s_s(pre, 0, 50, ori, TimeWindowMode::kFinishByLate);
+
+  ExpectPlan(result, 100, 100, 150, 150, 0, 0);
+}
+
+TEST(TimeWindowInferFinishByLate, ZeroWorkTimeMatchesStartByLate) {
+  const TimeWindowPlan pre(0, 0, 100, 200, 0, 0);
+  const TimeWindow ori(120, 180);
+
+  const TimeWindowPlan start_mode = TimeWindowInfer::forward_s_s(pre, 0, 0, ori);
+  const TimeWindowPlan finish_mode =
+      TimeWindowInfer::forward_s_s(pre, 0, 0, ori, TimeWindowMode::kFinishByLate);
+
+  EXPECT_EQ(finish_mode.early_arr, start_mode.early_arr);
+  EXPECT_EQ(finish_mode.late_arr, start_mode.late_arr);
+  EXPECT_EQ(finish_mode.early_depart, start_mode.early_depart);
+  EXPECT_EQ(finish_mode.late_depart, start_mode.late_depart);
+  EXPECT_EQ(finish_mode.wait_time, start_mode.wait_time);
+  EXPECT_EQ(finish_mode.over_time, start_mode.over_time);
+}
+
+TEST(TimeWindowInferFinishByLateMulti, ProducesPlansForEachUsableWindow) {
+  const TimeWindowPlan pre(0, 0, 100, 200, 0, 0);
+  const std::vector<TimeWindow> ori_tws = {TimeWindow(110, 150), TimeWindow(160, 200)};
+  std::vector<TimeWindowPlan> plans;
+
+  TimeWindowInfer::forward_s_m(pre, 0, 20, ori_tws, plans, TimeWindowMode::kFinishByLate);
+
+  ASSERT_EQ(plans.size(), 2);
+  ExpectPlan(plans[0], 110, 130, 130, 150, 0, 0);
+  ExpectPlan(plans[1], 160, 180, 180, 200, 0, 0);
+}
+
+TEST(TimeWindowInferFinishByLateMulti, SkipsWindowShorterThanWorkTime) {
+  const TimeWindowPlan pre(0, 0, 100, 150, 0, 0);
+  // 第一段窗长 60 小于作业时长 70, 只能等到第二段
+  const std::vector<TimeWindow> ori_tws = {TimeWindow(100, 160), TimeWindow(200, 300)};
+  std::vector<TimeWindowPlan> plans;
+
+  TimeWindowInfer::forward_s_m(pre, 0, 70, ori_tws, plans, TimeWindowMode::kFinishByLate);
+
+  ASSERT_EQ(plans.size(), 1);
+  ExpectPlan(plans[0], 150, 150, 270, 270, 50, 0);
+}
+
+TEST(TimeWindowInferFinishByLateMulti, AllWindowsUnusableProducesNoPlan) {
+  const TimeWindowPlan pre(0, 0, 100, 200, 0, 0);
+  const std::vector<TimeWindow> ori_tws = {TimeWindow(100, 150), TimeWindow(160, 200)};
+  std::vector<TimeWindowPlan> plans;
+
+  TimeWindowInfer::forward_s_m(pre, 0, 60, ori_tws, plans, TimeWindowMode::kFinishByLate);
+
+  EXPECT_TRUE(plans.empty());
+}
+
+TEST(TimeWindowInferFinishByLateMulti, KeepsSmallestOverTimeAmongUsableWindows) {
+  const TimeWindowPlan pre(0, 0, 185, 185, 0, 0);
+  const std::vector<TimeWindow> ori_tws = {TimeWindow(110, 150), TimeWindow(160, 200)};
+  std::vector<TimeWindowPlan> plans;
+
+  TimeWindowInfer::forward_s_m(pre, 0, 20, ori_tws, plans, TimeWindowMode::kFinishByLate);
+
+  ASSERT_EQ(plans.size(), 1);
+  // 两段的超时分别为 185 - 130 = 55 和 185 - 180 = 5, 取小者
+  ExpectPlan(plans[0], 185, 185, 205, 205, 0, 5);
+}
+
+TEST(TimeWindowInferFinishByLateMulti, ForwardPassesModeThrough) {
+  std::vector<TimeWindowPlan> pre_tws;
+  pre_tws.emplace_back(0, 0, 100, 200, 0, 0);
+  const std::vector<TimeWindow> ori_tws = {TimeWindow(120, 180)};
+
+  const std::vector<TimeWindowPlan> plans =
+      TimeWindowInfer::forward(pre_tws, 0, 30, ori_tws, TimeWindowMode::kFinishByLate);
+
+  ASSERT_EQ(plans.size(), 1);
+  ExpectPlan(plans[0], 120, 150, 150, 180, 0, 0);
+}

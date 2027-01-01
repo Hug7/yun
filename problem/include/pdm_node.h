@@ -33,7 +33,7 @@ struct TimeWindowEnvelope {
    */
   std::int64_t late{0};
   /**
-   * @brief 窗口集合是否非空
+   * @brief 是否存在可行开始时间
    * @details false 表示节点上已没有任何可行开始时间
    */
   bool feasible{false};

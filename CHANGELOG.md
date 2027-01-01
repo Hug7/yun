@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Parameter.yaml` 新增 `time_window_mode` 时间窗作业口径：缺省 `START_BY_LATE`（开始作业不晚于 `late`），
+  配置 `FINISH_BY_LATE` 后要求完成作业不晚于 `late`，最晚到达时刻为 `late - work_time`，窗长小于作业时长的
+  窗口不可用。时间窗推导、节点时间窗包络与槽位预检按同一口径处理。 (#128)
+
 ## [0.7.0] - 2026-12-30
 
 ### Added

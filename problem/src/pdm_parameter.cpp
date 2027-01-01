@@ -23,6 +23,7 @@ constexpr char kKeyStrategyFile[] = "strategy_file";
 constexpr char kKeyGlobalSeed[] = "global_seed";
 constexpr char kKeyPickDropPattern[] = "pick_drop_pattern";
 constexpr char kKeyLoadUnloadPolicy[] = "load_unload_policy";
+constexpr char kKeyTimeWindowMode[] = "time_window_mode";
 constexpr char kKeyCargoOrderGroupRule[] = "cargo_order_group_rule";
 constexpr char kKeyCargoOrderGroupRuleLabelCode[] = "label_code";
 constexpr char kKeyCargoOrderGroupRuleLabelValueGroup[] = "label_value_group";
@@ -138,6 +139,17 @@ void Parameter::parse_load_unload_policy(const YamlNode& param_node) {
   }
 }
 
+void Parameter::parse_time_window_mode(const YamlNode& param_node) {
+  if (param_node.contains_key(kKeyTimeWindowMode)) {
+    const auto name = param_node.parse_string(kKeyTimeWindowMode);
+    const auto mode = magic_enum::enum_cast<TimeWindowMode>(name);
+    if (!mode.has_value()) {
+      fail(kKeyTimeWindowMode, std::format("未知时间窗作业口径: {}", name), this->logger);
+    }
+    this->time_window_mode = *mode;
+  }
+}
+
 void Parameter::parse_cargo_order_group_rule(const YamlNode& param_node,
                                              const Labelset* order_labelset) {
   this->cargo_order_group_rule = std::make_unique<CargoOrderGroupRule>(order_labelset);
@@ -209,6 +221,7 @@ std::unique_ptr<Parameter> load_parameter(const std::string& root_dir, const Sce
   parameter->parse_global_seed(param_node);
   parameter->parse_pick_drop_pattern(param_node);
   parameter->parse_load_unload_policy(param_node);
+  parameter->parse_time_window_mode(param_node);
   parameter->parse_cargo_order_group_rule(param_node,
                                           scenario->label_manager->order_labelset.get());
   // 解析-硬约束项

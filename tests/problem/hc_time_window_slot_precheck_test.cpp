@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bdm_available_vehicle.h"
@@ -316,6 +317,97 @@ TEST_F(HcTimeWindowSlotPrecheckTest, PrunesBySmallestTravelTimeAcrossMatrices) {
   const HcTimeWindow mixed_time_window({MakeDistMatrix(1000), MakeDistMatrix(100)});
   EXPECT_EQ(mixed_time_window.precheck_slot({.load = load, .changed_nodes = changed}),
             HcPrecheckVerdict::kUnknown);
+}
+
+// 完成作业口径: 窗内放不下作业的节点直接判不可行
+TEST_F(HcTimeWindowSlotPrecheckTest, FinishByLatePrunesNodeWhoseWindowCannotFitWorkTime) {
+  this->parameter->time_window_mode = TimeWindowMode::kFinishByLate;
+  Location* pick = this->MakeLocation("L0");
+  Location* drop1 = this->MakeLocation("L1");
+  Location* drop2 = this->MakeLocation("L2");
+  Location* drop3 = this->MakeLocation("L3");
+  // drop2 的窗 [130, 150] 窗长 20 小于固定卸货时长 30, 窗口不可用
+  drop2->work_plan->set_fixed_drop_time(30);
+  Order* o1 = this->MakeOrder(0, pick, drop1, 0, 1000, 100, 200);
+  Order* o2 = this->MakeOrder(1, pick, drop2, 0, 1000, 130, 150);
+  Order* o3 = this->MakeOrder(2, pick, drop3, 0, 1000, 500, 600);
+  LoadSPMD* load = this->MakeLoad({o1, o2, o3});
+
+  const std::vector<Node*> nodes = load->unfold_node_linked();
+  ASSERT_EQ(nodes.size(), 6);
+  const std::vector<const Node*> changed = {nodes[3]};
+  const HcTimeWindow time_window({});
+  EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kInfeasible);
+
+  // 开始作业口径下窗口可用, 不给出结论
+  this->parameter->time_window_mode = TimeWindowMode::kStartByLate;
+  EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kUnknown);
+}
+
+// 完成作业口径: 节点包络上界为 late - work_time
+TEST_F(HcTimeWindowSlotPrecheckTest, FinishByLateShiftsLatestStartByWorkTime) {
+  this->parameter->time_window_mode = TimeWindowMode::kFinishByLate;
+  Location* pick = this->MakeLocation("L0");
+  Location* drop1 = this->MakeLocation("L1");
+  Location* drop2 = this->MakeLocation("L2");
+  Location* drop3 = this->MakeLocation("L3");
+  // drop2 窗 [130, 200], 固定卸货 20: 最晚开始 180
+  drop2->work_plan->set_fixed_drop_time(20);
+  Order* o1 = this->MakeOrder(0, pick, drop1, 0, 1000, 190, 210);
+  Order* o2 = this->MakeOrder(1, pick, drop2, 0, 1000, 130, 200);
+  Order* o3 = this->MakeOrder(2, pick, drop3, 0, 1000, 500, 600);
+  LoadSPMD* load = this->MakeLoad({o1, o2, o3});
+
+  const std::vector<Node*> nodes = load->unfold_node_linked();
+  ASSERT_EQ(nodes.size(), 6);
+  const std::vector<const Node*> changed = {nodes[3]};
+  const HcTimeWindow time_window({});
+  // 前驱 drop1 最早 190 才能开始, 晚于 drop2 的最晚开始 180
+  EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kInfeasible);
+
+  // 开始作业口径下最晚开始为 200, 190 不晚于它, 不给出结论
+  this->parameter->time_window_mode = TimeWindowMode::kStartByLate;
+  EXPECT_EQ(time_window.precheck_slot({.load = load, .changed_nodes = changed}),
+            HcPrecheckVerdict::kUnknown);
+}
+
+// 完成作业口径: 包络跳过不可用窗口, 下界取最早可用窗口的 early, 上界取最晚可用窗口的 late -
+// work_time
+TEST_F(HcTimeWindowSlotPrecheckTest, FinishByLateEnvelopeSkipsUnusableWindows) {
+  this->parameter->time_window_mode = TimeWindowMode::kFinishByLate;
+  Location* pick = this->MakeLocation("L0");
+  Location* drop = this->MakeLocation("L1");
+  // drop 有三段日历时窗, 窗长依次为 100、300、100; 固定卸货 150 只放得下中间一段
+  drop->work_plan->set_fixed_drop_time(150);
+  auto calendar = std::make_unique<Calendar>(CalendarTimeRangeType::kDaily);
+  std::vector<std::pair<int, int>> ranges = {{0, 100}, {1000, 1300}, {2000, 2100}};
+  calendar->set_one_day_time_ranges(0, ranges);
+  drop->work_plan->set_calendar(std::move(calendar), CalendarType::kDrop);
+  Order* o1 = this->MakeOrder(0, pick, drop, 0, 10000, 0, 86399);
+  LoadSPMD* load = this->MakeLoad({o1});
+
+  const std::vector<Node*> nodes = load->unfold_node_linked();
+  ASSERT_EQ(nodes.size(), 4);
+  const std::vector<TimeWindow> windows = nodes[2]->intersection_time_windows();
+  ASSERT_EQ(windows.size(), 3);
+  ASSERT_EQ(windows[0].late - windows[0].early, 100);
+  ASSERT_EQ(windows[1].late - windows[1].early, 300);
+  ASSERT_EQ(windows[2].late - windows[2].early, 100);
+
+  const TimeWindowEnvelope envelope = load->node_time_window_envelope(nodes[2]);
+  EXPECT_TRUE(envelope.feasible);
+  EXPECT_EQ(envelope.early, windows[1].early);
+  EXPECT_EQ(envelope.late, windows[1].late - 150);
+
+  // 开始作业口径下三段窗口都可用, 包络覆盖首尾两段
+  this->parameter->time_window_mode = TimeWindowMode::kStartByLate;
+  const TimeWindowEnvelope start_envelope = load->node_time_window_envelope(nodes[2]);
+  EXPECT_TRUE(start_envelope.feasible);
+  EXPECT_EQ(start_envelope.early, windows[0].early);
+  EXPECT_EQ(start_envelope.late, windows[2].late);
 }
 
 }  // namespace

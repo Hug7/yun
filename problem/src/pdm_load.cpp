@@ -199,6 +199,7 @@ bool Load::update_time_window() const { return this->propagate_time_window(true)
 
 bool Load::propagate_time_window(const bool stop_on_infeasible) const {
   auto* tw_cache = this->context->cache->node_time_window.get();
+  const TimeWindowMode mode = this->context->parameter->time_window_mode;
   // 第一个node(车场，可能为虚拟车场)
   Node* pre_node = this->first_node.get();
   TimeWindowPlanFactory::fill_time_window_plans(
@@ -218,7 +219,7 @@ bool Load::propagate_time_window(const bool stop_on_infeasible) const {
     const std::int64_t work_time = head_node->get_work_time();
     // 原地写入 ptws, 复用上一次推导分配的容量
     TimeWindowInfer::forward_into(pre_node->ptws, head_node->travel_time, work_time, cur_tws,
-                                  head_node->ptws);
+                                  head_node->ptws, mode);
     if (head_node->ptws.empty() || head_node->ptws[0].over_time > 0) {
       if (stop_on_infeasible) {
         return false;
@@ -238,8 +239,27 @@ TimeWindowEnvelope Load::node_time_window_envelope(const Node* node) const {
   if (time_windows.empty()) {
     return envelope;
   }
-  envelope.early = time_windows.front().early;
-  envelope.late = time_windows.back().late;
+  if (this->context->parameter->time_window_mode == TimeWindowMode::kStartByLate) {
+    // 开始作业口径: 每段窗口都可用, 首段窗口的 early 与末段窗口的 late 就是包络
+    envelope.early = time_windows.front().early;
+    envelope.late = time_windows.back().late;
+    envelope.feasible = true;
+    return envelope;
+  }
+  // 完成作业口径: 窗内放得下本次作业的窗口才可用; 窗口按时间升序, 最早的可用窗口给出包络下界,
+  // 最晚的可用窗口给出包络上界 late - work_time
+  const std::int64_t work_time = node->get_work_time();
+  const auto usable = [work_time](const TimeWindow& tw) {
+    return TimeWindowInfer::is_window_usable(tw, work_time, TimeWindowMode::kFinishByLate);
+  };
+  const auto first_usable = std::ranges::find_if(time_windows, usable);
+  if (first_usable == time_windows.end()) {
+    return envelope;
+  }
+  const auto last_usable = std::find_if(time_windows.rbegin(), time_windows.rend(), usable);
+  envelope.early = first_usable->early;
+  envelope.late =
+      TimeWindowInfer::latest_arrival(*last_usable, work_time, TimeWindowMode::kFinishByLate);
   envelope.feasible = true;
   return envelope;
 }

@@ -292,4 +292,71 @@ TEST_F(HcTimeWindowEvalTest, InferPlansFillsChainAfterEarlyStop) {
   }
 }
 
+// 完成作业口径: 到达早于 late 但完成超过 late 的路径判不可行
+TEST_F(HcTimeWindowEvalTest, FinishByLateRejectsDepartAfterLate) {
+  this->parameter->time_window_mode = TimeWindowMode::kFinishByLate;
+  Location* pick = this->MakeLocation("L0");
+  Location* drop = this->MakeLocation("L1");
+  pick->work_plan->set_fixed_pick_time(100);
+  drop->work_plan->set_fixed_drop_time(500);
+  Order* o1 = this->MakeOrder(0, pick, drop, 0, 1000, 0, 1500);
+  LoadSPMD* load = this->MakeLoad({o1});
+  load->vehicle = this->MakeVehicle(this->MakeVehicleModel("truck", 0, this->MakeDistMatrix(1000)));
+
+  HcTimeWindow time_window({});
+  // drop 到达 1100、完成 1600, 超过 late 1500
+  EXPECT_FALSE(time_window.eval(load).feasible);
+
+  // 开始作业口径下在同一车次可行: 1100 早于 late 1500, 离开超过 late 不算超时
+  this->parameter->time_window_mode = TimeWindowMode::kStartByLate;
+  EXPECT_TRUE(time_window.eval(load).feasible);
+}
+
+// 完成作业口径: 到达区间与离开区间都收在 late 之内
+TEST_F(HcTimeWindowEvalTest, FinishByLateCapsDepartureByLate) {
+  this->parameter->time_window_mode = TimeWindowMode::kFinishByLate;
+  Location* pick = this->MakeLocation("L0");
+  Location* drop = this->MakeLocation("L1");
+  pick->work_plan->set_fixed_pick_time(100);
+  drop->work_plan->set_fixed_drop_time(300);
+  Order* o1 = this->MakeOrder(0, pick, drop, 0, 1000, 0, 1500);
+  LoadSPMD* load = this->MakeLoad({o1});
+  load->vehicle = this->MakeVehicle(this->MakeVehicleModel("truck", 0, this->MakeDistMatrix(1000)));
+
+  HcTimeWindow time_window({});
+  ASSERT_TRUE(time_window.eval(load).feasible);
+  const std::vector<Node*> nodes = load->unfold_node_linked();
+  ASSERT_EQ(nodes.size(), 4);
+  // pick: 最早离开 100, 最晚离开 1000; drop 最早到达 1100, 最晚开工 1500 - 300 = 1200
+  ASSERT_EQ(nodes[1]->ptws.size(), 1);
+  EXPECT_EQ(nodes[1]->ptws[0].early_depart, 100);
+  EXPECT_EQ(nodes[1]->ptws[0].late_depart, 1000);
+  ASSERT_EQ(nodes[2]->ptws.size(), 1);
+  EXPECT_EQ(nodes[2]->ptws[0].early_arr, 1100);
+  EXPECT_EQ(nodes[2]->ptws[0].late_arr, 1200);
+  EXPECT_EQ(nodes[2]->ptws[0].early_depart, 1400);
+  EXPECT_EQ(nodes[2]->ptws[0].late_depart, 1500);
+  EXPECT_EQ(nodes[2]->ptws[0].over_time, 0);
+}
+
+// 完成作业口径: 窗长小于作业时长的窗口不可用
+TEST_F(HcTimeWindowEvalTest, FinishByLateExcludesWindowShorterThanWorkTime) {
+  this->parameter->time_window_mode = TimeWindowMode::kFinishByLate;
+  Location* pick = this->MakeLocation("L0");
+  Location* drop = this->MakeLocation("L1");
+  pick->work_plan->set_fixed_pick_time(100);
+  drop->work_plan->set_fixed_drop_time(2000);
+  Order* o1 = this->MakeOrder(0, pick, drop, 0, 1000, 0, 1500);
+  LoadSPMD* load = this->MakeLoad({o1});
+  load->vehicle = this->MakeVehicle(this->MakeVehicleModel("truck", 0, this->MakeDistMatrix(1000)));
+
+  HcTimeWindow time_window({});
+  // drop 的窗长 1500 小于固定卸货时长 2000, 整窗被剔除
+  EXPECT_FALSE(time_window.eval(load).feasible);
+
+  // 开始作业口径下该窗口仍可用: 1100 到达早于 late 1500
+  this->parameter->time_window_mode = TimeWindowMode::kStartByLate;
+  EXPECT_TRUE(time_window.eval(load).feasible);
+}
+
 }  // namespace

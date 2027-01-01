@@ -154,10 +154,13 @@ class Load {
 
   /**
    * @brief 节点的时间窗口包络
-   * @details 取节点时间窗口集合内最小的 early 与最大的 late。时间窗口只由订单与站点时间窗决定,
-   * 与车型、距离矩阵无关。
+   * @details 包络是节点可行开始作业时间的上、下界, 与车型、距离矩阵无关。
+   * - 开始作业口径(kStartByLate): 每段窗口都可用。下界取首段窗口的 early, 上界取末段窗口的 late。
+   * - 完成作业口径(kFinishByLate): 只有窗长放得下本次作业(work_time <= late - early)的窗口可用,
+   *   可用窗口内的可行开始区间为 [early, late - work_time]。下界取最早的可用窗口的 early,
+   *   上界取最晚的可用窗口的 late - work_time。
    * @param node 链上的节点
-   * @return feasible=false 表示该节点的窗口集合为空
+   * @return feasible=false 表示没有可用窗口: 窗口集合为空, 或完成作业口径下全部窗口都不可用
    */
   [[nodiscard]] TimeWindowEnvelope node_time_window_envelope(const Node* node) const;
 
