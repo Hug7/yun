@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <magic_enum/magic_enum.hpp>
+
 /**
  * @brief 改进策略：找到改进 move 后是立刻提交，还是扫完本轮再取最优
  * @details First 一旦发现可行且改进的候选就提交并开始下一轮；Best 扫完本 pass 全部候选后
@@ -14,6 +16,19 @@ enum class LsImprovement {
   kFirst,
   kBest,
 };
+
+namespace magic_enum::customize {
+template <>
+constexpr customize_t enum_name<LsImprovement>(LsImprovement value) noexcept {
+  switch (value) {
+    case LsImprovement::kFirst:
+      return "first";
+    case LsImprovement::kBest:
+      return "best";
+  }
+  return invalid_tag;
+}
+}  // namespace magic_enum::customize
 
 /**
  * @brief 邻域搜索参数

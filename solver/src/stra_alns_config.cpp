@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "c_enum_utils.h"
+
 namespace {
 /**
  * @brief ALNS 全局参数在 Lua 中的字段集合
@@ -498,35 +500,53 @@ AlnsRepairNoiseGreedyParam parse_repair_noise_greedy_param(const sol::table& par
 }
 
 /**
- * @brief 按 code 分发 ruin 算子的结构化参数
+ * @brief 按 code 分发 ruin 算子的结构化参数, code 按枚举规范名匹配, 忽略 ASCII 大小写
  */
 AlnsRuinOperatorParam parse_ruin_operator_param(const std::string& code, const sol::table& params,
                                                 int alns_seed) {
-  if (code == "RuinRandomRemovalLoad") {
-    return parse_ruin_random_removal_load_param(params, alns_seed);
-  } else if (code == "RuinRandomRemovalOrder") {
-    return parse_ruin_random_removal_order_param(params, alns_seed);
-  } else if (code == "RuinWorstRemovalOrder") {
-    return parse_ruin_worst_removal_order_param(params, alns_seed);
-  } else if (code == "RuinRandomSegmentRemoval") {
-    return parse_ruin_random_segment_removal_param(params, alns_seed);
+  const auto invalid_code = [&code]() {
+    return std::invalid_argument("Invalid AlnsRuinOperatorCode = " + code + ", valid values: " +
+                                 EnumUtil::valid_names<AlnsRuinOperatorCode>());
+  };
+  const auto operator_code = EnumUtil::parse_ignore_case<AlnsRuinOperatorCode>(code);
+  if (!operator_code.has_value()) {
+    throw invalid_code();
   }
-  throw std::invalid_argument("Invalid AlnsRuinOperatorCode = " + code);
+  switch (*operator_code) {
+    case AlnsRuinOperatorCode::kRuinRandomRemovalLoad:
+      return parse_ruin_random_removal_load_param(params, alns_seed);
+    case AlnsRuinOperatorCode::kRuinRandomRemovalOrder:
+      return parse_ruin_random_removal_order_param(params, alns_seed);
+    case AlnsRuinOperatorCode::kRuinWorstRemovalOrder:
+      return parse_ruin_worst_removal_order_param(params, alns_seed);
+    case AlnsRuinOperatorCode::kRuinRandomSegmentRemoval:
+      return parse_ruin_random_segment_removal_param(params, alns_seed);
+  }
+  throw invalid_code();
 }
 
 /**
- * @brief 按 code 分发 repair 算子的结构化参数
+ * @brief 按 code 分发 repair 算子的结构化参数, code 按枚举规范名匹配, 忽略 ASCII 大小写
  */
 AlnsRepairOperatorParam parse_repair_operator_param(const std::string& code,
                                                     const sol::table& params, int alns_seed) {
-  if (code == "RepairGreedy") {
-    return parse_repair_greedy_param(params, alns_seed);
-  } else if (code == "RepairRegretK") {
-    return parse_repair_regret_k_param(params);
-  } else if (code == "RepairNoiseGreedy") {
-    return parse_repair_noise_greedy_param(params, alns_seed);
+  const auto invalid_code = [&code]() {
+    return std::invalid_argument("Invalid AlnsRepairOperatorCode = " + code + ", valid values: " +
+                                 EnumUtil::valid_names<AlnsRepairOperatorCode>());
+  };
+  const auto operator_code = EnumUtil::parse_ignore_case<AlnsRepairOperatorCode>(code);
+  if (!operator_code.has_value()) {
+    throw invalid_code();
   }
-  throw std::invalid_argument("Invalid AlnsRepairOperatorCode = " + code);
+  switch (*operator_code) {
+    case AlnsRepairOperatorCode::kRepairGreedy:
+      return parse_repair_greedy_param(params, alns_seed);
+    case AlnsRepairOperatorCode::kRepairRegretK:
+      return parse_repair_regret_k_param(params);
+    case AlnsRepairOperatorCode::kRepairNoiseGreedy:
+      return parse_repair_noise_greedy_param(params, alns_seed);
+  }
+  throw invalid_code();
 }
 
 /**

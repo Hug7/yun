@@ -11,6 +11,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "c_log.h"
 
@@ -118,4 +120,101 @@ TEST(ParameterPickDropPatternTest, ParsesPdpPattern) {
   parameter.parse_pick_drop_pattern(MakeYamlNode("pick_drop_pattern: PDP\n"));
 
   EXPECT_EQ(parameter.pick_drop_pattern, PickDropPatternType::kPdp);
+}
+
+TEST(ParameterPickDropPatternTest, ParsesPatternIgnoreCase) {
+  const std::vector<std::pair<std::string, PickDropPatternType>> cases = {
+      {"spmd", PickDropPatternType::kSpmd}, {"sPmD", PickDropPatternType::kSpmd},
+      {"mpmd", PickDropPatternType::kMpmd}, {"MpmD", PickDropPatternType::kMpmd},
+      {"mpsd", PickDropPatternType::kMpsd}, {"MpSd", PickDropPatternType::kMpsd},
+      {"pdp", PickDropPatternType::kPdp},   {"PdP", PickDropPatternType::kPdp},
+  };
+  for (const auto& [text, expected] : cases) {
+    Parameter parameter(MakeLogger());
+    parameter.parse_pick_drop_pattern(MakeYamlNode("pick_drop_pattern: " + text + "\n"));
+    EXPECT_EQ(parameter.pick_drop_pattern, expected) << text;
+  }
+}
+
+TEST(ParameterPickDropPatternTest, UnknownPatternKeepsInputAndListsValidNames) {
+  Parameter parameter(MakeLogger());
+
+  try {
+    parameter.parse_pick_drop_pattern(MakeYamlNode("pick_drop_pattern: PDSM\n"));
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("PDSM"), std::string::npos);
+    EXPECT_NE(message.find("SPMD, MPMD, MPSD, PDP"), std::string::npos);
+  }
+}
+
+TEST(ParameterPickDropPatternTest, DoesNotTrimWhitespace) {
+  Parameter parameter(MakeLogger());
+
+  EXPECT_THROW(parameter.parse_pick_drop_pattern(MakeYamlNode("pick_drop_pattern: ' spmd'\n")),
+               std::runtime_error);
+}
+
+TEST(ParameterLoadUnloadPolicyTest, ParsesPolicyIgnoreCase) {
+  const std::vector<std::pair<std::string, LoadUnloadPolicyType>> cases = {
+      {"filo", LoadUnloadPolicyType::kFilo}, {"FiLo", LoadUnloadPolicyType::kFilo},
+      {"fifo", LoadUnloadPolicyType::kFifo}, {"FiFo", LoadUnloadPolicyType::kFifo},
+      {"none", LoadUnloadPolicyType::kNone}, {"NoNe", LoadUnloadPolicyType::kNone},
+  };
+  for (const auto& [text, expected] : cases) {
+    Parameter parameter(MakeLogger());
+    parameter.parse_load_unload_policy(MakeYamlNode("load_unload_policy: " + text + "\n"));
+    EXPECT_EQ(parameter.load_unload_policy, expected) << text;
+  }
+}
+
+TEST(ParameterLoadUnloadPolicyTest, UnknownPolicyKeepsInputAndListsValidNames) {
+  Parameter parameter(MakeLogger());
+
+  try {
+    parameter.parse_load_unload_policy(MakeYamlNode("load_unload_policy: LIFO\n"));
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("LIFO"), std::string::npos);
+    EXPECT_NE(message.find("FILO, FIFO, NONE"), std::string::npos);
+  }
+}
+
+TEST(ParameterConstraintCodeTest, ParsesHardConstraintCodeIgnoreCase) {
+  for (const std::string& code :
+       {"MaxPickNodeCount", "maxpicknodecount", "MAXPICKNODECOUNT", "maxPickNodeCount"}) {
+    const YamlNode root = MakeYamlNode("hard_constraints:\n  - code: " + code + "\n");
+
+    const std::vector<HardConstrItem> items =
+        parse_hard_constr_items(root.get_yaml_node("hard_constraints"));
+
+    ASSERT_EQ(items.size(), 1U);
+    EXPECT_EQ(items[0].code, HardConstrCode::kMaxPickNodeCount) << code;
+  }
+}
+
+TEST(ParameterConstraintCodeTest, UnknownHardConstraintCodeKeepsInputAndListsValidNames) {
+  const YamlNode root = MakeYamlNode("hard_constraints:\n  - code: NotExist\n");
+
+  try {
+    (void)parse_hard_constr_items(root.get_yaml_node("hard_constraints"));
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("NotExist"), std::string::npos);
+    EXPECT_NE(message.find("VehicleCapacity"), std::string::npos);
+    EXPECT_NE(message.find("LabelValueMaxCount"), std::string::npos);
+  }
+}
+
+TEST(ParameterConstraintCodeTest, ParsesSoftConstraintCodeIgnoreCase) {
+  const YamlNode root = MakeYamlNode("soft_constraints:\n  - code: DiStAnCe\n");
+
+  const std::vector<SoftConstrItem> items =
+      parse_soft_constr_items(root.get_yaml_node("soft_constraints"));
+
+  ASSERT_EQ(items.size(), 1U);
+  EXPECT_EQ(items[0].code, SoftConstrCode::kDistance);
 }

@@ -2,6 +2,8 @@
 
 `DSL`(domain specific language) 是项目面向求解策略提供的 `Lua` 编排接口。
 
+配置中的枚举字符串（如算子 `code`、`improvement`）只按 ASCII 大小写不敏感匹配规范名，不做首尾空格容忍、别名或模糊匹配；下文列出的写法为规范写法。
+
 ## 方法-基本
 
 ### log

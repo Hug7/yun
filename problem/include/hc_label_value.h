@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <vector>
 
 #include "bdm_label.h"
@@ -27,6 +28,31 @@ enum class LabelValueSide {
   kPick,
   kDrop,
 };
+
+namespace magic_enum::customize {
+template <>
+constexpr customize_t enum_name<LabelValueEntity>(LabelValueEntity value) noexcept {
+  switch (value) {
+    case LabelValueEntity::kLocation:
+      return "Location";
+    case LabelValueEntity::kOrder:
+      return "Order";
+  }
+  return invalid_tag;
+}
+template <>
+constexpr customize_t enum_name<LabelValueSide>(LabelValueSide value) noexcept {
+  switch (value) {
+    case LabelValueSide::kBoth:
+      return "Both";
+    case LabelValueSide::kPick:
+      return "Pick";
+    case LabelValueSide::kDrop:
+      return "Drop";
+  }
+  return invalid_tag;
+}
+}  // namespace magic_enum::customize
 
 /**
  * @brief 标签值约束的作用范围

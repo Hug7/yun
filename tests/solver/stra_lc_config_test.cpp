@@ -127,6 +127,33 @@ TEST_F(StraLcConfigTest, UnknownImprovementThrows) {
   EXPECT_THROW((void)this->parse(this->lua["cfg"]), std::invalid_argument);
 }
 
+TEST_F(StraLcConfigTest, ImprovementNamesAreCaseInsensitive) {
+  this->lua.script(R"(
+    lower_first_cfg = { improvement = "first" }
+    upper_best_cfg = { improvement = "BEST" }
+    mixed_cfg = { improvement = "FiRsT" }
+  )");
+
+  EXPECT_EQ(this->parse(this->lua["lower_first_cfg"]).parameter.improvement, LsImprovement::kFirst);
+  EXPECT_EQ(this->parse(this->lua["upper_best_cfg"]).parameter.improvement, LsImprovement::kBest);
+  EXPECT_EQ(this->parse(this->lua["mixed_cfg"]).parameter.improvement, LsImprovement::kFirst);
+}
+
+TEST_F(StraLcConfigTest, UnknownImprovementKeepsInputAndListsValidNames) {
+  this->lua.script(R"(
+    cfg = { improvement = "greedy" }
+  )");
+
+  try {
+    (void)this->parse(this->lua["cfg"]);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("greedy"), std::string::npos);
+    EXPECT_NE(message.find("first, best"), std::string::npos);
+  }
+}
+
 TEST_F(StraLcConfigTest, NonStringImprovementThrows) {
   this->lua.script(R"(
     cfg = { improvement = 1 }
@@ -216,6 +243,44 @@ TEST_F(StraLcConfigTest, UnknownOperatorCodeThrows) {
     FAIL() << "expected std::invalid_argument, got " << config.operators.size() << " operators";
   } catch (const std::invalid_argument& e) {
     EXPECT_NE(std::string(e.what()).find("LsNotExist"), std::string::npos);
+  }
+}
+
+TEST_F(StraLcConfigTest, OperatorCodesAreCaseInsensitive) {
+  this->lua.script(R"(
+    cfg = {
+      operators = {
+        { code = "lsintrarouterelocate" },
+        { code = "LSINTERROUTEEXCHANGE" },
+        { code = "LsTwoOptStar" },
+      },
+    }
+  )");
+
+  const LsStrategyConfig config = this->parse(this->lua["cfg"]);
+
+  ASSERT_EQ(config.operators.size(), 3U);
+  ASSERT_TRUE(std::holds_alternative<LsSegmentRelocateParam>(config.operators[0]));
+  EXPECT_EQ(std::get<LsSegmentRelocateParam>(config.operators[0]).route_scope,
+            LsRouteScope::kIntra);
+  ASSERT_TRUE(std::holds_alternative<LsExchangeParam>(config.operators[1]));
+  EXPECT_EQ(std::get<LsExchangeParam>(config.operators[1]).route_scope, LsRouteScope::kInter);
+  EXPECT_TRUE(std::holds_alternative<LsTwoOptStarParam>(config.operators[2]));
+}
+
+TEST_F(StraLcConfigTest, UnknownOperatorCodeKeepsInputAndListsValidNames) {
+  this->lua.script(R"(
+    cfg = { operators = { { code = "LsNotExist" } } }
+  )");
+
+  try {
+    (void)this->parse(this->lua["cfg"]);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("LsNotExist"), std::string::npos);
+    EXPECT_NE(message.find("LsIntraRouteRelocate"), std::string::npos);
+    EXPECT_NE(message.find("LsTwoOptStar"), std::string::npos);
   }
 }
 

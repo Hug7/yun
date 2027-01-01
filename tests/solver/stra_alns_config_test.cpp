@@ -252,7 +252,57 @@ TEST_F(StraAlnsConfigTest, UnknownRuinOperatorCodeThrows) {
     const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
     FAIL() << "expected std::invalid_argument";
   } catch (const std::invalid_argument& e) {
-    EXPECT_NE(std::string(e.what()).find("RuinNotExist"), std::string::npos);
+    const std::string message = e.what();
+    EXPECT_NE(message.find("RuinNotExist"), std::string::npos);
+    EXPECT_NE(message.find("RuinRandomRemovalLoad, RuinRandomRemovalOrder, RuinWorstRemovalOrder, "
+                           "RuinRandomSegmentRemoval"),
+              std::string::npos);
+  }
+}
+
+TEST_F(StraAlnsConfigTest, RuinAndRepairOperatorCodesAreCaseInsensitive) {
+  this->lua.script(R"(
+    cfg = {
+      ruin_operator_params = {
+        { code = "ruinRandomRemovalLOAD" },
+        { code = "RUINWORSTREMOVALORDER" },
+        { code = "ruinrandomremovalorder" },
+      },
+      repair_operator_params = {
+        { code = "repairgreedy" },
+        { code = "REPAIRNOISEGREEDY" },
+      },
+    }
+  )");
+  const sol::table cfg = this->lua["cfg"];
+
+  const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
+
+  ASSERT_EQ(config.ruin_operator_params.size(), 3U);
+  EXPECT_TRUE(
+      std::holds_alternative<AlnsRuinRandomRemovalLoadParam>(config.ruin_operator_params[0]));
+  EXPECT_TRUE(
+      std::holds_alternative<AlnsRuinWorstRemovalOrderParam>(config.ruin_operator_params[1]));
+  EXPECT_TRUE(
+      std::holds_alternative<AlnsRuinRandomRemovalOrderParam>(config.ruin_operator_params[2]));
+  ASSERT_EQ(config.repair_operator_params.size(), 2U);
+  EXPECT_TRUE(std::holds_alternative<AlnsRepairGreedyParam>(config.repair_operator_params[0]));
+  EXPECT_TRUE(std::holds_alternative<AlnsRepairNoiseGreedyParam>(config.repair_operator_params[1]));
+}
+
+TEST_F(StraAlnsConfigTest, UnknownRepairOperatorCodeKeepsInputAndListsValidNames) {
+  this->lua.script(R"(
+    cfg = { repair_operator_params = { { code = "RepairNotExist" } } }
+  )");
+  const sol::table cfg = this->lua["cfg"];
+
+  try {
+    const AlnsStrategyConfig config = parse_alns_strategy_config(cfg, this->logger);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    const std::string message = e.what();
+    EXPECT_NE(message.find("RepairNotExist"), std::string::npos);
+    EXPECT_NE(message.find("RepairGreedy, RepairRegretK, RepairNoiseGreedy"), std::string::npos);
   }
 }
 
